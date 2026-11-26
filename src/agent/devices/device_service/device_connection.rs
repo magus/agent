@@ -184,7 +184,7 @@ impl DeviceService {
                 .unwrap();
             let sender = crate::protocol::Target {
                 id: peer_id.into(),
-                name: peer.device.name.clone(),
+                name: peer.display_name().to_owned(),
             };
             let handler = self
                 .service_handler

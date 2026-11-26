@@ -83,7 +83,8 @@ fn dispatch(request: Request) -> io::Result<Value> {
             showing_device_chips,
         } => {
             let service_host = chat.service_host().unwrap_or_default();
-            let available_target_list = chat.available_target_list();
+            let available_target_list =
+                client.devices.display_targets(chat.available_target_list());
             let local_device_id = client.devices.local_target().id;
             let unavailable_tools = visible_unavailable_tools(
                 showing_device_chips && !service_host.is_empty(),
@@ -96,11 +97,11 @@ fn dispatch(request: Request) -> io::Result<Value> {
                 "pending": chat.pending_delivery(),
                 "notice": conversation_notice(&chat.view().status),
                 "conversation_list": chat.conversation_list(),
-                "service_list": chat.service_list(),
+                "service_list": client.devices.display_targets(chat.service_list()),
                 "service_host": service_host,
                 "running": chat.running(),
                 "revision": chat.revision(),
-                "target_list": chat.target_list(),
+                "target_list": client.devices.display_targets(chat.target_list()),
                 "available_target_list": available_target_list,
                 "default_target_list": chat.default_target_list(),
                 "model_settings": chat.model_settings(),
@@ -221,6 +222,9 @@ fn dispatch(request: Request) -> io::Result<Value> {
             serde_json::to_value(client.devices.view()).map_err(io::Error::other)
         }
         Request::DeviceAction { request } => match request {
+            DeviceAction::RenamePeer { id, name } => {
+                client.devices.rename_peer(&id, name.as_deref())
+            }
             DeviceAction::Rename { name } => client.devices.rename(name),
             DeviceAction::Refresh => {
                 #[cfg(not(target_os = "ios"))]
@@ -331,6 +335,7 @@ enum Request {
 #[derive(Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
 enum DeviceAction {
+    RenamePeer { id: String, name: Option<String> },
     Rename { name: String },
     Refresh,
     Find { host: String },

@@ -85,6 +85,7 @@ fn dispatch(service: &Arc<DeviceService>, request: LocalRequest) -> io::Result<V
         LocalRequest::RemoveTarget { id } => service.remove_target(&id),
         LocalRequest::Decline { id } => service.decline(&id),
         LocalRequest::AllowRequests { id } => service.allow_requests(&id),
+        LocalRequest::RenamePeer { id, name } => service.rename_peer(&id, name.as_deref()),
         LocalRequest::Rename { name } => service.rename(name),
         LocalRequest::Discover => service.discover(),
         LocalRequest::FindDevice { host } => service.find_device(&host),
@@ -121,6 +122,10 @@ enum LocalRequest {
     },
     AllowRequests {
         id: String,
+    },
+    RenamePeer {
+        id: String,
+        name: Option<String>,
     },
     Rename {
         name: String,

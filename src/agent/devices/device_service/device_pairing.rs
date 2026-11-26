@@ -48,6 +48,7 @@ impl DeviceService {
             peer.device = device;
         } else {
             store.peer_list.push(Peer {
+                name_override: None,
                 device,
                 may_control_us: false,
                 target: true,
@@ -142,6 +143,7 @@ impl DeviceService {
             peer.device = device;
         } else {
             store.peer_list.push(Peer {
+                name_override: None,
                 device,
                 may_control_us: true,
                 target: false,
@@ -213,6 +215,7 @@ impl DeviceService {
             let mut store = self.store.lock().unwrap();
             if !store.peer_list.iter().any(|peer| peer.device.id() == id) {
                 store.peer_list.push(Peer {
+                    name_override: None,
                     device,
                     may_control_us: false,
                     target: false,

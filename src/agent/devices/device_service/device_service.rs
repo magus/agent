@@ -136,7 +136,7 @@ impl DeviceService {
             if peer.target {
                 target_list.push(Target {
                     id: peer.device.id(),
-                    name: peer.device.name.clone(),
+                    name: peer.display_name().to_owned(),
                 });
             }
         }
@@ -178,6 +178,42 @@ impl DeviceService {
             "pending_list": pending_list,
             "tool_list": self.tool_list(),
             "unavailable_tools": self.unavailable_tools()})
+    }
+
+    pub fn rename_peer(&self, id: &str, name: Option<&str>) -> io::Result<Value> {
+        let name = name.map(str::trim);
+        if name.is_some_and(|name| {
+            name.is_empty() || name.chars().count() > 100 || name.chars().any(char::is_control)
+        }) {
+            return Err(io::Error::other(
+                "Use a device name with 1–100 printable characters",
+            ));
+        }
+        let mut store = self.store.lock().unwrap();
+        let mut updated = store.clone();
+        let peer = updated
+            .peer_list
+            .iter_mut()
+            .find(|peer| peer.device.id() == id && (peer.target || peer.may_control_us))
+            .ok_or_else(|| io::Error::other("Device is no longer registered"))?;
+        peer.name_override = name.map(str::to_owned);
+        let result = json!({"name":peer.display_name()});
+        save_json(&self.store_path, &updated)?;
+        *store = updated;
+        Ok(result)
+    }
+
+    pub(crate) fn display_targets(&self, mut target_list: Vec<Target>) -> Vec<Target> {
+        let store = self.store.lock().unwrap();
+        for peer in &store.peer_list {
+            if let Some(name) = &peer.name_override {
+                let id = peer.device.id();
+                if let Some(target) = target_list.iter_mut().find(|target| target.id == id) {
+                    target.name.clone_from(name);
+                }
+            }
+        }
+        target_list
     }
 
     pub fn rename(&self, name: String) -> io::Result<Value> {

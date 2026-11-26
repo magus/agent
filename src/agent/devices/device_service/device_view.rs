@@ -17,6 +17,8 @@ impl DeviceService {
 
         for peer in store.peer_list {
             let mut connection = DeviceConnection::new(&peer.device);
+            connection.name = peer.display_name().to_owned();
+            connection.name_override = peer.name_override;
             connection.outgoing = peer.target;
             connection.incoming = peer.may_control_us;
             connection_by_id.insert(connection.id.clone(), connection);
@@ -58,6 +60,8 @@ impl DeviceService {
 
 #[derive(Serialize)]
 struct DeviceConnection {
+    name_override: Option<String>,
+    reported_name: String,
     id: String,
     name: String,
     address: String,
@@ -73,6 +77,8 @@ impl DeviceConnection {
     fn new(device: &Device) -> Self {
         Self {
             id: device.id(),
+            name_override: None,
+            reported_name: device.name.clone(),
             name: device.name.clone(),
             address: device.address.to_string(),
             outgoing: false,

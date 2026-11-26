@@ -18,7 +18,12 @@ verification; execution devices use port 47321. Hostname lookup can use its devi
 The options menu also shows the device's address and identity.
 
 The default device name is the macOS computer name. Saving a name under **This device** sets an
-Agent-specific override. Changing a name does not change identity or permissions.
+Agent-specific override.
+
+For a registered device, select its name in **Devices**. The name applies on this
+controller, including device pickers and CLI host lookup. **Use reported name** restores the name
+the peer supplies. A saved name survives discovery and pairing refreshes. Identity and grants
+still use the certificate ID.
 
 Use **Pair manually** if discovery is unavailable. Copy an invitation from the target, paste it on
 the controller, and approve the request on the target. Invitations expire after 10 minutes.

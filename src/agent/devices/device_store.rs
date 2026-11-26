@@ -22,8 +22,16 @@ impl Device {
 #[derive(Clone, Serialize, Deserialize)]
 pub(super) struct Peer {
     pub device: Device,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name_override: Option<String>,
     pub may_control_us: bool,
     pub target: bool,
+}
+
+impl Peer {
+    pub fn display_name(&self) -> &str {
+        self.name_override.as_deref().unwrap_or(&self.device.name)
+    }
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -49,10 +57,17 @@ impl DeviceStore {
     }
 
     pub fn peer(&self, host: &str) -> io::Result<Peer> {
+        if let Some(peer) = self
+            .peer_list
+            .iter()
+            .find(|peer| peer.target && peer.device.id() == host)
+        {
+            return Ok(peer.clone());
+        }
         let mut match_list = self
             .peer_list
             .iter()
-            .filter(|peer| peer.target && (peer.device.id() == host || peer.device.name == host));
+            .filter(|peer| peer.target && peer.display_name() == host);
         let peer = match_list
             .next()
             .ok_or_else(|| io::Error::other("Unknown target host"))?;

@@ -3,6 +3,8 @@ import Foundation
 struct DeviceConnection: Decodable, Identifiable, Equatable {
     let id: String
     let name: String
+    let reported_name: String
+    let name_override: String?
     let address: String
     let outgoing: Bool
     let incoming: Bool

@@ -7,6 +7,8 @@ struct DevicesView: View {
     @State private var showing_manual = false
     @State private var removal: DeviceRemoval?
     @State private var refreshing = false
+    @State private var editing_id: String?
+    @State private var edited_name = ""
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -134,12 +136,12 @@ struct DevicesView: View {
                 // under the name instead of being hyphenated beside it.
                 ViewThatFits(in: .horizontal) {
                     HStack {
-                        Text(device.name).fixedSize()
+                        device_name(device).fixedSize()
                         Spacer()
                         if device.outgoing { status(device) }
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(device.name)
+                        device_name(device)
                         if device.outgoing { status(device) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -186,6 +188,28 @@ struct DevicesView: View {
                 #endif
                 .disabled(model.busy)
             }
+            if editing_id == device.id {
+                VStack(alignment: .leading, spacing: 8) {
+                    TextField("Device name", text: $edited_name)
+                        .accessibilityLabel("Device name")
+                        .onSubmit { save_name(for: device) }
+                    HStack {
+                        Button("Save") { save_name(for: device) }
+                            .accessibilityLabel("Save name for \(device.name)")
+                            .disabled(edited_name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        Button("Cancel") { editing_id = nil }
+                    }
+                    if device.name_override != nil {
+                        Button("Use reported name: \(device.reported_name)") {
+                            Task {
+                                await model.perform(["operation": "rename_peer", "id": device.id])
+                                if model.error == nil && editing_id == device.id { editing_id = nil }
+                            }
+                        }
+                    }
+                }
+                .disabled(model.busy)
+            }
             HStack(spacing: 12) {
                 if device.outgoing { Label("This device can use it", systemImage: "arrow.up.right") }
                 if device.incoming { Label("It can use this device", systemImage: "arrow.down.left") }
@@ -202,6 +226,35 @@ struct DevicesView: View {
                     action("Allow", operation: "approve", id: device.id)
                 }.disabled(model.busy)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func device_name(_ device: DeviceConnection) -> some View {
+        if device.outgoing || device.incoming {
+            Button {
+                edited_name = device.name
+                editing_id = device.id
+            } label: {
+                HStack(spacing: 5) {
+                    Text(device.name)
+                    Image(systemName: "pencil").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Rename \(device.name)")
+            .help("Rename \(device.name)")
+        } else {
+            Text(device.name)
+        }
+    }
+
+    private func save_name(for device: DeviceConnection) {
+        let name = edited_name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, !model.busy else { return }
+        Task {
+            await model.perform(["operation": "rename_peer", "id": device.id, "name": name])
+            if model.error == nil && editing_id == device.id { editing_id = nil }
         }
     }
 

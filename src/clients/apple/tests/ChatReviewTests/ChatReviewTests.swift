@@ -39,7 +39,9 @@ struct ChatReviewTests: App {
 
     @ViewBuilder private var content: some View {
         #if os(macOS)
-        if CommandLine.arguments.contains("--copy-receipt") {
+        if CommandLine.arguments.contains("--rename-peer") {
+            DevicesView().task { await RenameDeviceTests.check() }
+        } else if CommandLine.arguments.contains("--copy-receipt") {
             ChatView(model: model)
                 .task { await check_visible_text(message: "SHA-256 verified", button: "Copy example.txt, phone, completed") }
         } else if CommandLine.arguments.contains("--permission-button") {
@@ -301,6 +303,7 @@ struct ChatReviewTests: App {
     }
 }
 
+private let fixture_peer_name = Mutex<String?>(nil)
 private let fixture_host = Mutex("first service")
 private let chat_error_message = "Couldn’t load conversations.\nThe connection closed before the service finished sending the conversation list. Try connecting again."
 
@@ -311,6 +314,20 @@ func fixture_request(_ input: UnsafePointer<CChar>) -> UnsafeMutablePointer<CCha
     let request = try! JSONSerialization.jsonObject(with: data) as! [String: Any]
     let response: [String: Any]
     switch request["action"] as? String {
+    case "device_view":
+        let name = fixture_peer_name.withLock { $0 }
+        let peer: [String: Any] = [
+            "id": "office", "name": name ?? "Office Mac", "reported_name": "Office Mac",
+            "name_override": name as Any, "address": "127.0.0.1", "outgoing": true,
+            "incoming": false, "pending": false, "blocked": false, "discovered": true,
+            "status": "Connected"
+        ]
+        response = ["ok": true, "result": ["name": "This Mac", "can_invite": true, "device_list": [peer]]]
+    case "device_action":
+        let action = request["request"] as! [String: Any]
+        precondition(action["operation"] as? String == "rename_peer" && action["id"] as? String == "office")
+        fixture_peer_name.withLock { $0 = action["name"] as? String }
+        response = ["ok": true, "result": [:]]
     case "conversation_json":
         precondition(request["service"] == nil)
         let line = String(repeating: "long JSON string ", count: 60) + "END_MARKER"

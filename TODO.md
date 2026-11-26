@@ -8,9 +8,6 @@
 
 ## features
 
-- allow editing the human readable names for devices we register
-  defaulting to the name reported by the device is perfect, if we aren't doing that ensure we are
-
 - simple model tool for displaying ui
   for now just show buttons that on clicking inject a tool response
   this will allow the model to propose questions and let the user click buttons to answer them

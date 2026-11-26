@@ -27,6 +27,7 @@ def main():
                 executable = app / "Contents/MacOS/ChatReviewTests"
                 for options, expected in [
                     ([], "Layout passed:"),
+                    (["--rename-peer"], "Renamed the registered device"),
                     (["--copy-receipt"], "Visible text passed: SHA-256 verified"),
                     (["--permission-button"], "Chat button opened Desktop Permissions"),
                     (["--long-history"], "Long history opened"),
@@ -66,6 +67,7 @@ def build_app(*, root, platform, app):
                 apple / "macos/DesktopPermissionsView.swift",
                 tests / "DesktopRestartDelayTests.swift",
                 tests / "FindAfterClose.swift",
+                tests / "RenameDeviceTests.swift",
             ])
         case "simulator":
             sdk = "iphonesimulator"

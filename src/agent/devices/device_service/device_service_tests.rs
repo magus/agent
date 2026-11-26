@@ -508,3 +508,41 @@ fn paired_copy_upload_download_and_relay_large_executable_tree() {
         std::fs::remove_dir_all(service.store_path.parent().unwrap()).unwrap();
     }
 }
+
+#[test]
+fn registered_names_survive_pairing_refresh_and_restore_the_reported_name() {
+    let controller = device("controller");
+    let target = device("Reported Mac");
+    pair(&controller, &target);
+    let id = target.local_target().id;
+    let display = || serde_json::to_value(controller.view()).unwrap()["device_list"][0].clone();
+    assert_eq!(display()["name"], "Reported Mac");
+    assert!(display()["name_override"].is_null());
+
+    controller.rename_peer(&id, Some("  Studio Mac  ")).unwrap();
+    assert_eq!(display()["name"], "Studio Mac");
+    assert!(controller.call("Studio Mac", RemoteRequest::Info).is_ok());
+    assert!(target.call("controller", RemoteRequest::Info).is_err());
+
+    target.rename("New reported name".into()).unwrap();
+    let invitation = target.invite().unwrap();
+    controller
+        .pair(invitation["invitation"].as_str().unwrap())
+        .unwrap();
+    *controller.store.lock().unwrap() = DeviceStore::load(&controller.store_path).unwrap();
+    assert_eq!(display()["name"], "Studio Mac");
+    assert_eq!(display()["reported_name"], "New reported name");
+    let chat_targets = controller.display_targets(vec![target.local_target()]);
+    assert_eq!(chat_targets[0].name, "Studio Mac");
+    assert_eq!(chat_targets[0].id, id);
+    assert!(controller.rename_peer(&id, Some("  ")).is_err());
+    assert_eq!(display()["name"], "Studio Mac");
+
+    controller.rename_peer(&id, None).unwrap();
+    assert_eq!(display()["name"], "New reported name");
+    assert!(
+        controller
+            .call("New reported name", RemoteRequest::Info)
+            .is_ok()
+    );
+}
