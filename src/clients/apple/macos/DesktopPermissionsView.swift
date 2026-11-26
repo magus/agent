@@ -12,21 +12,15 @@ struct DesktopPermissionsView: View {
 
     var body: some View {
         Form {
-            LabeledContent("Accessibility") {
-                if permissions.accessibility {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                        .accessibilityLabel("Enabled")
-                } else {
-                    Button("Open Settings") { Task { await open_settings(accessibility: true) } }
-                }
+            permission_row("Accessibility", granted: permissions.accessibility) {
+                try await setup.request_accessibility()
+            } settings: {
+                try await setup.open_accessibility()
             }
-            LabeledContent("Screen & System Audio Recording") {
-                if permissions.screen_recording {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                        .accessibilityLabel("Enabled")
-                } else {
-                    Button("Open Settings") { Task { await open_settings(accessibility: false) } }
-                }
+            permission_row("Screen & System Audio Recording", granted: permissions.screen_recording) {
+                try await setup.request_screen_recording()
+            } settings: {
+                try await setup.open_screen_recording()
             }
             Button("Check capture") {
                 capturing = true
@@ -82,11 +76,30 @@ struct DesktopPermissionsView: View {
         }
     }
 
-    private func open_settings(accessibility: Bool) async {
-        do {
-            if accessibility { try await setup.open_accessibility() }
-            else { try await setup.open_screen_recording() }
-        } catch { self.error = error.localizedDescription }
+    private func permission_row(
+        _ title: LocalizedStringKey,
+        granted: Bool,
+        request: @escaping () async throws -> Void,
+        settings: @escaping () async throws -> Void
+    ) -> some View {
+        LabeledContent(title) {
+            if !checked {
+                Text("Checking…").foregroundStyle(.secondary)
+            } else if granted {
+                Label("Enabled", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+            } else {
+                Text("Off").foregroundStyle(.secondary)
+                Button("Request Access") { perform(request) }
+                Button("Open Settings") { perform(settings) }
+            }
+        }
+    }
+
+    private func perform(_ action: @escaping () async throws -> Void) {
+        Task {
+            do { try await action() }
+            catch { self.error = error.localizedDescription }
+        }
     }
 
     private func clear_preview() {

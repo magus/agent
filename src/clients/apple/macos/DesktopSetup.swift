@@ -10,6 +10,9 @@ actor DesktopSetup {
         )
     }
 
+    func request_accessibility() throws { _ = try call("--request-accessibility") }
+    func request_screen_recording() throws { _ = try call("--request-screen-recording") }
+
     func open_accessibility() throws { _ = try call("--open-accessibility") }
     func open_screen_recording() throws { _ = try call("--open-screen-recording") }
 

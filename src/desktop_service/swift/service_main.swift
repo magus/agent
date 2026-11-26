@@ -40,6 +40,13 @@ struct service_main {
             switch argument_list[1] {
             case "--setup-capture":
                 emit(["ok": true, "capture": try controller.capture_for_setup(output_dir)])
+            case "--request-accessibility":
+                let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+                _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
+                emit(["ok": true])
+            case "--request-screen-recording":
+                _ = CGRequestScreenCaptureAccess()
+                emit(["ok": true])
             case "--open-accessibility":
                 try open_settings("Privacy_Accessibility")
             case "--open-screen-recording":

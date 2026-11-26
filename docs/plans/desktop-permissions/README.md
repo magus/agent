@@ -48,7 +48,15 @@ capture before dispatch. Screen Recording-off also passes after macOS's Quit and
 Shell still works and capture is rejected. After restoring both grants, locked capture and input
 pass; Calculator shows `9 × 221 = 1989`. Noah reported no unexpected dialogs during the tests.
 
-Code review confirms the native setup buttons only open the relevant System Settings pane.
+In Desktop Permissions, **Request Access** asks macOS for the selected permission using the signed
+desktop helper. This gives macOS the app identity to show in Privacy & Security. **Open Settings**
+opens that pane directly, including after a previous denial. If Agent is missing from the list,
+use the pane's add button to choose the installed Agent.app. The user controls each grant.
+
+When an enabled Mac lacks a permission, the model can call `show_desktop_permissions` with its host
+ID. A user on that Mac can click the chat button to open setup. Other clients name the Mac where
+setup is needed.
+
 The helper uses `AXIsProcessTrusted` and `CGPreflightScreenCaptureAccess` before desktop input
 and capture. Discovery uses the same silent checks and advertises shell separately. Use the approved Agent identity for
 runtime checks; do not create another app or reset the user's grants to manufacture a test case.

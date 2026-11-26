@@ -384,6 +384,8 @@ impl AgentLoop {
             for call in call_list {
                 if call["name"] == "search" {
                     next_search = self.prepare_search(call)?;
+                } else if call["name"] == "show_desktop_permissions" {
+                    self.show_desktop_permissions(call)?;
                 } else {
                     self.execute_call(call)?;
                 }
@@ -479,6 +481,36 @@ impl AgentLoop {
             Ok(())
         })?;
         Ok(tool)
+    }
+
+    fn show_desktop_permissions(&self, call: &Value) -> io::Result<()> {
+        let call_id = call["call_id"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("Missing permission setup call ID"))?;
+        let arguments = serde_json::from_str::<Value>(call["arguments"].as_str().unwrap_or(""))
+            .unwrap_or(Value::Null);
+        let target_list = self.allowed_target_list()?;
+        let target = target_list
+            .iter()
+            .find(|target| Some(target.id.as_str()) == arguments["host"].as_str());
+
+        self.change(|conversation| {
+            let output = if let Some(target) = target {
+                conversation
+                    .entry_list
+                    .push(Entry::text("Desktop permissions", target.id.clone()));
+                format!(
+                    "Offered Desktop Permissions on {}. The user can open it on that Mac.",
+                    target.name
+                )
+            } else {
+                "Choose an enabled Mac using its device ID.".to_owned()
+            };
+            conversation.input_list.push(json!({
+                "type": "function_call_output", "call_id": call_id, "output": output,
+            }));
+            Ok(())
+        })
     }
 
     fn execute_call(&self, call: &Value) -> io::Result<()> {
@@ -746,6 +778,42 @@ mod tests {
                 assert_eq!(text_list, expected, "{case}");
             }
         }
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn permission_setup_is_offered_only_on_the_enabled_host() {
+        let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let store = Arc::new(ServiceStore::load(directory.clone()).unwrap());
+        let client = Arc::new(ChatGptClient::new_central(&directory).unwrap());
+        let devices = ToolConnection::new(crate::devices::device_with_kind("Mac", true));
+        let host = devices.local_device().id;
+        let id = uuid::Uuid::new_v4().to_string();
+        store.create("sender", &id, "Setup").unwrap();
+        store.set_allowed_targets(&id, vec![host.clone()]).unwrap();
+        let path = store.conversation_dir(&id).unwrap();
+        let agent = AgentLoop::load(client, devices, path.clone(), store, id).unwrap();
+
+        agent.run(Default::default(), |request, _, _| {
+            if request["input"].as_array().unwrap().is_empty() {
+                let calls: Vec<_> = ["missing", host.as_str()].iter().enumerate().map(|(index, target)| {
+                    json!({"type":"function_call", "call_id": index.to_string(),
+                           "name":"show_desktop_permissions", "arguments":json!({"host":target}).to_string()})
+                }).collect();
+                return Ok(json!({"output": calls}));
+            }
+            let inputs = request["input"].as_array().unwrap();
+            assert_eq!(inputs[2]["call_id"], "0");
+            assert!(inputs[2]["output"].as_str().unwrap().contains("Choose an enabled Mac"));
+            assert_eq!(inputs[3]["call_id"], "1");
+            assert!(inputs[3]["output"].as_str().unwrap().contains("Offered Desktop Permissions"));
+            Ok(json!({"output":[]}))
+        }).unwrap();
+
+        let saved = Conversation::load(&path).unwrap();
+        assert_eq!(saved.entry_list.len(), 1);
+        assert_eq!(saved.entry_list[0].role, "Desktop permissions");
+        assert_eq!(saved.entry_list[0].text, host);
         std::fs::remove_dir_all(directory).unwrap();
     }
 

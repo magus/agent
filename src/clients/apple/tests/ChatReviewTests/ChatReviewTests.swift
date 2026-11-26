@@ -25,6 +25,7 @@ struct ChatReviewTests: App {
         #if os(macOS)
         Window("Chat", id: "chat") { content }
             .commands { AgentCommands(model: model) }
+        Window("Desktop Permissions", id: "desktop-permissions") { DesktopPermissionsView() }
         WindowGroup("Conversation JSON", id: "conversation-json", for: String.self) { $id in
             if let id {
                 ConversationJSONView(id: id)
@@ -38,7 +39,10 @@ struct ChatReviewTests: App {
 
     @ViewBuilder private var content: some View {
         #if os(macOS)
-        if CommandLine.arguments.contains("--long-history") {
+        if CommandLine.arguments.contains("--permission-button") {
+            ChatView(model: model)
+                .task { await check_permission_button() }
+        } else if CommandLine.arguments.contains("--long-history") {
             ChatView(model: model)
                 .task { await check_long_history() }
         } else if CommandLine.arguments.contains("--switch-service") {
@@ -87,6 +91,35 @@ struct ChatReviewTests: App {
     }
 
     #if os(macOS)
+    @MainActor
+    private func check_permission_button() async {
+        let application = AXUIElementCreateApplication(getpid())
+        AXUIElementSetAttributeValue(application, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+        let deadline = ContinuousClock.now + .seconds(10)
+        var label_set = Set<String>()
+        while ContinuousClock.now < deadline {
+            if NSApp.windows.contains(where: { $0.title == "Desktop Permissions" && $0.isVisible }) {
+                print("Chat button opened Desktop Permissions")
+                exit(0)
+            }
+            var element_list = attribute(application, kAXWindowsAttribute) as? [AXUIElement] ?? []
+            while let element = element_list.popLast() {
+                let title = attribute(element, kAXTitleAttribute) as? String
+                let label = attribute(element, kAXDescriptionAttribute) as? String
+                label_set.formUnion([title, label].compactMap { $0 })
+                if [title, label].contains("Open Desktop Permissions") {
+                    AXUIElementPerformAction(element, kAXPressAction as CFString)
+                    break
+                }
+                let children = attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
+                element_list.append(contentsOf: children)
+            }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        print("Missing Desktop Permissions window. Controls: \(label_set). Chat: \(model.conversation.id), host: \(model.local_device_id)")
+        exit(1)
+    }
+
     @MainActor
     private func check_long_history() async {
         let deadline = ContinuousClock.now + .seconds(30)
@@ -289,7 +322,7 @@ func fixture_request(_ input: UnsafePointer<CChar>) -> UnsafeMutablePointer<CCha
         precondition(request["id"] as? String == "first")
         Thread.sleep(forTimeInterval: 0.08)
         response = ["ok": false, "error": "Couldn’t stop the response."]
-    case "snapshot" where CommandLine.arguments.contains("--switch-service") || CommandLine.arguments.contains("--long-history"):
+    case "snapshot" where ["--switch-service", "--long-history", "--permission-button"].contains(where: CommandLine.arguments.contains):
         let host = fixture_host.withLock { $0 }
         let id = host + " chat"
         var entry_list: [[String: String]] = []
@@ -301,12 +334,15 @@ func fixture_request(_ input: UnsafePointer<CChar>) -> UnsafeMutablePointer<CCha
             }
             entry_list.append(["role": "Agent", "text": "Latest fixture reply"])
         }
+        if CommandLine.arguments.contains("--permission-button") {
+            entry_list = [["role": "Desktop permissions", "text": "fixture-mac"]]
+        }
         let snapshot: [String: Any] = [
             "service_host": host, "conversation": ["id": id, "model": "", "entry_list": entry_list],
             "conversation_list": [["id": id, "title": id]], "notice": "", "revision": 1,
             "service_list": [], "running": false, "available_target_list": [], "target_list": [],
             "default_target_list": [], "model_settings": ["model": ""],
-            "local_device_id": "", "local_unavailable_tools": [:],
+            "local_device_id": "fixture-mac", "local_unavailable_tools": [:],
         ]
         response = ["ok": true, "result": snapshot]
     case "models":

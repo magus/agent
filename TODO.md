@@ -2,16 +2,11 @@
 
 - Native UI follow-ups
   - Verify shared chat and an authorized remote tool call on a physical iPhone.
+  - On a Mac where Agent has never requested desktop access, confirm Request Access lists Agent
+    in each macOS privacy pane.
   - Verify extending text selection with touch handles on iPhone.
 
 ## fixes
-
-- computer use permissions
-  when permissions are missing both model and ui should show that state clearly
-  have a setting page/screen where we can see the required permissions + state
-  model should be able to show a button that opens this settings page
-  the model and the mac ui now get the specific missing permission and the fix and Desktop Permissions… opens each System Settings pane.
-  what determines when Agent appears in those System Settings lists? ideally it shows up there so the user can simply toggle it on.
 
 - Dock is not visible in desktop service screenshots
   figure out if we can make it visible and interact with it, that would be very useful

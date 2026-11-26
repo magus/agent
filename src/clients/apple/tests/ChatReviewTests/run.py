@@ -27,6 +27,7 @@ def main():
                 executable = app / "Contents/MacOS/ChatReviewTests"
                 for options, expected in [
                     ([], "Layout passed:"),
+                    (["--permission-button"], "Chat button opened Desktop Permissions"),
                     (["--long-history"], "Long history opened"),
                     (["--startup-error"], "Visible error passed: Startup fixture failed"),
                     (["--switch-service"], "Closed both JSON windows after switching services"),
@@ -59,6 +60,9 @@ def build_app(*, root, platform, app):
                 apple / "macos/AgentCommands.swift",
                 apple / "macos/CloseOnServiceChange.swift",
                 apple / "macos/DesktopRestartDelay.swift",
+                apple / "macos/DesktopSetup.swift",
+                apple / "macos/DesktopPermissions.swift",
+                apple / "macos/DesktopPermissionsView.swift",
                 tests / "DesktopRestartDelayTests.swift",
                 tests / "FindAfterClose.swift",
             ])

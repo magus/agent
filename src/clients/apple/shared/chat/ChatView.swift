@@ -357,7 +357,9 @@ struct ChatView: View {
         HStack(alignment: .top) {
             if entry.role == "You" { Spacer(minLength: 40) }
             Group {
-                if entry.role == "Search", let index {
+                if entry.role == "Desktop permissions" {
+                    desktop_permission_action(host: entry.text)
+                } else if entry.role == "Search", let index {
                     SearchSourcesView(query: entry.text, service: model.service_host, conversation_id: model.conversation.id,
                                       entry_index: index, running: model.running, image_list: entry.image_result_list ?? [])
                 } else if let request = entry.request {
@@ -393,6 +395,20 @@ struct ChatView: View {
             }
             if entry.role != "You" { Spacer(minLength: 0) }
         }
+    }
+
+    @ViewBuilder
+    private func desktop_permission_action(host: String) -> some View {
+        let name = model.device_list.first { $0.id == host }?.name ?? host
+        #if os(macOS)
+        if host == model.local_device_id {
+            Button("Open Desktop Permissions") { open_window(id: "desktop-permissions") }
+        } else {
+            Text("Open Desktop Permissions in Agent on \(name).")
+        }
+        #else
+        Text("Open Desktop Permissions in Agent on \(name).")
+        #endif
     }
 
     private var composer: some View {
