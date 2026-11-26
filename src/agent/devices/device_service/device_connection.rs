@@ -205,10 +205,12 @@ impl DeviceService {
             RemoteRequest::Transfer { .. } => {
                 Err(io::Error::other("Use the streaming copy operation"))
             }
-            RemoteRequest::Info => Ok(
-                json!({"id": device_id(&self.identity.certificate), "name": store.name,
-                "tool_list": self.tool_list(), "unavailable_tools": self.unavailable_tools()}),
-            ),
+            RemoteRequest::Info => {
+                let mut info = serde_json::to_value(self.device_tools())?;
+                info["id"] = device_id(&self.identity.certificate).into();
+                info["name"] = json!(store.name);
+                Ok(info)
+            }
             RemoteRequest::Submit { .. }
             | RemoteRequest::Status { .. }
             | RemoteRequest::Cancel { .. }

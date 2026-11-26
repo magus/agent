@@ -8,14 +8,23 @@ pub(super) fn model_request(
     device_list: &[Value],
     host: &Target,
 ) -> Value {
+    let state = json!({
+        "available_devices": device_list,
+        "loop_host": {"device_id": host.id, "name": host.name},
+    });
+    let state_json = serde_json::to_string_pretty(&state).expect("device state is JSON");
+    let instructions = format!(
+        "{}\n## State\n\n{state_json}",
+        include_str!("instructions.txt")
+    );
+
     let mut request = json!({
         "model": settings.model,
         "store": false,
         "stream": true,
         "include": ["reasoning.encrypted_content"],
         "parallel_tool_calls": false,
-        "instructions": format!("{}\nAvailable devices {}\nCurrent loop host {}",
-            include_str!("instructions.txt"), json!(device_list), json!(host)),
+        "instructions": instructions,
         "input": input_list,
         "tools": tool_schema(),
     });
@@ -25,6 +34,21 @@ pub(super) fn model_request(
     }
     request
 }
+
+pub(super) fn model_device(target: &Target, info: std::io::Result<Value>) -> Value {
+    let details = info.as_ref().ok();
+    json!({
+        "device_id": target.id,
+        "name": target.name,
+        "tools": details.map(|value| &value["tool_list"]),
+        "unavailable_tools": details.map(|value| &value["unavailable_tools"]),
+        "error": info.err().map(|error| error.to_string()),
+    })
+}
+
+#[cfg(test)]
+#[path = "snapshots/openai_request.rs"]
+mod openai_request;
 
 #[cfg(test)]
 mod tests {

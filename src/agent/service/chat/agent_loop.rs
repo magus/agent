@@ -1,8 +1,9 @@
 use super::conversation::Conversation;
-use super::model_request::model_request;
+use super::model_request::{model_device, model_request};
 use super::response_preview::ResponsePreview;
 use crate::devices::ToolConnection;
 use crate::protocol::Target;
+use crate::protocol::ToolName;
 use crate::protocol::{ConversationView, Entry, ToolRequest};
 use crate::service::ServiceStore;
 use crate::service::chatgpt::ChatGptClient;
@@ -144,17 +145,7 @@ impl AgentLoop {
             conversation.model = settings.model.clone();
             conversation.reasoning_effort = settings.reasoning_effort.clone();
             conversation.status = "Running".into();
-            let mut entry = Entry::text("You", &prompt);
-            entry.sender = Some(sender.clone());
-            entry.message_id = Some(message_id);
-            conversation.entry_list.push(entry);
-            let content = format!(
-                "Message sent from device {} ({})\n\n{}",
-                sender.name, sender.id, prompt
-            );
-            conversation
-                .input_list
-                .push(json!({"role":"user", "content":content}));
+            conversation.add_user_message(sender, message_id, &prompt);
             Ok(())
         });
         if let Err(error) = result {
@@ -230,7 +221,9 @@ impl AgentLoop {
             .iter()
             .filter_map(|entry| entry.request.clone())
             .filter(|request| {
-                !request.finished && request.tool["tool"] != "copy" && !request.is_button_question()
+                !request.finished
+                    && request.tool["tool"] != ToolName::Copy.as_str()
+                    && !request.is_button_question()
             })
             .collect();
         let agent = self.clone();
@@ -264,7 +257,7 @@ impl AgentLoop {
                 .filter_map(|entry| entry.request.clone())
                 .filter(|request| {
                     !request.finished
-                        && request.tool["tool"] != "copy"
+                        && request.tool["tool"] != ToolName::Copy.as_str()
                         && !request.is_button_question()
                 })
                 .collect();
@@ -319,10 +312,7 @@ impl AgentLoop {
             let mut target_list = Vec::new();
             for target in self.allowed_target_list()? {
                 let info = self.devices.info(&target.id);
-                target_list.push(json!({"host":target.id, "name":target.name,
-                    "tools":info.as_ref().ok().map(|info| &info["tool_list"]),
-                    "unavailable_tools":info.as_ref().ok().map(|info| &info["unavailable_tools"]),
-                    "error":info.err().map(|error| error.to_string())}));
+                target_list.push(model_device(&target, info));
             }
             let mut request = {
                 let conversation = self.conversation.lock().unwrap();
@@ -426,23 +416,25 @@ impl AgentLoop {
             }
             let only_call = call_list.len() == 1;
             for call in call_list {
-                if call["name"] == "show_buttons" {
-                    let mut waiting = false;
-                    self.change(|conversation| {
-                        waiting = conversation.show_buttons(call, only_call)?;
-                        Ok(())
-                    })?;
-                    if waiting {
-                        return Ok(());
+                match ToolName::from_value(&call["name"]) {
+                    Some(ToolName::ShowButtons) => {
+                        let mut waiting = false;
+                        self.change(|conversation| {
+                            waiting = conversation.show_buttons(call, only_call)?;
+                            Ok(())
+                        })?;
+                        if waiting {
+                            return Ok(());
+                        }
                     }
-                } else if call["name"] == "search" {
-                    next_search = self.prepare_search(call)?;
-                } else if call["name"] == "copy" {
-                    self.copy_files(call)?;
-                } else if call["name"] == "show_desktop_permissions" {
-                    self.show_desktop_permissions(call)?;
-                } else {
-                    self.execute_call(call)?;
+                    Some(ToolName::Search) => next_search = self.prepare_search(call)?,
+                    Some(ToolName::Copy) => self.copy_files(call)?,
+                    Some(ToolName::ShowDesktopPermissions) => {
+                        self.show_desktop_permissions(call)?
+                    }
+                    Some(ToolName::Shell | ToolName::Computer | ToolName::Conversations) | None => {
+                        self.execute_call(call)?
+                    }
                 }
             }
         }
@@ -554,7 +546,7 @@ impl AgentLoop {
                 .as_str()
                 .unwrap_or("local")
                 .to_owned(),
-            tool: json!({"tool":"copy", "source":arguments["source"], "destination":arguments["destination"], "overwrite":arguments["overwrite"]}),
+            tool: json!({"tool":ToolName::Copy, "source":arguments["source"], "destination":arguments["destination"], "overwrite":arguments["overwrite"]}),
             status: "running".into(),
             finished: false,
         });
@@ -598,7 +590,7 @@ impl AgentLoop {
         let target_list = self.allowed_target_list()?;
         let target = target_list
             .iter()
-            .find(|target| Some(target.id.as_str()) == arguments["host"].as_str());
+            .find(|target| Some(target.id.as_str()) == arguments["device_id"].as_str());
 
         self.change(|conversation| {
             let output = if let Some(target) = target {
@@ -633,8 +625,19 @@ impl AgentLoop {
             Ok(parsed) => parsed,
             Err(error) => {
                 return self.change(|conversation| {
-                    conversation.input_list.push(json!({"type":"function_call_output", "call_id":call_id, "output":error.to_string()}));
-                    conversation.entry_list.push(Entry::text("Tool error", error.to_string()));
+                    let status = if error.kind() == io::ErrorKind::PermissionDenied {
+                        "denied"
+                    } else {
+                        "failed"
+                    };
+                    let output =
+                        super::shell_output::unsubmitted_output(call, status, &error.to_string());
+                    conversation.input_list.push(
+                        json!({"type":"function_call_output", "call_id":call_id, "output":output}),
+                    );
+                    conversation
+                        .entry_list
+                        .push(Entry::text("Tool error", error.to_string()));
                     Ok(())
                 });
             }
@@ -720,12 +723,23 @@ impl AgentLoop {
             if !finished { return Ok(()); }
             request.finished = true;
             entry.image = image;
-            entry.text = if request.tool["tool"] == "computer" {
+            entry.text = if request.tool["tool"] == ToolName::Computer.as_str() {
                 serde_json::to_string_pretty(&job)?
             } else {
                 tool_summary(&request.tool, &job["result"])?
             };
-            let text = serde_json::to_string(&job)?;
+            let text = if request.tool["tool"] == ToolName::Shell.as_str() {
+                if !job["result"].is_object() {
+                    return Err(io::Error::new(io::ErrorKind::InvalidData, "Expected a shell result object"));
+                }
+                let fields = job.as_object_mut().unwrap();
+                fields.entry("id").or_insert_with(|| json!(request.id));
+                fields.entry("owner").or_insert_with(|| json!(request.owner));
+                fields.entry("tool").or_insert_with(|| request.tool.clone());
+                super::shell_output::shell_output(job)
+            } else {
+                serde_json::to_string(&job)?
+            };
             conversation.input_list.push(json!({"type":"function_call_output", "call_id":request.call_id, "output":text}));
             if let Some(encoded) = image_base64.and_then(|value| value.as_str().map(str::to_owned)) {
                 conversation.input_list.push(json!({"role":"user", "content":[
@@ -775,23 +789,23 @@ enum ModelEvent {
 
 fn parse_call(call: &Value) -> io::Result<(String, Value)> {
     let arguments: Value = serde_json::from_str(call["arguments"].as_str().unwrap_or(""))?;
-    let host = arguments["host"]
+    let host = arguments["device_id"]
         .as_str()
         .filter(|host| !host.is_empty())
-        .ok_or_else(|| io::Error::other("Every tool call requires a host."))?
+        .ok_or_else(|| io::Error::other("Specify an enabled device_id."))?
         .to_owned();
-    let tool = match call["name"].as_str() {
-        Some("shell") => {
-            json!({"tool":"shell", "command":arguments["command"], "cwd":arguments["cwd"], "timeout_seconds":arguments["timeout_seconds"]})
+    let tool = match ToolName::from_value(&call["name"]) {
+        Some(ToolName::Shell) => {
+            json!({"tool":ToolName::Shell, "command":arguments["command"], "cwd":arguments["cwd"], "timeout_seconds":arguments["timeout_seconds"]})
         }
-        Some("computer") => {
+        Some(ToolName::Computer) => {
             let action: Value =
                 serde_json::from_str(arguments["action_json"].as_str().unwrap_or(""))?;
             let operation = action["operation"].as_str().unwrap_or("");
             if !["capture", "show_dock", "click", "keys", "paste", "drag"].contains(&operation) {
                 return Err(io::Error::other("Unsupported computer action"));
             }
-            json!({"tool":"computer", "action":action})
+            json!({"tool":ToolName::Computer, "action":action})
         }
         _ => {
             return Err(io::Error::other(
@@ -803,10 +817,10 @@ fn parse_call(call: &Value) -> io::Result<(String, Value)> {
 }
 
 fn tool_summary(tool: &Value, result: &Value) -> io::Result<String> {
-    if tool["tool"] == "copy" {
+    if tool["tool"] == ToolName::Copy.as_str() {
         return Ok(serde_json::to_string_pretty(result)?);
     }
-    if tool["tool"] == "shell" {
+    if tool["tool"] == ToolName::Shell.as_str() {
         let exit_status = match result["exit_code"].as_i64() {
             Some(code) => format!("Exit {code}"),
             None => "Process ended without an exit code".into(),
@@ -978,6 +992,66 @@ mod tests {
     }
 
     #[test]
+    fn shell_validation_and_process_results_share_a_shape() {
+        let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let store = Arc::new(ServiceStore::load(directory.clone()).unwrap());
+        let client = Arc::new(ChatGptClient::new_central(&directory).unwrap());
+        let devices = ToolConnection::new(crate::devices::device_with_kind("Mac", true));
+        let host = devices.local_device().id;
+        let id = uuid::Uuid::new_v4().to_string();
+        store.create("sender", &id, "Shell").unwrap();
+        let path = store.conversation_dir(&id).unwrap();
+        let agent =
+            AgentLoop::load(client, devices, path.clone(), store.clone(), id.clone()).unwrap();
+        let args = json!({"device_id": host, "command": "echo partial; exit 7", "cwd": "/", "timeout_seconds": 10});
+        let call = json!({"name":"shell", "call_id":"denied", "arguments":args.to_string()});
+        agent.execute_call(&call).unwrap();
+
+        store.set_allowed_targets(&id, vec![host]).unwrap();
+        let call = json!({"name":"shell", "call_id":"ran", "arguments":args.to_string()});
+        agent.execute_call(&call).unwrap();
+
+        let history = Conversation::load(&path).unwrap();
+        let outputs: Vec<Value> = history
+            .input_list
+            .iter()
+            .map(|item| serde_json::from_str(item["output"].as_str().unwrap()).unwrap())
+            .collect();
+        let [denied, ran] = outputs.as_slice() else {
+            panic!("expected two shell outputs")
+        };
+        assert!(
+            denied
+                .as_object()
+                .unwrap()
+                .keys()
+                .eq(ran.as_object().unwrap().keys())
+        );
+        assert!(
+            denied["result"]
+                .as_object()
+                .unwrap()
+                .keys()
+                .eq(ran["result"].as_object().unwrap().keys())
+        );
+        assert_eq!(denied["status"], "denied");
+        assert_eq!(denied["result"]["dispatched"], false);
+        assert!(
+            denied["result"]["error"]
+                .as_str()
+                .unwrap()
+                .contains("not enabled")
+        );
+        assert!(denied["result"]["stdout"].is_null());
+        assert_eq!(ran["status"], "failed");
+        assert_eq!(ran["result"]["dispatched"], true);
+        assert_eq!(ran["result"]["exit_code"], 7);
+        assert_eq!(ran["result"]["stdout"], "partial\n");
+        assert_eq!(ran["result"]["timed_out"], false);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
     fn model_copy_saves_the_receipt_and_denied_attempt_to_chat_history() {
         let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
         let store = Arc::new(ServiceStore::load(directory.clone()).unwrap());
@@ -1040,7 +1114,7 @@ mod tests {
             if request["input"].as_array().unwrap().is_empty() {
                 let calls: Vec<_> = ["missing", host.as_str()].iter().enumerate().map(|(index, target)| {
                     json!({"type":"function_call", "call_id": index.to_string(),
-                           "name":"show_desktop_permissions", "arguments":json!({"host":target}).to_string()})
+                           "name":"show_desktop_permissions", "arguments":json!({"device_id":target}).to_string()})
                 }).collect();
                 return Ok(json!({"output": calls}));
             }
@@ -1060,19 +1134,21 @@ mod tests {
     }
 
     #[test]
-    fn tool_calls_require_a_host_and_cannot_request_pairing() {
+    fn tool_calls_require_a_device_id_and_cannot_request_pairing() {
         assert!(parse_call(&json!({"name":"shell", "arguments":"{}"})).is_err());
         let arguments =
-            json!({"host":"mini", "action_json":"{\"operation\":\"approve\"}"}).to_string();
+            json!({"device_id":"mini", "action_json":"{\"operation\":\"approve\"}"}).to_string();
         assert!(parse_call(&json!({"name":"computer", "arguments":arguments})).is_err());
-        assert!(parse_call(&json!({"name":"approve", "arguments":"{\"host\":\"mini\"}"})).is_err());
+        assert!(
+            parse_call(&json!({"name":"approve", "arguments":"{\"device_id\":\"mini\"}"})).is_err()
+        );
         let arguments =
-            json!({"host":"mini", "action_json":"{\"operation\":\"capture\"}"}).to_string();
+            json!({"device_id":"mini", "action_json":"{\"operation\":\"capture\"}"}).to_string();
         let (host, tool) = parse_call(&json!({"name":"computer", "arguments":arguments})).unwrap();
         assert_eq!(host, "mini");
         assert_eq!(tool["action"]["operation"], "capture");
 
-        let arguments = json!({"host":"mini", "action_json":r#"{"operation":"show_dock"}"#});
+        let arguments = json!({"device_id":"mini", "action_json":r#"{"operation":"show_dock"}"#});
         let call = json!({"name":"computer", "arguments":arguments.to_string()});
         let (_, tool) = parse_call(&call).unwrap();
         assert_eq!(tool["action"]["operation"], "show_dock");

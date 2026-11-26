@@ -2,6 +2,25 @@ use super::*;
 use std::os::unix::net::UnixListener;
 
 #[test]
+fn device_commands_use_protocol_tool_names() {
+    use crate::protocol::ToolName;
+
+    let shell = Tool::Shell {
+        command: "pwd".into(),
+        cwd: "/".into(),
+        timeout_seconds: 10,
+    };
+    let computer = Tool::Computer {
+        action: json!({"operation": "capture"}),
+    };
+
+    for (name, command) in [(ToolName::Shell, shell), (ToolName::Computer, computer)] {
+        let encoded = serde_json::to_value(command).unwrap();
+        assert_eq!(ToolName::from_value(&encoded["tool"]), Some(name));
+    }
+}
+
+#[test]
 fn unavailable_permission_probe_blocks_dispatch_despite_cached_grants() {
     let executable = std::env::current_exe().unwrap();
     assert!(

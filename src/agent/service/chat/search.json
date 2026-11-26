@@ -1,6 +1,5 @@
 {
   "type": "function",
-  "name": "search",
   "description": "Configure the next web search in this conversation. The hosted tool uses the conversation history and returns citations. Only query is required.",
   "strict": false,
   "parameters": {

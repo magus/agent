@@ -1,3 +1,4 @@
+use crate::protocol::ToolName;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashSet};
 use std::fs::File;
@@ -24,7 +25,8 @@ pub(super) fn load(directory: &Path, entry_index: usize) -> io::Result<Value> {
     let history = saved["input_list"]
         .as_array()
         .ok_or_else(|| io::Error::other("Missing history"))?;
-    let is_search = |item: &Value| item["type"] == "function_call" && item["name"] == "search";
+    let is_search =
+        |item: &Value| item["type"] == "function_call" && item["name"] == ToolName::Search.as_str();
     let (start, call) = history
         .iter()
         .enumerate()

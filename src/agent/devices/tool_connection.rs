@@ -105,10 +105,11 @@ impl ToolConnection {
             ));
         }
         match request {
-            RemoteRequest::Info => Ok(
-                serde_json::json!({"name": local.name, "tool_list": self.service.tool_list(),
-                    "unavailable_tools": self.service.unavailable_tools()}),
-            ),
+            RemoteRequest::Info => {
+                let mut info = serde_json::to_value(self.service.device_tools())?;
+                info["name"] = local.name.into();
+                Ok(info)
+            }
             RemoteRequest::Submit { id, tool } => {
                 serde_json::to_value(self.service.tools.submit(host, &id, tool)?)
                     .map_err(io::Error::other)

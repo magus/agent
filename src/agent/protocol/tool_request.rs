@@ -1,3 +1,4 @@
+use crate::protocol::ToolName;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -15,6 +16,6 @@ pub(crate) struct ToolRequest {
 
 impl ToolRequest {
     pub(crate) fn is_button_question(&self) -> bool {
-        self.tool["tool"] == "show_buttons"
+        self.tool["tool"] == ToolName::ShowButtons.as_str()
     }
 }

@@ -4,6 +4,7 @@ mod cited_text;
 mod conversation;
 mod response_preview;
 mod search;
+mod shell_output;
 mod tool_schema;
 
 pub(super) use agent_loop::AgentLoop;

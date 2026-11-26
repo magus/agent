@@ -1,9 +1,10 @@
+use crate::protocol::ToolName;
 use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::io;
 
 pub(super) fn query_for_call(item: &Value) -> Option<String> {
-    if item["type"] != "function_call" || item["name"] != "search" {
+    if item["type"] != "function_call" || item["name"] != ToolName::Search.as_str() {
         return None;
     }
     let args: Value = serde_json::from_str(item["arguments"].as_str()?).ok()?;
@@ -95,7 +96,7 @@ pub(super) fn trim_legacy_results(input_list: &mut [Value]) {
     let mut search_ids = HashSet::new();
     for item in input_list {
         match item["type"].as_str() {
-            Some("function_call") if item["name"] == "search" => {
+            Some("function_call") if item["name"] == ToolName::Search.as_str() => {
                 if let Some(id) = item["call_id"].as_str() {
                     search_ids.insert(id.to_owned());
                 }

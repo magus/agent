@@ -1,5 +1,6 @@
 use super::message_delivery::{Delivery, DeliveryRequest, MessageDelivery};
 use crate::devices::ToolConnection;
+use crate::protocol::ToolName;
 use crate::protocol::{ConversationRecord, ConversationResponse, ConversationView, ServiceListing};
 use crate::protocol::{Entry, Target};
 use base64::Engine;
@@ -314,9 +315,10 @@ impl ChatClient {
                 continue;
             }
             if let Ok(info) = self.devices.info(&target.id)
-                && info["tool_list"]
-                    .as_array()
-                    .is_some_and(|list| list.iter().any(|tool| tool == "conversations"))
+                && info["tool_list"].as_array().is_some_and(|list| {
+                    list.iter()
+                        .any(|tool| tool == ToolName::Conversations.as_str())
+                })
             {
                 service_list.push(target);
             }

@@ -1,4 +1,5 @@
 use super::conversation::Conversation;
+use crate::protocol::ToolName;
 use crate::protocol::{Entry, Target, ToolRequest};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -24,7 +25,7 @@ impl Conversation {
             host: String::new(),
             id: uuid::Uuid::new_v4().to_string(),
             call_id: call_id.into(),
-            tool: json!({"tool":"show_buttons", "question":question.question, "buttons":question.buttons}),
+            tool: json!({"tool":ToolName::ShowButtons, "question":question.question, "buttons":question.buttons}),
             status: "waiting".into(),
             finished: false,
         });

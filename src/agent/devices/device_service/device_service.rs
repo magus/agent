@@ -1,10 +1,12 @@
 use super::device_pairing::InvitationState;
 use crate::devices::device_store::{Device, DeviceStore, save_json};
+use crate::devices::device_tools::DeviceTools;
 use crate::devices::discovery;
 use crate::devices::identity::{Identity, device_id};
 use crate::devices::system_name::system_name;
 use crate::devices::tool_store::ToolStore;
 use crate::protocol::Target;
+use crate::protocol::ToolName;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io;
@@ -167,6 +169,7 @@ impl DeviceService {
             .collect::<Vec<_>>();
         pending_list
             .sort_by_key(|pending| pending["device"]["name"].as_str().unwrap_or("").to_string());
+        let tools = self.device_tools();
         let store = self.store.lock().unwrap();
         json!({"id": device_id(&self.identity.certificate), "name": store.name, "name_override": store.name_override,
             "address": *self.listening.lock().unwrap(), "configured_address": store.address,
@@ -176,8 +179,8 @@ impl DeviceService {
             "status_by_id": *self.status_by_id.lock().unwrap(),
             "connection_status": *self.connection_status.lock().unwrap(),
             "pending_list": pending_list,
-            "tool_list": self.tool_list(),
-            "unavailable_tools": self.unavailable_tools()})
+            "tool_list": tools.tool_list,
+            "unavailable_tools": tools.unavailable_tools})
     }
 
     pub fn rename_peer(&self, id: &str, name: Option<&str>) -> io::Result<Value> {
@@ -276,35 +279,35 @@ impl DeviceService {
         })
     }
 
-    pub(in crate::devices) fn tool_list(&self) -> Vec<String> {
+    pub(in crate::devices) fn device_tools(&self) -> DeviceTools {
         if self.execution_device {
-            let mut tool_list = vec!["shell".into(), "copy".into()];
-            if self.tools.computer_status().is_ok() {
-                tool_list.push("computer".into());
-            }
-            tool_list
-        } else if self.port == 47322 {
-            vec!["conversations".into(), "copy".into()]
+            return DeviceTools::execution_device(self.tools.computer_status());
+        }
+
+        let tool_list = if self.port == 47322 {
+            vec![ToolName::Conversations, ToolName::Copy]
         } else {
-            vec!["copy".into()]
+            vec![ToolName::Copy]
+        };
+        DeviceTools {
+            tool_list,
+            unavailable_tools: json!({}),
         }
     }
 
-    /// Tools this device would offer but cannot right now, each with a reason and fix.
     pub(crate) fn unavailable_tools(&self) -> Value {
-        if !self.execution_device {
-            return json!({});
-        }
-        match self.tools.computer_status() {
-            Ok(()) => json!({}),
-            Err(reason) => json!({"computer": reason}),
-        }
+        self.device_tools().unavailable_tools
     }
 
     pub(super) fn description(&self) -> io::Result<discovery::Description> {
         Ok(discovery::Description {
             device: self.local_device()?,
-            tool_list: self.tool_list(),
+            tool_list: self
+                .device_tools()
+                .tool_list
+                .into_iter()
+                .map(|name| name.as_str().to_owned())
+                .collect(),
         })
     }
 }

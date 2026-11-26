@@ -1,6 +1,7 @@
 mod computer_permissions;
 mod device_service;
 mod device_store;
+pub(crate) mod device_tools;
 mod discovery;
 mod file_transfer;
 mod identity;

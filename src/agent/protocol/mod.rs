@@ -10,6 +10,7 @@ mod service_listing;
 #[cfg(not(target_os = "ios"))]
 mod service_request;
 mod target;
+mod tool_name;
 mod tool_request;
 
 pub(crate) use conversation_record::{ConversationRecord, default_title, title_from_message};
@@ -24,6 +25,7 @@ pub(crate) use service_listing::ServiceListing;
 #[cfg(not(target_os = "ios"))]
 pub(crate) use service_request::ServiceRequest;
 pub(crate) use target::Target;
+pub(crate) use tool_name::ToolName;
 pub(crate) use tool_request::ToolRequest;
 
 #[cfg(test)]

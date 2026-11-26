@@ -1,4 +1,5 @@
 use super::response_preview::ResponsePreview;
+use crate::protocol::ToolName;
 use crate::protocol::{Entry, Target};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -40,7 +41,7 @@ impl Conversation {
         for entry in &mut conversation.entry_list {
             if let Some(request) = &mut entry.request
                 && !request.finished
-                && request.tool["tool"] == "copy"
+                && request.tool["tool"] == ToolName::Copy.as_str()
             {
                 request.finished = true;
                 request.status = "interrupted".into();
@@ -170,13 +171,15 @@ impl Conversation {
     }
 
     pub fn finish_unsubmitted_calls(&mut self) {
-        let call_id_list: Vec<String> = self
+        let mut output_list = Vec::new();
+        for call in self
             .input_list
             .iter()
             .filter(|item| item["type"] == "function_call")
-            .filter_map(|item| item["call_id"].as_str().map(str::to_owned))
-            .collect();
-        for call_id in call_id_list {
+        {
+            let Some(call_id) = call["call_id"].as_str() else {
+                continue;
+            };
             let has_output = self
                 .input_list
                 .iter()
@@ -188,9 +191,29 @@ impl Conversation {
                     .is_some_and(|request| request.call_id == call_id)
             });
             if !has_output && !has_request {
-                self.input_list.push(serde_json::json!({"type":"function_call_output", "call_id":call_id, "output":"Not submitted. The task stopped before this tool ran."}));
+                let output = super::shell_output::unsubmitted_output(
+                    call,
+                    "interrupted",
+                    "Not submitted. The task stopped before this tool ran.",
+                );
+                output_list.push(serde_json::json!({"type":"function_call_output", "call_id":call_id, "output":output}));
             }
         }
+        self.input_list.extend(output_list);
+    }
+
+    pub(super) fn add_user_message(&mut self, sender: Target, message_id: String, prompt: &str) {
+        let content = format!(
+            "Message sent from device {} ({})\n\n{}",
+            sender.name, sender.id, prompt
+        );
+        self.input_list
+            .push(serde_json::json!({"role": "user", "content": content}));
+
+        let mut entry = Entry::text("You", prompt);
+        entry.sender = Some(sender);
+        entry.message_id = Some(message_id);
+        self.entry_list.push(entry);
     }
 
     pub fn has_message(&self, id: &str, sender: &Target, prompt: &str) -> io::Result<bool> {
@@ -316,7 +339,7 @@ mod tests {
         conversation.status = "Running".into();
         conversation.input_list = vec![
             json!({"type":"function_call", "call_id":"submitted"}),
-            json!({"type":"function_call", "call_id":"not-submitted"}),
+            json!({"type":"function_call", "name":"shell", "call_id":"not-submitted"}),
         ];
         let mut entry = Entry::text("Tool", "A submitted command");
         entry.request = Some(ToolRequest {
@@ -340,6 +363,11 @@ mod tests {
         );
         assert_eq!(restored.input_list.len(), 3);
         assert_eq!(restored.input_list[2]["call_id"], "not-submitted");
+        let output: Value =
+            serde_json::from_str(restored.input_list[2]["output"].as_str().unwrap()).unwrap();
+        assert_eq!(output["status"], "interrupted");
+        assert_eq!(output["result"]["dispatched"], false);
+        assert_eq!(output["result"].get("exit_code"), Some(&Value::Null));
         std::fs::remove_dir_all(directory).unwrap();
     }
 }
