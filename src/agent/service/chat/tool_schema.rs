@@ -3,8 +3,13 @@ use serde_json::{Value, json};
 pub(super) fn tool_schema() -> Value {
     let search: Value =
         serde_json::from_str(include_str!("search.json")).expect("valid search schema");
+    let endpoint = json!({"type":"object", "properties":{"device":{"type":"string"},"path":{"type":"string"}},
+        "required":["device","path"], "additionalProperties":false});
     json!([
         search,
+        {"type":"function","name":"copy","description":"Copy a file or directory between enabled device IDs, or local for the service transfers folder. Both paths name the exact item. Overwriting requires user intent.",
+         "strict":true,"parameters":{"type":"object","properties":{"source":endpoint,"destination":endpoint,"overwrite":{"type":"boolean"}},
+         "required":["source","destination","overwrite"],"additionalProperties":false}},
         {"type":"function", "name":"show_desktop_permissions", "description":"Offer a button in chat to open Agent’s Desktop Permissions window on the named Mac. The user must click the button.",
          "strict":true, "parameters":{"type":"object", "properties":{"host":{"type":"string"}},
          "required":["host"], "additionalProperties":false}},

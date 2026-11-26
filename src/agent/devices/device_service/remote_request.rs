@@ -8,15 +8,34 @@ use std::io;
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
 pub(in crate::devices) enum RemoteRequest {
-    Service { request: Value },
-    Pair { secret: String, device: Device },
+    Service {
+        request: Value,
+    },
+    Pair {
+        secret: String,
+        device: Device,
+    },
     Describe,
-    RequestAccess { device: Device },
-    PairingStatus { id: String },
+    RequestAccess {
+        device: Device,
+    },
+    PairingStatus {
+        id: String,
+    },
     Info,
-    Submit { id: String, tool: Tool },
-    Status { id: String },
-    Cancel { id: String },
+    Transfer {
+        request: crate::devices::file_transfer::StreamRequest,
+    },
+    Submit {
+        id: String,
+        tool: Tool,
+    },
+    Status {
+        id: String,
+    },
+    Cancel {
+        id: String,
+    },
 }
 
 pub(in crate::devices) fn response(result: io::Result<Value>) -> Value {

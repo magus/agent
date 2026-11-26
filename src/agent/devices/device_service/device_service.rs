@@ -18,6 +18,7 @@ pub(crate) struct DeviceService {
     pub(super) port: u16,
     pub(super) identity: Identity,
     pub(super) store: Mutex<DeviceStore>,
+    pub(super) transfers: std::sync::RwLock<()>,
     pub(super) store_path: PathBuf,
     pub(super) invitation_by_secret: Mutex<HashMap<String, InvitationState>>,
     pub(super) pending_by_id: Mutex<HashMap<String, Device>>,
@@ -78,6 +79,7 @@ impl DeviceService {
             port,
             identity,
             store: Mutex::new(store),
+            transfers: Default::default(),
             store_path,
             invitation_by_secret: Mutex::new(HashMap::new()),
             pending_by_id: Mutex::new(HashMap::new()),
@@ -102,6 +104,13 @@ impl DeviceService {
         let background = service.clone();
         std::thread::spawn(move || {
             loop {
+                #[cfg(target_os = "ios")]
+                if background.listening.lock().unwrap().is_none() {
+                    let peer = background.store.lock().unwrap().peer_list.first().cloned();
+                    if let Some(peer) = peer {
+                        let _ = background.listen_for_transfers(peer.device.address);
+                    }
+                }
                 background.refresh_target_status();
                 std::thread::sleep(Duration::from_secs(2));
             }
@@ -233,15 +242,15 @@ impl DeviceService {
 
     pub(in crate::devices) fn tool_list(&self) -> Vec<String> {
         if self.execution_device {
-            let mut tool_list = vec!["shell".into()];
+            let mut tool_list = vec!["shell".into(), "copy".into()];
             if self.tools.computer_status().is_ok() {
                 tool_list.push("computer".into());
             }
             tool_list
         } else if self.port == 47322 {
-            vec!["conversations".into()]
+            vec!["conversations".into(), "copy".into()]
         } else {
-            Vec::new()
+            vec!["copy".into()]
         }
     }
 

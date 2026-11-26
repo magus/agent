@@ -1,3 +1,5 @@
+#[cfg(not(target_os = "ios"))]
+mod copy_files;
 mod device_connection;
 mod device_discovery;
 mod device_pairing;
@@ -5,6 +7,7 @@ mod device_pairing;
 mod device_service;
 mod device_view;
 mod remote_request;
+mod transfer_connection;
 
 pub(crate) use device_service::DeviceService;
 pub(super) use remote_request::RemoteRequest;

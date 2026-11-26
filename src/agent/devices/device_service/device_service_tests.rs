@@ -30,6 +30,7 @@ pub(crate) fn device_with_kind(name: &str, execution_device: bool) -> Arc<Device
         port: address.port(),
         identity: Identity::generate().unwrap(),
         store: Mutex::new(DeviceStore::default()),
+        transfers: Default::default(),
         store_path: directory.join("devices.json"),
         invitation_by_secret: Mutex::new(HashMap::new()),
         pending_by_id: Mutex::new(HashMap::new()),
@@ -223,7 +224,7 @@ fn pairing_is_directional_persistent_and_revocable() {
     target.approve(&controller_id).unwrap();
     assert_eq!(
         controller.call("target", RemoteRequest::Info).unwrap()["tool_list"],
-        json!(["shell"])
+        json!(["shell", "copy"])
     );
     assert!(target.call("controller", RemoteRequest::Info).is_err());
     *target.store.lock().unwrap() = DeviceStore::load(&target.store_path).unwrap();
@@ -413,4 +414,97 @@ fn remote_shell_can_be_cancelled_and_revocation_blocks_new_tools() {
             )
             .is_err()
     );
+}
+
+#[test]
+fn paired_copy_upload_download_and_relay_large_executable_tree() {
+    use crate::devices::CopyRequest;
+    use sha2::{Digest, Sha256};
+    use std::io::{Read, Write};
+    use std::os::unix::fs::PermissionsExt;
+
+    let controller = device("controller");
+    let first = device("source Mac");
+    let second = device_with_kind("phone", false);
+    pair(&controller, &first);
+    pair(&controller, &second);
+
+    let root = controller.store_path.parent().unwrap();
+    let source = root.join("original");
+    let remote_path = first.store_path.parent().unwrap().join("uploaded");
+    let download = root.join("downloaded");
+    std::fs::create_dir(&source).unwrap();
+    let executable = source.join("run");
+    let block = vec![0x5a; 1024 * 1024];
+    let mut hash = Sha256::new();
+    let mut file = std::fs::File::create(&executable).unwrap();
+    for _ in 0..65 {
+        file.write_all(&block).unwrap();
+        hash.update(&block);
+    }
+    drop(file);
+    std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o751)).unwrap();
+
+    let copy = |source: serde_json::Value, destination: serde_json::Value| {
+        let request: CopyRequest = serde_json::from_value(json!({
+            "source":source, "destination":destination
+        }))
+        .unwrap();
+        controller.copy_files(&request, || Ok(()))
+    };
+    let local = json!({"path":source});
+    let first_endpoint = json!({"device":first.local_target().id, "path":remote_path});
+    let second_endpoint = json!({"device":second.local_target().id, "path":"/received"});
+    let upload = copy(local.clone(), first_endpoint.clone()).unwrap();
+    let relay = copy(first_endpoint.clone(), second_endpoint.clone()).unwrap();
+    let result = copy(second_endpoint.clone(), json!({"path":download})).unwrap();
+    for receipt in [&upload, &relay, &result] {
+        assert_eq!(receipt["file_count"], 1);
+        assert_eq!(receipt["size"], 65 * 1024 * 1024);
+        assert_eq!(receipt["sha256"], upload["sha256"]);
+    }
+
+    let expected = hash.finalize();
+    for path in [
+        remote_path.clone(),
+        second
+            .store_path
+            .parent()
+            .unwrap()
+            .join("transfers/received"),
+        download,
+    ] {
+        let mut file = std::fs::File::open(path.join("run")).unwrap();
+        assert_eq!(file.metadata().unwrap().permissions().mode() & 0o777, 0o751);
+        let mut actual = Sha256::new();
+        let mut buffer = [0u8; 16 * 1024];
+        loop {
+            let count = file.read(&mut buffer).unwrap();
+            if count == 0 {
+                break;
+            }
+            actual.update(&buffer[..count]);
+        }
+        assert_eq!(actual.finalize(), expected);
+    }
+
+    assert!(
+        copy(local.clone(), first_endpoint)
+            .unwrap_err()
+            .to_string()
+            .contains("already exists")
+    );
+    let escape = json!({"device":second.local_target().id, "path":"../devices.json"});
+    assert!(
+        copy(local.clone(), escape)
+            .unwrap_err()
+            .to_string()
+            .contains("transfers folder")
+    );
+    second.revoke_access(&controller.local_target().id).unwrap();
+    assert!(copy(second_endpoint, json!({"path":root.join("denied")})).is_err());
+
+    for service in [controller, first, second] {
+        std::fs::remove_dir_all(service.store_path.parent().unwrap()).unwrap();
+    }
 }

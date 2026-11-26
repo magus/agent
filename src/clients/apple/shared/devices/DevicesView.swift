@@ -52,7 +52,7 @@ struct DevicesView: View {
                         }
                     }.disabled(model.busy || invitation.isEmpty)
 
-                    if model.snapshot.execution_device {
+                    if model.snapshot.can_invite {
                         Button("Create invitation") { Task { await model.invite() } }
                             .disabled(model.busy)
                     }

@@ -27,6 +27,20 @@ impl ToolConnection {
         self.service.target_list()
     }
 
+    #[cfg(not(target_os = "ios"))]
+    pub(crate) fn has_confined_local_files(&self) -> bool {
+        !self.service.execution_device
+    }
+
+    #[cfg(not(target_os = "ios"))]
+    pub(crate) fn copy_files(
+        &self,
+        request: &super::CopyRequest,
+        check: impl Fn() -> io::Result<()>,
+    ) -> io::Result<Value> {
+        self.service.copy_files(request, check)
+    }
+
     pub(crate) fn info(&self, host: &str) -> io::Result<Value> {
         self.call(host, RemoteRequest::Info)
     }

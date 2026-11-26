@@ -192,7 +192,7 @@ impl AgentLoop {
             .entry_list
             .iter()
             .filter_map(|entry| entry.request.clone())
-            .filter(|request| !request.finished)
+            .filter(|request| !request.finished && request.tool["tool"] != "copy")
             .collect();
         let agent = self.clone();
         std::thread::spawn(move || {
@@ -223,7 +223,7 @@ impl AgentLoop {
                 .entry_list
                 .iter()
                 .filter_map(|entry| entry.request.clone())
-                .filter(|request| !request.finished)
+                .filter(|request| !request.finished && request.tool["tool"] != "copy")
                 .collect();
             let result = (|| {
                 for request in request_list {
@@ -384,6 +384,8 @@ impl AgentLoop {
             for call in call_list {
                 if call["name"] == "search" {
                     next_search = self.prepare_search(call)?;
+                } else if call["name"] == "copy" {
+                    self.copy_files(call)?;
                 } else if call["name"] == "show_desktop_permissions" {
                     self.show_desktop_permissions(call)?;
                 } else {
@@ -481,6 +483,57 @@ impl AgentLoop {
             Ok(())
         })?;
         Ok(tool)
+    }
+
+    fn copy_files(&self, call: &Value) -> io::Result<()> {
+        let call_id = call["call_id"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("Missing copy call ID"))?;
+        let arguments: Value =
+            serde_json::from_str(call["arguments"].as_str().unwrap_or("")).unwrap_or(Value::Null);
+        let id = uuid::Uuid::new_v4().to_string();
+        let mut entry = Entry::text("Tool", "");
+        entry.request = Some(ToolRequest {
+            id: id.clone(),
+            call_id: call_id.into(),
+            owner: self.local.id.clone(),
+            host: arguments["destination"]["device"]
+                .as_str()
+                .unwrap_or("local")
+                .to_owned(),
+            tool: json!({"tool":"copy", "source":arguments["source"], "destination":arguments["destination"], "overwrite":arguments["overwrite"]}),
+            status: "running".into(),
+            finished: false,
+        });
+        self.change(|conversation| {
+            conversation.entry_list.push(entry);
+            Ok(())
+        })?;
+
+        let result = (|| {
+            let copy: crate::devices::CopyRequest = serde_json::from_value(arguments)?;
+            self.devices.copy_files(&copy, || {
+                self.check_stopped()?;
+                for endpoint in [&copy.source, &copy.destination] {
+                    let local = endpoint.device == "local" || endpoint.device == self.local.id;
+                    if local && self.devices.has_confined_local_files() {
+                        continue;
+                    }
+                    let host = if local {
+                        &self.local.id
+                    } else {
+                        &endpoint.device
+                    };
+                    self.policy.with_target_access(&self.id, host, || Ok(()))?;
+                }
+                Ok(())
+            })
+        })();
+        let job = match result {
+            Ok(receipt) => json!({"status":"completed","result":receipt}),
+            Err(error) => json!({"status":"failed","result":{"error":error.to_string()}}),
+        };
+        self.record_result(&id, job)
     }
 
     fn show_desktop_permissions(&self, call: &Value) -> io::Result<()> {
@@ -697,6 +750,9 @@ fn parse_call(call: &Value) -> io::Result<(String, Value)> {
 }
 
 fn tool_summary(tool: &Value, result: &Value) -> io::Result<String> {
+    if tool["tool"] == "copy" {
+        return Ok(serde_json::to_string_pretty(result)?);
+    }
     if tool["tool"] == "shell" {
         let exit_status = match result["exit_code"].as_i64() {
             Some(code) => format!("Exit {code}"),
@@ -778,6 +834,52 @@ mod tests {
                 assert_eq!(text_list, expected, "{case}");
             }
         }
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn model_copy_saves_the_receipt_and_denied_attempt_to_chat_history() {
+        let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let store = Arc::new(ServiceStore::load(directory.clone()).unwrap());
+        let client = Arc::new(ChatGptClient::new_central(&directory).unwrap());
+        let devices = ToolConnection::new(crate::devices::device_with_kind("Mac", true));
+        let host = devices.local_device().id;
+        let id = uuid::Uuid::new_v4().to_string();
+        store.create("sender", &id, "Transfer").unwrap();
+        let path = store.conversation_dir(&id).unwrap();
+        let agent =
+            AgentLoop::load(client, devices, path.clone(), store.clone(), id.clone()).unwrap();
+        let source = directory.join("from");
+        let destination = directory.join("to");
+        std::fs::write(&source, b"abc").unwrap();
+
+        for (index, allowed) in [false, true].into_iter().enumerate() {
+            if allowed {
+                store.set_allowed_targets(&id, vec![host.clone()]).unwrap();
+            }
+            let call_id = index.to_string();
+            let args = json!({"source":{"device":host,"path":source}, "destination":{"device":host,"path":destination}, "overwrite":false});
+            agent.run(Default::default(), |request, _, _| {
+                let input = request["input"].as_array().unwrap();
+                let replied = input.iter().any(|item| item["type"] == "function_call_output" && item["call_id"] == call_id);
+                if replied { return Ok(json!({"output":[]})); }
+                Ok(json!({"output":[{"type":"function_call","name":"copy","call_id":call_id,"arguments":args.to_string()}]}))
+            }).unwrap();
+            assert_eq!(destination.exists(), allowed);
+        }
+
+        let history = Conversation::load(&path).unwrap();
+        assert_eq!(history.entry_list.len(), 2);
+        assert!(history.entry_list[0].text.contains("not enabled"));
+        assert_eq!(
+            history.entry_list[1].request.as_ref().unwrap().status,
+            "completed"
+        );
+        assert!(
+            history.entry_list[1]
+                .text
+                .contains("ba7816bf8f01cfea414140de5dae2223")
+        );
         std::fs::remove_dir_all(directory).unwrap();
     }
 

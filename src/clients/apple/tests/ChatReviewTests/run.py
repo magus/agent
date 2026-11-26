@@ -27,13 +27,14 @@ def main():
                 executable = app / "Contents/MacOS/ChatReviewTests"
                 for options, expected in [
                     ([], "Layout passed:"),
+                    (["--copy-receipt"], "Visible text passed: SHA-256 verified"),
                     (["--permission-button"], "Chat button opened Desktop Permissions"),
                     (["--long-history"], "Long history opened"),
-                    (["--startup-error"], "Visible error passed: Startup fixture failed"),
+                    (["--startup-error"], "Visible text passed: Startup fixture failed"),
                     (["--switch-service"], "Closed both JSON windows after switching services"),
-                    (["--conversation-error"], "Visible error passed: Couldn’t stop the response."),
-                    (["--chat-error"], "Visible error passed: Couldn’t load conversations."),
-                    (["--connection-error"], "Visible error passed: Service fixture is offline"),
+                    (["--conversation-error"], "Visible text passed: Couldn’t stop the response."),
+                    (["--chat-error"], "Visible text passed: Couldn’t load conversations."),
+                    (["--connection-error"], "Visible text passed: Service fixture is offline"),
                     (["--find"], "Find reopened chat and typed into Search titles"),
                 ]:
                     run_check([executable, *options], expected=expected)

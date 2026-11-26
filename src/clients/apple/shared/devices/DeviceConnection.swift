@@ -14,6 +14,6 @@ struct DeviceConnection: Decodable, Identifiable, Equatable {
 
 struct DeviceList: Decodable, Equatable {
     var name = ""
-    var execution_device = false
+    var can_invite = false
     var device_list: [DeviceConnection] = []
 }

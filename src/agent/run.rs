@@ -8,6 +8,11 @@ pub fn run() -> io::Result<()> {
     {
         return crate::devices::run_client(path);
     }
+    if let [command, path] = argument_list.as_slice()
+        && command == "--copy"
+    {
+        return crate::devices::run_copy(path);
+    }
     if argument_list == ["--service-install"] {
         return crate::service::install();
     }
@@ -24,7 +29,7 @@ pub fn run() -> io::Result<()> {
 
     if args == Args::Help {
         println!(
-            "Usage: Agent [--setup | --chatgpt | --devices | --device REQUEST.json | --service | --service-install | --service-device REQUEST.json]"
+            "Usage: Agent [--setup | --chatgpt | --devices | --device REQUEST.json | --copy REQUEST.json | --service | --service-install | --service-device REQUEST.json]"
         );
         return Ok(());
     }

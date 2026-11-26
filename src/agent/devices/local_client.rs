@@ -17,8 +17,23 @@ pub(crate) fn run(path: &str) -> io::Result<()> {
 
 pub(crate) fn run_at(path: &str, runtime_dir: &Path) -> io::Result<()> {
     let request: LocalRequest = serde_json::from_slice(&fs::read(path)?)?;
+    run_request(request, runtime_dir)
+}
+
+pub(crate) fn run_copy(path: &str) -> io::Result<()> {
+    run_copy_at(path, &crate::platform::runtime_dir()?)
+}
+
+fn run_copy_at(path: &str, runtime_dir: &Path) -> io::Result<()> {
+    let copy = serde_json::from_slice(&fs::read(path)?)?;
+    run_request(LocalRequest::Copy(copy), runtime_dir)
+}
+
+fn run_request(request: LocalRequest, runtime_dir: &Path) -> io::Result<()> {
     let mut stream = UnixStream::connect(runtime_dir.join("devices.sock"))?;
-    stream.set_read_timeout(Some(Duration::from_secs(40)))?;
+    if !matches!(request, LocalRequest::Copy(_)) {
+        stream.set_read_timeout(Some(Duration::from_secs(40)))?;
+    }
     transport::send(&mut stream, &request)?;
     let response: Value = transport::receive(&mut stream)?;
     println!("{}", serde_json::to_string_pretty(&response)?);
@@ -60,6 +75,7 @@ pub(crate) fn start(service: Arc<DeviceService>, runtime_dir: &Path) -> io::Resu
 
 fn dispatch(service: &Arc<DeviceService>, request: LocalRequest) -> io::Result<Value> {
     match request {
+        LocalRequest::Copy(request) => service.copy_from_cli(request),
         LocalRequest::List => Ok(service.snapshot()),
         LocalRequest::Configure { address, name } => service.configure(address, name),
         LocalRequest::Invite => service.invite(),
@@ -81,6 +97,7 @@ fn dispatch(service: &Arc<DeviceService>, request: LocalRequest) -> io::Result<V
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
 enum LocalRequest {
+    Copy(super::CopyRequest),
     List,
     Configure {
         address: SocketAddr,
@@ -120,4 +137,29 @@ enum LocalRequest {
         host: String,
         request: RemoteRequest,
     },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn copy_cli_sends_the_request_through_the_admin_socket() {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().simple().to_string());
+        fs::create_dir(&root).unwrap();
+        let source = root.join("source");
+        let destination = root.join("destination");
+        fs::write(&source, b"CLI test").unwrap();
+        let request =
+            serde_json::json!({"source":{"path":source},"destination":{"path":destination}});
+        let path = root.join("copy.json");
+        fs::write(&path, serde_json::to_vec(&request).unwrap()).unwrap();
+        let service = crate::devices::device_with_kind("Mac", true);
+        start(service, &root).unwrap();
+
+        run_copy_at(path.to_str().unwrap(), &root).unwrap();
+        assert_eq!(fs::read(destination).unwrap(), b"CLI test");
+        assert!(run_copy_at(path.to_str().unwrap(), &root).is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
 }

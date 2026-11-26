@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 #[derive(Serialize)]
 pub(crate) struct DeviceView {
     name: String,
-    execution_device: bool,
+    can_invite: bool,
     device_list: Vec<DeviceConnection>,
 }
 
@@ -50,7 +50,7 @@ impl DeviceService {
 
         DeviceView {
             name: store.name,
-            execution_device: self.execution_device,
+            can_invite: self.listening.lock().unwrap().is_some(),
             device_list,
         }
     }

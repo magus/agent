@@ -19,6 +19,13 @@ struct ToolResultView: View {
                     if let directory = request.tool["cwd"]?.string, !directory.isEmpty {
                         Text("Ran in \(directory)").font(.caption).textSelection(.enabled)
                     }
+                } else if request.tool["tool"]?.string == "copy" {
+                    ForEach(["source", "destination"], id: \.self) { key in
+                        let endpoint = request.tool[key]
+                        let host = endpoint?["device"]?.string ?? "local"
+                        let path = endpoint?["path"]?.string ?? ""
+                        LabeledContent(key.capitalized, value: "\(host) · \(path)").textSelection(.enabled)
+                    }
                 } else {
                     Text(request.tool.formatted)
                         .font(.system(.caption, design: .monospaced))
@@ -41,7 +48,7 @@ struct ToolResultView: View {
             .padding(.vertical, 8)
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: request.tool["tool"]?.string == "computer" ? "desktopcomputer" : "terminal")
+                Image(systemName: icon)
                 Text(summary).lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 8)
                 Text(device_name).font(.caption).lineLimit(1)
@@ -56,6 +63,14 @@ struct ToolResultView: View {
             .foregroundStyle(.secondary)
         }
         .tint(.secondary)
+    }
+
+    private var icon: String {
+        switch request.tool["tool"]?.string {
+        case "copy": "doc.on.doc"
+        case "computer": "desktopcomputer"
+        default: "terminal"
+        }
     }
 
     private var is_computer: Bool { request.tool["tool"]?.string == "computer" }
@@ -79,6 +94,9 @@ struct ToolResultView: View {
     }
 
     private var summary: String {
+        if request.tool["tool"]?.string == "copy", let path = request.tool["source"]?["path"]?.string {
+            return "Copy \(URL(fileURLWithPath: path).lastPathComponent)"
+        }
         if let command = request.tool["command"]?.string {
             return command.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         }

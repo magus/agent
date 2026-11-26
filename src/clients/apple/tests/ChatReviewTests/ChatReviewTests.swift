@@ -39,7 +39,10 @@ struct ChatReviewTests: App {
 
     @ViewBuilder private var content: some View {
         #if os(macOS)
-        if CommandLine.arguments.contains("--permission-button") {
+        if CommandLine.arguments.contains("--copy-receipt") {
+            ChatView(model: model)
+                .task { await check_visible_text(message: "SHA-256 verified", button: "Copy example.txt, phone, completed") }
+        } else if CommandLine.arguments.contains("--permission-button") {
             ChatView(model: model)
                 .task { await check_permission_button() }
         } else if CommandLine.arguments.contains("--long-history") {
@@ -66,7 +69,7 @@ struct ChatReviewTests: App {
         if CommandLine.arguments.contains("--startup-error") {
             ChatView(model: model)
                 #if os(macOS)
-                .task { await check_error_view(message: "Startup fixture failed") }
+                .task { await check_visible_text(message: "Startup fixture failed") }
                 #endif
         } else if CommandLine.arguments.contains("--conversation-error") {
             ChatView(model: model)
@@ -76,12 +79,12 @@ struct ChatReviewTests: App {
         } else if CommandLine.arguments.contains("--chat-error") {
             ChatView(model: model)
                 #if os(macOS)
-                .task { await check_error_view(message: chat_error_message, check_banner: true) }
+                .task { await check_visible_text(message: chat_error_message, check_banner: true) }
                 #endif
         } else if CommandLine.arguments.contains("--connection-error") {
             ServiceConnectionView(model: model)
                 #if os(macOS)
-                .task { await check_error_view(message: "Service fixture is offline", button: "Offline service") }
+                .task { await check_visible_text(message: "Service fixture is offline", button: "Offline service") }
                 #endif
                 .onAppear { model.service_list = [Device(id: "offline", name: "Offline service")] }
         } else {
@@ -199,11 +202,11 @@ struct ChatReviewTests: App {
         try? await Task.sleep(for: .milliseconds(250))
         precondition(model.sheet == nil && model.conversation_error == nil)
         await model.perform(["action": "stop", "service": "fixture", "id": "first"])
-        await check_error_view(message: "Couldn’t stop the response.")
+        await check_visible_text(message: "Couldn’t stop the response.")
     }
 
     @MainActor
-    private func check_error_view(
+    private func check_visible_text(
         message: String,
         button: String? = nil,
         check_banner: Bool = false
@@ -217,12 +220,12 @@ struct ChatReviewTests: App {
             while let element = stack.popLast() {
                 let title = attribute(element, kAXTitleAttribute) as? String
                 let label = attribute(element, kAXDescriptionAttribute) as? String
+                let value = attribute(element, kAXValueAttribute) as? String
                 if let button = waiting_for_button, title == button || label == button {
                     if AXUIElementPerformAction(element, kAXPressAction as CFString) == .success {
                         waiting_for_button = nil
                     }
                 }
-                let value = attribute(element, kAXValueAttribute) as? String
                 if [title, label, value].contains(message) {
                     if check_banner {
                         guard let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }),
@@ -240,7 +243,7 @@ struct ChatReviewTests: App {
                             exit(1)
                         }
                     }
-                    print("Visible error passed: \(message)")
+                    print("Visible text passed: \(message)")
                     exit(0)
                 }
                 let children = attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
@@ -248,7 +251,7 @@ struct ChatReviewTests: App {
             }
             try? await Task.sleep(for: .milliseconds(50))
         }
-        print("Missing visible error: \(message)")
+        print("Missing visible text: \(message)")
         exit(1)
     }
 
@@ -322,10 +325,10 @@ func fixture_request(_ input: UnsafePointer<CChar>) -> UnsafeMutablePointer<CCha
         precondition(request["id"] as? String == "first")
         Thread.sleep(forTimeInterval: 0.08)
         response = ["ok": false, "error": "Couldn’t stop the response."]
-    case "snapshot" where ["--switch-service", "--long-history", "--permission-button"].contains(where: CommandLine.arguments.contains):
+    case "snapshot" where ["--switch-service", "--long-history", "--permission-button", "--copy-receipt"].contains(where: CommandLine.arguments.contains):
         let host = fixture_host.withLock { $0 }
         let id = host + " chat"
-        var entry_list: [[String: String]] = []
+        var entry_list: [[String: Any]] = []
         if CommandLine.arguments.contains("--long-history") {
             for index in 0..<32 {
                 entry_list.append(["role": "You", "text": "Question \(index)"])
@@ -336,6 +339,16 @@ func fixture_request(_ input: UnsafePointer<CChar>) -> UnsafeMutablePointer<CCha
         }
         if CommandLine.arguments.contains("--permission-button") {
             entry_list = [["role": "Desktop permissions", "text": "fixture-mac"]]
+        }
+        if CommandLine.arguments.contains("--copy-receipt") {
+            let tool: [String: Any] = [
+                "tool": "copy", "source": ["device": "Mac", "path": "/example.txt"],
+                "destination": ["device": "phone", "path": "/copied.txt"]
+            ]
+            let request: [String: Any] = [
+                "id": "copy1", "host": "phone", "status": "completed", "finished": true, "tool": tool
+            ]
+            entry_list = [["role": "Tool", "text": "SHA-256 verified", "request": request]]
         }
         let snapshot: [String: Any] = [
             "service_host": host, "conversation": ["id": id, "model": "", "entry_list": entry_list],

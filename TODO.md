@@ -8,8 +8,6 @@
 
 ## features
 
-- file transfer between devices (upload and download): see `docs/plans/file-transfer/README.md`
-
 - allow editing the human readable names for devices we register
   defaulting to the name reported by the device is perfect, if we aren't doing that ensure we are
 

@@ -2,25 +2,24 @@
 
 ## Status
 
-Planned, not started. Moving files between devices today means Tailscale SSH plus `scp`, or serving
-a file on the tailnet temporarily and downloading it. Both are awkward, and plain `scp` has dropped
-executable bits on copied binaries (see `logs/2026-11-07-04-00-permission-setup.md`).
+Implemented in the paired device service. The Mac CLI and model tool use the same relay.
+The integration test copies a directory containing a 65 MiB executable over three paired
+loopback endpoints and checks each destination independently.
 
-- [ ] Add a `copy` operation to the paired device connection, with a device and path on both ends.
-- [ ] Send files in chunks and verify each transfer with a SHA-256 hash.
-- [ ] Preserve file mode, including the executable bit, and support directories.
-- [ ] Keep a free-space reserve on the destination (5 GB by default).
-- [ ] Show each transfer in the conversation and history like a shell call.
-- [ ] Add a development CLI command next to `--device` / `--service-device`.
-- [ ] Add a model tool that uses the same operation.
-- [ ] Verify a transfer larger than 64 MiB, an executable, and a directory, in every direction
+- [x] Add a `copy` operation to the paired device connection, with a device and path on both ends.
+- [x] Send files in chunks and verify each transfer with a SHA-256 hash.
+- [x] Preserve file mode, including the executable bit, and support directories.
+- [x] Keep a free-space reserve on the destination (5 GB by default).
+- [x] Show each transfer in the conversation and history like a shell call.
+- [x] Add a development CLI command next to `--device` / `--service-device`.
+- [x] Add a model tool that uses the same operation.
+- [x] Verify a transfer larger than 64 MiB, an executable, and a directory, in every direction
       (upload, download, device to device), without SSH.
 
 ## Design
 
 Use Agent's existing paired TLS device connection (`RemoteRequest` in
-`src/agent/devices/device_service/remote_request.rs`). Do not add another protocol, pairing system,
-or network path. This also covers the file transfer step in the
+`src/agent/devices/device_service/remote_request.rs`). The copy request uses the same listener, certificates, and directional grants. This also covers the file transfer step in the
 [remote maintenance plan](../remote-maintenance/README.md), whose update staging can build on it.
 
 ### API
@@ -48,7 +47,7 @@ One symmetric `copy` operation. Both ends name a device and a path:
 
 For device to device, the caller relays: it reads chunks from the source and writes them to the
 destination over connections it already has. That keeps directional grants unchanged; the two
-devices need no grant to each other. Consider a direct path later only if relaying is too slow.
+devices need no grant to each other.
 
 ### Permissions
 
@@ -65,26 +64,28 @@ The CLI is run by a person on the local machine, so its local end needs no grant
 
 ### Chunking and integrity
 
-Each device message is limited to 64 MiB (`src/agent/devices/transport.rs`), and app builds can be
-larger. Do not raise the limit. Send files as a sequence of bounded chunks and check a SHA-256 hash
-of the whole transfer at the end. Messages are JSON today, so chunk contents need an encoding
-(base64 costs about a third more) unless a binary frame is added. Decide that when implementing.
+A length-prefixed JSON manifest describes the tree and each file's size. The source streams the
+declared file bytes over the paired TLS connection. The relay forwards up to 256 KiB at a time.
+A JSON trailer carries the source SHA-256. For one file the digest covers its bytes. For a tree it
+covers the ordered manifest followed by the file bytes. The destination verifies the digest before
+publishing and the relay checks the final receipt. The existing JSON message limits still apply.
 
-Write into a temporary file beside the destination and rename it into place only after the hash
-matches, so a failed or interrupted transfer never leaves a partial file at the destination.
+The destination stages the copy on its own volume. Shell-less devices keep staging outside their
+accessible transfers folder. A failed or disconnected transfer leaves the final path intact until
+publication. An atomic rename publishes the verified result, including replacement of an existing
+directory when overwrite is enabled.
 
 ### Metadata and directories
 
-Preserve file mode, especially the executable bit. Support directories, either as an archive (tar)
-or as a list of entries with their own modes. Copying an app bundle should give a runnable result
-without manual fixes.
+Entries retain their read, write, and execute permissions. The manifest supports directories,
+regular files, and relative symbolic links that resolve inside the copied tree. Each manifest is
+limited to 32,768 entries and 4 MiB. The file count includes regular files.
 
 ### Free disk space
 
-Never come close to filling a disk. Before starting, check that the destination will keep at least
-a reserve of free space after the transfer: 5 GB by default, configurable. Refuse the transfer up
-front if it would not. Check again while writing in case other processes use space meanwhile, and
-stop and clean up the temporary file if the reserve would be crossed.
+The destination checks that the entire transfer fits while leaving 5 GB free by default. Set
+`AGENT_TRANSFER_RESERVE_BYTES` in the destination process to change the reserve. The receiver
+checks available space again before each write and before publishing the copy.
 
 ### Visibility
 
@@ -98,4 +99,8 @@ size, file count, SHA-256, and outcome, including refusals and failures.
   request commands, so routine transfers don't need scratch scripts or SSH.
 - A model tool that calls the same operation, available wherever the shell tool is.
 
-Both use one implementation of the operation.
+Save the API example above as `copy.json`. Run `agent --copy copy.json` through the Mac app
+executable. The CLI accepts a paired device ID or unique name. The model tool takes device IDs.
+Older peers must be updated before they can send or receive a copy. On iPhone, keep Agent open
+and grant the controller access. Paths there are relative to Agent's transfers folder, including
+paths that start with a slash.

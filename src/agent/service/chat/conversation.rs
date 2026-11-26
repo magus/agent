@@ -37,6 +37,20 @@ impl Conversation {
         }
         conversation.restore_search_entries();
         conversation.restore_search_images();
+        for entry in &mut conversation.entry_list {
+            if let Some(request) = &mut entry.request
+                && !request.finished
+                && request.tool["tool"] == "copy"
+            {
+                request.finished = true;
+                request.status = "interrupted".into();
+                entry.text = "Copy interrupted. Check the destination before retrying.".into();
+                conversation
+                    .input_list
+                    .push(serde_json::json!({"type":"function_call_output",
+                    "call_id": request.call_id, "output": entry.text}));
+            }
+        }
         conversation.finish_unsubmitted_calls();
         Ok(conversation)
     }

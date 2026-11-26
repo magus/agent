@@ -34,8 +34,7 @@ Agent checks the stable Tailscale device ID and direct address, then uses a pinn
 verify the Agent private key. Pairing checks the requesting address and verifies that endpoint's
 private key too. A device name alone never grants access.
 
-Tool requests use TLS 1.3 with approved client certificates through rustls. The protocol carries
-length-prefixed JSON, not HTTP. Discovery and pairing do not grant tool access. Existing approved
+Tool requests use TLS 1.3 with approved client certificates through rustls. Requests use length-prefixed JSON. A file transfer streams the declared file bytes over the same connection. Discovery and pairing do not grant tool access. Existing approved
 certificates are not replaced when a new device appears at the same address.
 
 ## Client
@@ -45,6 +44,9 @@ Save a request as JSON, then run it through the installed app.
 ```sh
 dist/Agent.app/Contents/MacOS/agent --device request.json
 ```
+
+Copy files with `agent --copy copy.json`. The request names a device and path for each end.
+See the [file transfer format and example](../../../docs/plans/file-transfer/README.md).
 
 List devices with `{"operation":"list"}`. Use a unique device name or its full identity as `host`.
 Check the target and its supported tools with this request.

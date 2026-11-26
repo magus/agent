@@ -88,6 +88,15 @@ impl DeviceService {
             .peer_certificates()
             .and_then(|list| list.first())
             .map(|certificate| device_id(certificate));
+        if let RemoteRequest::Transfer { request } = request {
+            let Some(peer_id) = peer_id else {
+                return transport::send(
+                    &mut stream,
+                    &response(Err(io::Error::other("Device is not authorized"))),
+                );
+            };
+            return self.serve_transfer(&mut stream, Some(&peer_id), request);
+        }
         let result = match request {
             RemoteRequest::RequestAccess { device } => (|| {
                 if source_address.ip() != device.address.ip() {
@@ -193,6 +202,9 @@ impl DeviceService {
         // Hold authorization through dispatch so revocation cannot race a new submission.
         match request {
             RemoteRequest::Service { .. } => unreachable!("service requests handled above"),
+            RemoteRequest::Transfer { .. } => {
+                Err(io::Error::other("Use the streaming copy operation"))
+            }
             RemoteRequest::Info => Ok(
                 json!({"id": device_id(&self.identity.certificate), "name": store.name,
                 "tool_list": self.tool_list(), "unavailable_tools": self.unavailable_tools()}),

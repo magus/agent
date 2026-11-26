@@ -94,10 +94,7 @@ impl DeviceService {
         validate_address(invitation.device.address)?;
         #[cfg(target_os = "ios")]
         if self.listening.lock().unwrap().is_none() {
-            let route = std::net::UdpSocket::bind("0.0.0.0:0")?;
-            route.connect(invitation.device.address)?;
-            let address = std::net::SocketAddr::new(route.local_addr()?.ip(), self.port + 2);
-            self.listen(address)?;
+            self.listen_for_transfers(invitation.device.address)?;
         }
         let device = self.local_device()?;
         if device.id() == invitation.device.id() {
@@ -119,6 +116,17 @@ impl DeviceService {
         self.save_target(invitation.device)?;
         self.refresh_target_status();
         Ok(result)
+    }
+
+    #[cfg(target_os = "ios")]
+    pub(super) fn listen_for_transfers(
+        self: &std::sync::Arc<Self>,
+        peer: std::net::SocketAddr,
+    ) -> io::Result<()> {
+        let route = std::net::UdpSocket::bind("0.0.0.0:0")?;
+        route.connect(peer)?;
+        let address = std::net::SocketAddr::new(route.local_addr()?.ip(), self.port + 2);
+        self.listen(address)
     }
 
     pub fn approve(&self, id: &str) -> io::Result<Value> {
