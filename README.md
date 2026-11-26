@@ -58,7 +58,9 @@ See [direct tool calls](src/agent/devices/README.md) to run commands and desktop
 
 Connect to a [central service](docs/central-service.md#startup), then sign in through
 **ChatGPT account…** in the settings (gear) menu once. Every paired client shares that account and conversation history.
-Choose a conversation and model, then send a task. **Devices** shows each device by name.
+Choose a conversation and model, then send a task. When the model asks a question with buttons,
+click an answer or type a reply. Paired clients see the same selection.
+**Devices** shows each device by name.
 Enabled devices show a checkmark and full contrast; disabled devices are gray.
 Click a device to change its access for the conversation. Each tool call names its device.
 Chat works from any connected device, even when no devices are enabled for tools.

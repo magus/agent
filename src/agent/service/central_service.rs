@@ -148,6 +148,14 @@ impl CentralService {
                     Err(error) => Ok(json!({"accepted":false, "error":error.to_string()})),
                 }
             }
+            ServiceRequest::Answer {
+                id,
+                request_id,
+                label,
+            } => {
+                self.loop_for(&id)?.answer(&sender, &request_id, &label)?;
+                Ok(json!({"accepted":true}))
+            }
             ServiceRequest::Stop { id } => {
                 self.loop_for(&id)?.stop();
                 Ok(json!({"stopping":true}))

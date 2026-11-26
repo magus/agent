@@ -39,7 +39,10 @@ struct ChatReviewTests: App {
 
     @ViewBuilder private var content: some View {
         #if os(macOS)
-        if CommandLine.arguments.contains("--rename-peer") {
+        if CommandLine.arguments.contains("--answer-buttons") {
+            ChatView(model: model)
+                .task { await check_visible_text(message: "Selection received", button: "Afternoon") }
+        } else if CommandLine.arguments.contains("--rename-peer") {
             DevicesView().task { await RenameDeviceTests.check() }
         } else if CommandLine.arguments.contains("--copy-receipt") {
             ChatView(model: model)
@@ -303,6 +306,7 @@ struct ChatReviewTests: App {
     }
 }
 
+private let fixture_answer = Mutex<String?>(nil)
 private let fixture_peer_name = Mutex<String?>(nil)
 private let fixture_host = Mutex("first service")
 private let chat_error_message = "Couldn’t load conversations.\nThe connection closed before the service finished sending the conversation list. Try connecting again."
@@ -314,6 +318,13 @@ func fixture_request(_ input: UnsafePointer<CChar>) -> UnsafeMutablePointer<CCha
     let request = try! JSONSerialization.jsonObject(with: data) as! [String: Any]
     let response: [String: Any]
     switch request["action"] as? String {
+    case "answer":
+        precondition(request["service"] as? String == "first service")
+        precondition(request["id"] as? String == "first service chat")
+        precondition(request["request_id"] as? String == "q1")
+        precondition(request["label"] as? String == "Afternoon")
+        fixture_answer.withLock { $0 = "Afternoon" }
+        response = ["ok": true, "result": [:]]
     case "device_view":
         let name = fixture_peer_name.withLock { $0 }
         let peer: [String: Any] = [
@@ -342,7 +353,7 @@ func fixture_request(_ input: UnsafePointer<CChar>) -> UnsafeMutablePointer<CCha
         precondition(request["id"] as? String == "first")
         Thread.sleep(forTimeInterval: 0.08)
         response = ["ok": false, "error": "Couldn’t stop the response."]
-    case "snapshot" where ["--switch-service", "--long-history", "--permission-button", "--copy-receipt"].contains(where: CommandLine.arguments.contains):
+    case "snapshot" where ["--switch-service", "--long-history", "--permission-button", "--copy-receipt", "--answer-buttons"].contains(where: CommandLine.arguments.contains):
         let host = fixture_host.withLock { $0 }
         let id = host + " chat"
         var entry_list: [[String: Any]] = []
@@ -366,6 +377,18 @@ func fixture_request(_ input: UnsafePointer<CChar>) -> UnsafeMutablePointer<CCha
                 "id": "copy1", "host": "phone", "status": "completed", "finished": true, "tool": tool
             ]
             entry_list = [["role": "Tool", "text": "SHA-256 verified", "request": request]]
+        }
+        if CommandLine.arguments.contains("--answer-buttons") {
+            let answer = fixture_answer.withLock { $0 }
+            let tool: [String: Any] = [
+                "tool": "show_buttons", "question": "When should we meet?", "buttons": ["Morning", "Afternoon"]
+            ]
+            let request: [String: Any] = [
+                "id": "q1", "host": "", "status": answer == nil ? "waiting" : "answered",
+                "finished": answer != nil, "tool": tool
+            ]
+            entry_list = [["role": "Tool", "text": answer ?? "", "request": request]]
+            if answer != nil { entry_list.append(["role": "You", "text": "Selection received"]) }
         }
         let snapshot: [String: Any] = [
             "service_host": host, "conversation": ["id": id, "model": "", "entry_list": entry_list],

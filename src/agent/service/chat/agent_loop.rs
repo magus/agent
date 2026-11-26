@@ -135,6 +135,7 @@ impl AgentLoop {
             return Err(io::Error::other("A task is already running."));
         }
         let result = self.change(|conversation| {
+            conversation.skip_button_questions();
             if conversation.pending() {
                 return Err(io::Error::other(
                     "Retrieve pending tool results before sending another prompt.",
@@ -165,6 +166,43 @@ impl AgentLoop {
             eprintln!("Could not update conversation activity. {error}");
         }
 
+        self.spawn_response(settings);
+        Ok(())
+    }
+
+    pub fn answer(self: &Arc<Self>, sender: &Target, id: &str, label: &str) -> io::Result<()> {
+        self.answer_with(sender, id, label, |settings| self.spawn_response(settings))
+    }
+
+    fn answer_with(
+        &self,
+        sender: &Target,
+        id: &str,
+        label: &str,
+        resume_response: impl FnOnce(crate::protocol::ModelSettings),
+    ) -> io::Result<()> {
+        let _execution = self.execution.lock().unwrap();
+        let mut resume = None;
+        self.change(|conversation| {
+            if conversation.select_button(id, label, sender)? {
+                if self.running() {
+                    return Err(io::Error::other("Wait for the current response to finish"));
+                }
+                resume = Some(crate::protocol::ModelSettings {
+                    model: conversation.model.clone(),
+                    reasoning_effort: conversation.reasoning_effort.clone(),
+                });
+            }
+            Ok(())
+        })?;
+        if let Some(settings) = resume {
+            self.running.store(true, Ordering::SeqCst);
+            resume_response(settings);
+        }
+        Ok(())
+    }
+
+    fn spawn_response(self: &Arc<Self>, settings: crate::protocol::ModelSettings) {
         self.run_id.fetch_add(1, Ordering::SeqCst);
         self.stopped.store(false, Ordering::SeqCst);
         let agent = self.clone();
@@ -179,7 +217,6 @@ impl AgentLoop {
             });
             agent.running.store(false, Ordering::SeqCst);
         });
-        Ok(())
     }
 
     pub fn stop(self: &Arc<Self>) {
@@ -192,7 +229,9 @@ impl AgentLoop {
             .entry_list
             .iter()
             .filter_map(|entry| entry.request.clone())
-            .filter(|request| !request.finished && request.tool["tool"] != "copy")
+            .filter(|request| {
+                !request.finished && request.tool["tool"] != "copy" && !request.is_button_question()
+            })
             .collect();
         let agent = self.clone();
         std::thread::spawn(move || {
@@ -223,7 +262,11 @@ impl AgentLoop {
                 .entry_list
                 .iter()
                 .filter_map(|entry| entry.request.clone())
-                .filter(|request| !request.finished && request.tool["tool"] != "copy")
+                .filter(|request| {
+                    !request.finished
+                        && request.tool["tool"] != "copy"
+                        && !request.is_button_question()
+                })
                 .collect();
             let result = (|| {
                 for request in request_list {
@@ -381,8 +424,18 @@ impl AgentLoop {
                     Ok(())
                 });
             }
+            let only_call = call_list.len() == 1;
             for call in call_list {
-                if call["name"] == "search" {
+                if call["name"] == "show_buttons" {
+                    let mut waiting = false;
+                    self.change(|conversation| {
+                        waiting = conversation.show_buttons(call, only_call)?;
+                        Ok(())
+                    })?;
+                    if waiting {
+                        return Ok(());
+                    }
+                } else if call["name"] == "search" {
                     next_search = self.prepare_search(call)?;
                 } else if call["name"] == "copy" {
                     self.copy_files(call)?;
@@ -834,6 +887,93 @@ mod tests {
                 assert_eq!(text_list, expected, "{case}");
             }
         }
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn a_saved_button_question_resumes_once_with_the_clicked_tool_output() {
+        let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let store = Arc::new(ServiceStore::load(directory.clone()).unwrap());
+        let client = Arc::new(ChatGptClient::new_central(&directory).unwrap());
+        let devices = ToolConnection::new(crate::devices::device_with_kind("service", false));
+        let id = uuid::Uuid::new_v4().to_string();
+        store.create("sender", &id, "Buttons").unwrap();
+        let path = store.conversation_dir(&id).unwrap();
+        let load = || {
+            AgentLoop::load(
+                client.clone(),
+                devices.clone(),
+                path.clone(),
+                store.clone(),
+                id.clone(),
+            )
+            .unwrap()
+        };
+        let agent = load();
+        let call = json!({"type":"function_call","name":"show_buttons","call_id":"time",
+            "arguments":json!({"question":"When?","buttons":["Morning","Afternoon"]}).to_string()});
+        agent
+            .run(Default::default(), |request, _, _| {
+                assert!(request["input"].as_array().unwrap().is_empty());
+                Ok(json!({"output":[call]}))
+            })
+            .unwrap();
+        drop(agent);
+
+        let agent = load();
+        let view = agent.view();
+        let question = view.entry_list[0].request.as_ref().unwrap();
+        assert!(!question.finished);
+        let sender = Target {
+            id: "phone".into(),
+            name: "Phone".into(),
+        };
+        assert!(
+            agent
+                .answer_with(&sender, &question.id, "Evening", |_| panic!(
+                    "invalid selection resumed"
+                ))
+                .is_err()
+        );
+
+        let resumed = AtomicU64::new(0);
+        std::thread::scope(|scope| {
+            let agent = &agent;
+            let sender = &sender;
+            let resumed = &resumed;
+            let call = &call;
+            let answer_list = ["Morning", "Afternoon"].map(|label| {
+                scope.spawn(move || agent.answer_with(sender, &question.id, label, |settings| {
+                    resumed.fetch_add(1, Ordering::SeqCst);
+                    agent.run(settings, |request, _, _| {
+                        let inputs = request["input"].as_array().unwrap();
+                        assert_eq!(inputs.len(), 2);
+                        assert_eq!(&inputs[0], call);
+                        assert_eq!(inputs[1]["type"], "function_call_output");
+                        assert_eq!(inputs[1]["call_id"], "time");
+                        let output: Value = serde_json::from_str(inputs[1]["output"].as_str().unwrap()).unwrap();
+                        assert_eq!(output["answer"], label);
+                        assert_eq!(output["sender"]["id"], "phone");
+                        Ok(json!({"output":[{"type":"message","content":[{"text":"Got it."}]}]}))
+                    }).unwrap();
+                }))
+            });
+            let accepted = answer_list
+                .into_iter()
+                .map(|task| task.join().unwrap())
+                .filter(Result::is_ok)
+                .count();
+            assert_eq!(accepted, 1);
+        });
+        assert_eq!(resumed.load(Ordering::SeqCst), 1);
+        let saved = Conversation::load(&path).unwrap();
+        assert_eq!(saved.entry_list[1].text, "Got it.");
+        let answer = &saved.entry_list[0].text;
+        agent
+            .answer_with(&sender, &question.id, answer, |_| {
+                panic!("duplicate selection resumed")
+            })
+            .unwrap();
         std::fs::remove_dir_all(directory).unwrap();
     }
 

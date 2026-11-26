@@ -167,6 +167,18 @@ fn dispatch(request: Request) -> io::Result<Value> {
             chat.retry_delivery()?;
             Ok(json!({}))
         }
+        Request::Answer {
+            service,
+            id,
+            request_id,
+            label,
+        } => {
+            chat.request_at(
+                &service,
+                json!({"action":"answer","id":id,"request_id":request_id,"label":label}),
+            )?;
+            Ok(json!({}))
+        }
         Request::Stop { service, id } => {
             chat.request_at(&service, json!({"action":"stop","id":id}))?;
             Ok(json!({}))
@@ -288,6 +300,12 @@ enum Request {
         settings: ModelSettings,
     },
     Retry,
+    Answer {
+        service: String,
+        id: String,
+        request_id: String,
+        label: String,
+    },
     Stop {
         service: String,
         id: String,

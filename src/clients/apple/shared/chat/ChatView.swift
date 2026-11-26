@@ -362,6 +362,8 @@ struct ChatView: View {
                 } else if entry.role == "Search", let index {
                     SearchSourcesView(query: entry.text, service: model.service_host, conversation_id: model.conversation.id,
                                       entry_index: index, running: model.running, image_list: entry.image_result_list ?? [])
+                } else if let request = entry.request, request.tool["tool"]?.string == "show_buttons" {
+                    AnswerButtonsView(entry: entry, request: request, model: model)
                 } else if let request = entry.request {
                     ToolResultView(entry: entry, request: request,
                         device_name: model.device_list.first(where: { $0.id == request.host })?.name ?? request.host,

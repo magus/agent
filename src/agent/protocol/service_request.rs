@@ -46,6 +46,11 @@ pub(crate) enum ServiceRequest {
         model: String,
         reasoning_effort: Option<String>,
     },
+    Answer {
+        id: String,
+        request_id: String,
+        label: String,
+    },
     Stop {
         id: String,
     },

@@ -7,6 +7,9 @@ pub(super) fn tool_schema() -> Value {
         "required":["device","path"], "additionalProperties":false});
     json!([
         search,
+        {"type":"function","name":"show_buttons","description":"Ask the user a question with clickable answer buttons. Call this tool alone. The selected label returns as the tool response.",
+         "strict":true,"parameters":{"type":"object","properties":{"question":{"type":"string"},"buttons":{"type":"array","items":{"type":"string"}}},
+         "required":["question","buttons"],"additionalProperties":false}},
         {"type":"function","name":"copy","description":"Copy a file or directory between enabled device IDs, or local for the service transfers folder. Both paths name the exact item. Overwriting requires user intent.",
          "strict":true,"parameters":{"type":"object","properties":{"source":endpoint,"destination":endpoint,"overwrite":{"type":"boolean"}},
          "required":["source","destination","overwrite"],"additionalProperties":false}},

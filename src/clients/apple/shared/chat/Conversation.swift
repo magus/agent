@@ -7,7 +7,7 @@ struct Conversation: Decodable, Equatable {
     var entry_list: [Entry] = []
 
     var has_pending_tools: Bool {
-        entry_list.contains { $0.request?.finished == false }
+        entry_list.contains { $0.request?.finished == false && $0.request?.tool["tool"]?.string != "show_buttons" }
     }
 }
 

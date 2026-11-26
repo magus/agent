@@ -12,3 +12,9 @@ pub(crate) struct ToolRequest {
     pub status: String,
     pub finished: bool,
 }
+
+impl ToolRequest {
+    pub(crate) fn is_button_question(&self) -> bool {
+        self.tool["tool"] == "show_buttons"
+    }
+}

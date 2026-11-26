@@ -27,6 +27,7 @@ def main():
                 executable = app / "Contents/MacOS/ChatReviewTests"
                 for options, expected in [
                     ([], "Layout passed:"),
+                    (["--answer-buttons"], "Visible text passed: Selection received"),
                     (["--rename-peer"], "Renamed the registered device"),
                     (["--copy-receipt"], "Visible text passed: SHA-256 verified"),
                     (["--permission-button"], "Chat button opened Desktop Permissions"),

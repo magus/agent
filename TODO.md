@@ -8,13 +8,9 @@
 
 ## features
 
-- simple model tool for displaying ui
-  for now just show buttons that on clicking inject a tool response
-  this will allow the model to propose questions and let the user click buttons to answer them
-
 - agent meta control
   expose an API to the model to control the agent app itself
-  combined with above, it could offer buttons to let the model change / open settings pages for the user etc.
+  combined with chat answer buttons, it could offer buttons to let the model change / open settings pages for the user etc.
   e.g. "Open computer use permissions" button that is a 'response' the model sees and then opens that specific permissions page for the user
 
 - imagegen agent ui for inspo
