@@ -20,7 +20,12 @@ struct ChatView: View {
                 }
             } else {
                 chat
+                    .id(model.connection_revision)
             }
+        }
+        .onChange(of: model.connection_revision) {
+            search = ""
+            expanded_id_set = []
         }
         .error_toast(model.initialized ? model.error : nil)
         .task { await start_chat() }
@@ -140,7 +145,7 @@ struct ChatView: View {
                         }
                         if model.conversation.has_pending_tools && !model.running {
                             Button("Retrieve results") {
-                                Task { await model.perform(["action": "retrieve"], for: model.current_target) }
+                                model.perform_conversation_action("retrieve")
                             }
                         }
                         Color.clear.frame(height: 1).id("latest-message")
@@ -179,7 +184,7 @@ struct ChatView: View {
                 if model.service_host.isEmpty { ServiceConnectionView(model: model) }
                 else { ChatGPTView(service: model.service_host) }
             case .conversation_json:
-                ConversationJSONView(service: model.service_host, id: model.conversation.id)
+                ConversationJSONView(id: model.conversation.id)
             }
         }
     }
@@ -262,7 +267,7 @@ struct ChatView: View {
             Divider()
             Button("View conversation JSON…") {
                 #if os(macOS)
-                open_window(id: "conversation-json", value: ConversationTarget(service: model.service_host, id: model.conversation.id))
+                open_window(id: "conversation-json", value: model.conversation.id)
                 #else
                 model.sheet = .conversation_json
                 #endif
@@ -416,7 +421,7 @@ struct ChatView: View {
                 #endif
                 Button {
                     if model.running && model.draft.isEmpty {
-                        Task { await model.perform(["action": "stop"], for: model.current_target) }
+                        model.perform_conversation_action("stop")
                     } else { model.send() }
                 } label: {
                     Image(systemName: model.running && model.draft.isEmpty ? "stop.fill" : "arrow.up")

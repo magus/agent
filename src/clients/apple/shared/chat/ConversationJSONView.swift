@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct ConversationJSONView: View {
-    let service: String
     let id: String
     @Environment(\.dismiss) private var dismiss
     @State private var events = false
@@ -66,12 +65,12 @@ struct ConversationJSONView: View {
         #if os(macOS)
         .frame(minWidth: 560, maxWidth: .infinity, minHeight: 380, maxHeight: .infinity)
         #endif
-        .task(id: "\(service)/\(id)/\(events)/\(revision)/\(decode_nested)") {
+        .task(id: "\(id)/\(events)/\(revision)/\(decode_nested)") {
             document = nil
             failure = nil
             do {
                 let text = try await Client().request([
-                    "action": "conversation_json", "service": service, "id": id, "events": events,
+                    "action": "conversation_json", "id": id, "events": events,
                     "decode_nested": decode_nested,
                 ], as: String.self)
                 if !Task.isCancelled { document = text }

@@ -96,7 +96,7 @@ struct NativeClientProof: App {
         await model.perform([
             "action": "set_targets", "service": model.service_host,
             "id": model.conversation.id, "target_list": [mini.id],
-        ], for: model.current_target)
+        ])
         guard model.enabled_device_list.map(\.id) == [mini.id] else {
             throw ClientError(message: "Conversation device grant was not saved")
         }

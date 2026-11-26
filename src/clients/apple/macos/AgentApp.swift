@@ -15,9 +15,10 @@ struct AgentApp: App {
         .defaultSize(width: 960, height: 720)
         .commands { AgentCommands(model: model) }
 
-        WindowGroup("Conversation JSON", id: "conversation-json", for: ConversationTarget.self) { $target in
-            if let target {
-                ConversationJSONView(service: target.service, id: target.id)
+        WindowGroup("Conversation JSON", id: "conversation-json", for: String.self) { $id in
+            if let id {
+                ConversationJSONView(id: id)
+                    .modifier(CloseOnServiceChange(model: model))
             }
         }
         .defaultSize(width: 1280, height: 900)

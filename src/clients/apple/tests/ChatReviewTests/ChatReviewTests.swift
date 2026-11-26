@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import Synchronization
 #if os(macOS)
 import ApplicationServices
 #endif
@@ -10,6 +11,7 @@ struct ChatReviewTests: App {
     @State private var model = ChatModel()
     #if os(macOS)
     @NSApplicationDelegateAdaptor(TestAppDelegate.self) private var delegate
+    @Environment(\.openWindow) private var open_window
     @State private var checking_find = false
     #endif
 
@@ -23,6 +25,12 @@ struct ChatReviewTests: App {
         #if os(macOS)
         Window("Chat", id: "chat") { content }
             .commands { AgentCommands(model: model) }
+        WindowGroup("Conversation JSON", id: "conversation-json", for: String.self) { $id in
+            if let id {
+                ConversationJSONView(id: id)
+                    .modifier(CloseOnServiceChange(model: model))
+            }
+        }
         #else
         WindowGroup { content }
         #endif
@@ -30,7 +38,10 @@ struct ChatReviewTests: App {
 
     @ViewBuilder private var content: some View {
         #if os(macOS)
-        if CommandLine.arguments.contains("--find") {
+        if CommandLine.arguments.contains("--switch-service") {
+            ChatView(model: model)
+                .task { await check_service_windows() }
+        } else if CommandLine.arguments.contains("--find") {
             ChatView(model: model)
                 .onAppear {
                     guard !checking_find else { return }
@@ -67,25 +78,58 @@ struct ChatReviewTests: App {
                 #endif
                 .onAppear { model.service_list = [Device(id: "offline", name: "Offline service")] }
         } else {
-            ConversationJSONView(service: "fixture", id: "long-line")
+            ConversationJSONView(id: "long-line")
                 .task { await check_renderer() }
         }
     }
 
     #if os(macOS)
     @MainActor
+    private func check_service_windows() async {
+        await model.run()
+        precondition(model.service_host == "first service")
+        open_window(id: "conversation-json", value: "first chat")
+        open_window(id: "conversation-json", value: "second chat")
+        let deadline = ContinuousClock.now + .seconds(5)
+        while NSApp.windows.filter({ $0.title == "Conversation JSON" && $0.isVisible }).count != 2 {
+            guard ContinuousClock.now < deadline else { exit(1) }
+            try? await Task.sleep(for: .milliseconds(30))
+        }
+        model.sheet = .settings
+        await Task.yield()
+        do { try await model.connect(to: "second service") }
+        catch { preconditionFailure(error.localizedDescription) }
+        precondition(model.conversation.id == "second service chat")
+        while NSApp.windows.contains(where: { $0.title == "Conversation JSON" && $0.isVisible }) {
+            guard ContinuousClock.now < deadline else { exit(1) }
+            try? await Task.sleep(for: .milliseconds(30))
+        }
+        precondition(model.sheet == nil && NSApp.windows.contains(where: { $0.isVisible }))
+        print("Closed both JSON windows after switching services")
+        exit(0)
+    }
+
+    @MainActor
     private func check_conversation_error() async {
         await model.run()
         model.service_host = "fixture"
         model.conversation = Conversation(id: "first")
-        let target = model.current_target
-        await model.perform(["action": "stop"], for: target)
+        model.perform_conversation_action("stop")
+        model.conversation = Conversation(id: "second")
+        try? await Task.sleep(for: .milliseconds(250))
+        precondition(model.conversation_error == nil)
+        model.conversation = Conversation(id: "first")
         precondition(model.conversation_error == "Couldn’t stop the response.")
         precondition(model.error != model.conversation_error)
 
-        model.conversation = Conversation(id: "second")
-        precondition(model.conversation_error == nil)
-        model.conversation = Conversation(id: "first")
+        model.sheet = .conversation_json
+        model.perform_conversation_action("stop")
+        try? await Task.sleep(for: .milliseconds(15))
+        model.service_host = "other"
+        model.service_host = "fixture"
+        try? await Task.sleep(for: .milliseconds(250))
+        precondition(model.sheet == nil && model.conversation_error == nil)
+        await model.perform(["action": "stop", "service": "fixture", "id": "first"])
         await check_error_view(message: "Couldn’t stop the response.")
     }
 
@@ -185,6 +229,7 @@ struct ChatReviewTests: App {
     }
 }
 
+private let fixture_host = Mutex("first service")
 private let chat_error_message = "Couldn’t load conversations.\nThe connection closed before the service finished sending the conversation list. Try connecting again."
 
 // Only the bridge responses used by these three views are needed.
@@ -195,6 +240,7 @@ func fixture_request(_ input: UnsafePointer<CChar>) -> UnsafeMutablePointer<CCha
     let response: [String: Any]
     switch request["action"] as? String {
     case "conversation_json":
+        precondition(request["service"] == nil)
         let line = String(repeating: "long JSON string ", count: 60) + "END_MARKER"
         response = ["ok": true, "result": "\"\(line)\""]
     case "initialize":
@@ -204,7 +250,25 @@ func fixture_request(_ input: UnsafePointer<CChar>) -> UnsafeMutablePointer<CCha
             response = ["ok": false, "error": "Startup fixture failed"]
         }
     case "stop":
+        precondition(request["id"] as? String == "first")
+        Thread.sleep(forTimeInterval: 0.08)
         response = ["ok": false, "error": "Couldn’t stop the response."]
+    case "snapshot" where CommandLine.arguments.contains("--switch-service"):
+        let host = fixture_host.withLock { $0 }
+        let id = host + " chat"
+        let snapshot: [String: Any] = [
+            "service_host": host, "conversation": ["id": id, "model": "", "entry_list": []],
+            "conversation_list": [["id": id, "title": id]], "notice": "", "revision": 1,
+            "service_list": [], "running": false, "available_target_list": [], "target_list": [],
+            "default_target_list": [], "model_settings": ["model": ""],
+            "local_device_id": "", "local_unavailable_tools": [:],
+        ]
+        response = ["ok": true, "result": snapshot]
+    case "models":
+        response = ["ok": true, "result": []]
+    case "connect" where CommandLine.arguments.contains("--switch-service"):
+        fixture_host.withLock { $0 = request["host"] as! String }
+        response = ["ok": true, "result": [:]]
     case "snapshot":
         response = ["ok": false, "error": chat_error_message]
     case "connect":

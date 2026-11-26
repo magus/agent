@@ -5,17 +5,17 @@ use std::io;
 
 pub(super) fn load(
     chat: &ChatClient,
-    service: &str,
     id: &str,
     events: bool,
     decode_nested: bool,
 ) -> io::Result<Value> {
+    let service = chat.service_host()?;
     let mut bytes = Vec::new();
     let mut snapshot: Option<(u64, u64)> = None;
     loop {
         let request = json!({"action":"conversation_json","id":id,"events":events,
             "offset":bytes.len(),"snapshot":snapshot});
-        let page = chat.request_at(service, request)?;
+        let page = chat.request_at(&service, request)?;
         let version: (u64, u64) = serde_json::from_value(page["snapshot"].clone())?;
         let chunk = STANDARD
             .decode(page["bytes"].as_str().unwrap_or(""))

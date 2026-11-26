@@ -39,12 +39,12 @@ struct AgentCommands: Commands {
         // available". The Help menu keeps the system's menu search.
         CommandGroup(replacing: .help) {}
         CommandGroup(after: .toolbar) {
-            Button("Stop Response") { Task { await model.perform(["action": "stop"], for: model.current_target) } }
+            Button("Stop Response") { model.perform_conversation_action("stop") }
                 .keyboardShortcut(".")
                 .disabled(!model.running)
             Button("Conversation JSON") {
                 open_window(id: "conversation-json",
-                            value: ConversationTarget(service: model.service_host, id: model.conversation.id))
+                            value: model.conversation.id)
             }
             .keyboardShortcut("j", modifiers: [.command, .option])
             .disabled(model.service_host.isEmpty || model.conversation.id.isEmpty)

@@ -45,10 +45,13 @@ impl ChatClient {
         let weak = Arc::downgrade(&client);
         std::thread::spawn(move || {
             while let Some(client) = weak.upgrade() {
+                let revision = client.revision.load(Ordering::Relaxed);
                 if let Err(error) = client.refresh() {
-                    client.cached.lock().unwrap().conversation.status =
-                        format!("Disconnected. {error}");
-                    client.revision.fetch_add(1, Ordering::Relaxed);
+                    let mut cached = client.cached.lock().unwrap();
+                    if client.revision.load(Ordering::Relaxed) == revision {
+                        cached.conversation.status = format!("Disconnected. {error}");
+                        client.revision.fetch_add(1, Ordering::Relaxed);
+                    }
                 }
                 drop(client);
                 std::thread::sleep(Duration::from_secs(1));
@@ -73,11 +76,17 @@ impl ChatClient {
         self.devices
             .service_request(&host, json!({"action":"list"}))?;
         let mut selection = self.selection.lock().unwrap();
-        *selection = Selection {
+        let next = Selection {
             host,
             conversation: String::new(),
         };
-        self.save_selection(&selection)?;
+        self.save_selection(&next)?;
+        if selection.host != next.host {
+            let mut cached = self.cached.lock().unwrap();
+            *cached = Cached::default();
+            self.revision.fetch_add(1, Ordering::Relaxed);
+        }
+        *selection = next;
         drop(selection);
         self.refresh()
     }
@@ -296,18 +305,6 @@ impl ChatClient {
             delivery.request.prompt,
             delivery.request.settings,
         )
-    }
-
-    pub fn stop(&self) -> io::Result<()> {
-        let id = self.selection.lock().unwrap().conversation.clone();
-        self.request(json!({"action":"stop", "id":id}))?;
-        Ok(())
-    }
-
-    pub fn retrieve(&self) -> io::Result<()> {
-        let id = self.selection.lock().unwrap().conversation.clone();
-        self.request(json!({"action":"retrieve", "id":id}))?;
-        Ok(())
     }
 
     fn discover_services(&self) {

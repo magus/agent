@@ -31,7 +31,27 @@ final class ChatModel {
     /// Why computer use is off on this device, with the fix; nil when it is available.
     var local_computer_unavailable: String?
     var saving_devices = false
-    var service_host = ""
+    private(set) var connection_revision = 0
+    var service_host = "" {
+        didSet {
+            guard service_host != oldValue else { return }
+            connection_revision += 1
+            sheet = nil
+            error = nil
+            refresh_error = nil
+            error_by_conversation.removeAll()
+            selection_error_by_conversation.removeAll()
+            selecting_conversation_id = nil
+            model_option_list = []
+            models_host = ""
+            model_save_count = 0
+            sending = false
+            saving_devices = false
+            creating = false
+            draft_key = ""
+            draft = ""
+        }
+    }
     var draft = "" {
         didSet { drafts.write(draft, key: draft_key) }
     }
@@ -40,15 +60,11 @@ final class ChatModel {
     var running = false
     var sending = false
     var error: String?
-    private var selection_error_by_conversation: [ConversationTarget: String] = [:]
-    private var error_by_conversation: [ConversationTarget: String] = [:]
-
-    var current_target: ConversationTarget {
-        ConversationTarget(service: service_host, id: conversation.id)
-    }
+    private var selection_error_by_conversation: [String: String] = [:]
+    private var error_by_conversation: [String: String] = [:]
 
     var conversation_error: String? {
-        selection_error_by_conversation[current_target] ?? error_by_conversation[current_target]
+        selection_error_by_conversation[conversation.id] ?? error_by_conversation[conversation.id]
     }
 
     /// The error the last failed refresh showed; a later successful refresh clears it if still shown.
@@ -126,22 +142,25 @@ final class ChatModel {
     }
 
     func refresh() async {
+        var revision = connection_revision
         do {
             let snapshot = try await client.request([
                 "action": "snapshot",
                 "showing_device_chips": showing_device_chips,
             ], as: Snapshot.self)
+            guard revision == connection_revision else { return }
+            let changed_conversation = conversation.id != snapshot.conversation.id || service_host != snapshot.service_host
+            service_host = snapshot.service_host
+            revision = connection_revision
             if let selecting_conversation_id, snapshot.conversation.id != selecting_conversation_id {
                 return
             }
-            let changed_conversation = conversation.id != snapshot.conversation.id || service_host != snapshot.service_host
             if conversation != snapshot.conversation { conversation = snapshot.conversation }
             notice = snapshot.notice
             if conversation_list != snapshot.conversation_list {
                 conversation_list = snapshot.conversation_list
             }
             service_list = snapshot.service_list
-            service_host = snapshot.service_host
             running = snapshot.running
             enabled_device_list = snapshot.target_list
             device_list = snapshot.available_target_list
@@ -165,7 +184,9 @@ final class ChatModel {
                 selected_effort = conversation.reasoning_effort ?? ""
             }
             if !service_host.isEmpty && models_host != service_host {
-                model_option_list = try await client.request(["action": "models"], as: [ModelOption].self)
+                let options = try await client.request(["action": "models"], as: [ModelOption].self)
+                guard revision == connection_revision else { return }
+                model_option_list = options
                 models_host = service_host
             }
             // Fall back to the first model only once a loaded conversation has none, so the picker
@@ -178,17 +199,33 @@ final class ChatModel {
                 refresh_error = nil
             }
         } catch {
+            guard revision == connection_revision else { return }
             self.error = error.localizedDescription
             refresh_error = self.error
         }
     }
 
-    func perform(_ request: [String: Any], for target: ConversationTarget? = nil) async {
+    func perform_conversation_action(_ action: String) {
+        let id = conversation.id
+        guard !id.isEmpty else { return }
+        let revision = connection_revision
+        let host = service_host
+        Task {
+            guard revision == connection_revision else { return }
+            await perform(["action": action, "service": host, "id": id])
+        }
+    }
+
+    func perform(_ request: [String: Any]) async {
+        let revision = connection_revision
+        let target = request["id"] as? String
         do {
             try await client.perform(request)
+            guard revision == connection_revision else { return }
             if let target { error_by_conversation[target] = nil }
             await refresh()
         } catch {
+            guard revision == connection_revision else { return }
             if let target {
                 error_by_conversation[target] = error.localizedDescription
             } else {
@@ -199,15 +236,16 @@ final class ChatModel {
 
     func create() async {
         guard !creating else { return }
+        let revision = connection_revision
         creating = true
-        defer { creating = false }
+        defer { if revision == connection_revision { creating = false } }
         await perform(["action": "create"])
     }
 
     func select(_ id: String) async {
         guard id != conversation.id else { return }
 
-        let target = ConversationTarget(service: service_host, id: id)
+        let revision = connection_revision
         selecting_conversation_id = id
         draft_key = service_host + "/" + id
         draft = drafts.read(draft_key)
@@ -219,11 +257,11 @@ final class ChatModel {
 
         do {
             try await client.perform(["action": "select", "id": id])
-            guard selecting_conversation_id == id else { return }
-            selection_error_by_conversation[target] = nil
+            guard revision == connection_revision, selecting_conversation_id == id else { return }
+            selection_error_by_conversation[id] = nil
         } catch {
-            guard selecting_conversation_id == id else { return }
-            selection_error_by_conversation[target] = error.localizedDescription
+            guard revision == connection_revision, selecting_conversation_id == id else { return }
+            selection_error_by_conversation[id] = error.localizedDescription
         }
         selecting_conversation_id = nil
         await refresh()
@@ -255,7 +293,7 @@ final class ChatModel {
             draft = ""
             retry_pending()
         } catch {
-            error_by_conversation[current_target] = error.localizedDescription
+            error_by_conversation[conversation.id] = error.localizedDescription
         }
     }
 
@@ -266,9 +304,11 @@ final class ChatModel {
 
     private func deliver(_ request: [String: Any]) {
         guard let message = pending else { return }
-        let target = ConversationTarget(service: message.service, id: message.conversation_id)
+        let revision = connection_revision
+        let id = message.conversation_id
+        guard service_host == message.service else { return }
         sending = true
-        error_by_conversation[target] = nil
+        error_by_conversation[id] = nil
         pending?.failure = nil
 
         Task {
@@ -278,11 +318,13 @@ final class ChatModel {
             } catch {
                 delivery_error = error.localizedDescription
             }
+            guard revision == connection_revision else { return }
             sending = false
             await refresh()
-            let saved_failure = pending?.service == target.service
-                && pending?.conversation_id == target.id && pending?.failure != nil
-            if !saved_failure { error_by_conversation[target] = delivery_error }
+            guard revision == connection_revision else { return }
+            let saved_failure = pending?.service == message.service
+                && pending?.conversation_id == id && pending?.failure != nil
+            if !saved_failure { error_by_conversation[id] = delivery_error }
         }
     }
 
@@ -290,6 +332,7 @@ final class ChatModel {
         guard let pending else { return }
         if service_host != pending.service {
             await perform(["action": "connect", "host": pending.service])
+            guard service_host == pending.service else { return }
         }
         await select(pending.conversation_id)
     }
@@ -299,7 +342,7 @@ final class ChatModel {
         await perform([
             "action": "set_model", "service": service_host,
             "id": conversation.id, "settings": settings,
-        ], for: current_target)
+        ])
     }
 
     func choose_model(_ value: String) {
@@ -316,8 +359,9 @@ final class ChatModel {
 
     func toggle_device(_ device: Device) async {
         guard !saving_devices, !conversation.id.isEmpty else { return }
+        let revision = connection_revision
         saving_devices = true
-        defer { saving_devices = false }
+        defer { if revision == connection_revision { saving_devices = false } }
 
         var target_list = enabled_device_list.map(\.id)
         if target_list.contains(device.id) { target_list.removeAll { $0 == device.id } }
@@ -326,7 +370,7 @@ final class ChatModel {
         await perform([
             "action": "set_targets", "service": service_host,
             "id": conversation.id, "target_list": target_list,
-        ], for: current_target)
+        ])
     }
 
     func save_defaults(_ settings: ModelSettings, device_id_list: [String]) async throws {
@@ -341,10 +385,12 @@ final class ChatModel {
             "action": "set_model", "service": service_host,
             "id": conversation.id, "settings": settings,
         ]
-        let target = current_target
+        let revision = connection_revision
         model_save_count += 1
         Task {
-            await perform(request, for: target)
+            guard revision == connection_revision else { return }
+            await perform(request)
+            guard revision == connection_revision else { return }
             model_save_count -= 1
             if model_save_count == 0 { await refresh() }
         }

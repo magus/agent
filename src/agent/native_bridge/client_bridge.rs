@@ -117,11 +117,10 @@ fn dispatch(request: Request) -> io::Result<Value> {
             json!({"action":"search_sources","id":id,"entry_index":entry_index}),
         ),
         Request::ConversationJson {
-            service,
             id,
             events,
             decode_nested,
-        } => super::conversation_json::load(chat, &service, &id, events, decode_nested),
+        } => super::conversation_json::load(chat, &id, events, decode_nested),
         Request::Models => {
             serde_json::to_value(chat.model_option_list()?).map_err(io::Error::other)
         }
@@ -167,12 +166,12 @@ fn dispatch(request: Request) -> io::Result<Value> {
             chat.retry_delivery()?;
             Ok(json!({}))
         }
-        Request::Stop => {
-            chat.stop()?;
+        Request::Stop { service, id } => {
+            chat.request_at(&service, json!({"action":"stop","id":id}))?;
             Ok(json!({}))
         }
-        Request::Retrieve => {
-            chat.retrieve()?;
+        Request::Retrieve { service, id } => {
+            chat.request_at(&service, json!({"action":"retrieve","id":id}))?;
             Ok(json!({}))
         }
         Request::SetModel {
@@ -258,7 +257,6 @@ enum Request {
         entry_index: usize,
     },
     ConversationJson {
-        service: String,
         id: String,
         events: bool,
         #[serde(default)]
@@ -286,8 +284,14 @@ enum Request {
         settings: ModelSettings,
     },
     Retry,
-    Stop,
-    Retrieve,
+    Stop {
+        service: String,
+        id: String,
+    },
+    Retrieve {
+        service: String,
+        id: String,
+    },
     SetModel {
         service: String,
         id: String,

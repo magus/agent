@@ -28,6 +28,7 @@ def main():
                 for options, expected in [
                     ([], "Layout passed:"),
                     (["--startup-error"], "Visible error passed: Startup fixture failed"),
+                    (["--switch-service"], "Closed both JSON windows after switching services"),
                     (["--conversation-error"], "Visible error passed: Couldn’t stop the response."),
                     (["--chat-error"], "Visible error passed: Couldn’t load conversations."),
                     (["--connection-error"], "Visible error passed: Service fixture is offline"),
@@ -55,6 +56,7 @@ def build_app(*, root, platform, app):
             source_list.extend([
                 apple / "macos/ComposerTextInput.swift",
                 apple / "macos/AgentCommands.swift",
+                apple / "macos/CloseOnServiceChange.swift",
                 apple / "macos/DesktopRestartDelay.swift",
                 tests / "DesktopRestartDelayTests.swift",
                 tests / "FindAfterClose.swift",
