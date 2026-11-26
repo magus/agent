@@ -61,11 +61,9 @@ struct DevicesView: View {
                     }
                 }
 
-                if let error = model.error {
-                    Text(error).foregroundStyle(.red).textSelection(.enabled)
-                }
             }
             .formStyle(.grouped)
+            .error_toast(model.error)
             .navigationTitle("Devices")
             // Removing access can only be undone by pairing again, so it asks first.
             .confirmationDialog(

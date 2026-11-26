@@ -40,6 +40,17 @@ final class ChatModel {
     var running = false
     var sending = false
     var error: String?
+    private var selection_error_by_conversation: [ConversationTarget: String] = [:]
+    private var error_by_conversation: [ConversationTarget: String] = [:]
+
+    var current_target: ConversationTarget {
+        ConversationTarget(service: service_host, id: conversation.id)
+    }
+
+    var conversation_error: String? {
+        selection_error_by_conversation[current_target] ?? error_by_conversation[current_target]
+    }
+
     /// The error the last failed refresh showed; a later successful refresh clears it if still shown.
     private var refresh_error: String?
     private(set) var initialized = false
@@ -77,6 +88,8 @@ final class ChatModel {
     }
 
     private func initialize() async {
+        error = nil
+
         do {
             let directory = try FileManager.default.url(
                 for: .applicationSupportDirectory, in: .userDomainMask,
@@ -170,13 +183,17 @@ final class ChatModel {
         }
     }
 
-    func perform(_ request: [String: Any]) async {
+    func perform(_ request: [String: Any], for target: ConversationTarget? = nil) async {
         do {
             try await client.perform(request)
-            error = nil
+            if let target { error_by_conversation[target] = nil }
             await refresh()
         } catch {
-            self.error = error.localizedDescription
+            if let target {
+                error_by_conversation[target] = error.localizedDescription
+            } else {
+                self.error = error.localizedDescription
+            }
         }
     }
 
@@ -190,6 +207,7 @@ final class ChatModel {
     func select(_ id: String) async {
         guard id != conversation.id else { return }
 
+        let target = ConversationTarget(service: service_host, id: id)
         selecting_conversation_id = id
         draft_key = service_host + "/" + id
         draft = drafts.read(draft_key)
@@ -202,10 +220,10 @@ final class ChatModel {
         do {
             try await client.perform(["action": "select", "id": id])
             guard selecting_conversation_id == id else { return }
-            error = nil
+            selection_error_by_conversation[target] = nil
         } catch {
             guard selecting_conversation_id == id else { return }
-            self.error = error.localizedDescription
+            selection_error_by_conversation[target] = error.localizedDescription
         }
         selecting_conversation_id = nil
         await refresh()
@@ -237,7 +255,7 @@ final class ChatModel {
             draft = ""
             retry_pending()
         } catch {
-            self.error = error.localizedDescription
+            error_by_conversation[current_target] = error.localizedDescription
         }
     }
 
@@ -247,8 +265,10 @@ final class ChatModel {
     }
 
     private func deliver(_ request: [String: Any]) {
+        guard let message = pending else { return }
+        let target = ConversationTarget(service: message.service, id: message.conversation_id)
         sending = true
-        error = nil
+        error_by_conversation[target] = nil
         pending?.failure = nil
 
         Task {
@@ -260,7 +280,9 @@ final class ChatModel {
             }
             sending = false
             await refresh()
-            if pending_failure == nil { error = delivery_error }
+            let saved_failure = pending?.service == target.service
+                && pending?.conversation_id == target.id && pending?.failure != nil
+            if !saved_failure { error_by_conversation[target] = delivery_error }
         }
     }
 
@@ -277,7 +299,7 @@ final class ChatModel {
         await perform([
             "action": "set_model", "service": service_host,
             "id": conversation.id, "settings": settings,
-        ])
+        ], for: current_target)
     }
 
     func choose_model(_ value: String) {
@@ -304,7 +326,7 @@ final class ChatModel {
         await perform([
             "action": "set_targets", "service": service_host,
             "id": conversation.id, "target_list": target_list,
-        ])
+        ], for: current_target)
     }
 
     func save_defaults(_ settings: ModelSettings, device_id_list: [String]) async throws {
@@ -319,9 +341,10 @@ final class ChatModel {
             "action": "set_model", "service": service_host,
             "id": conversation.id, "settings": settings,
         ]
+        let target = current_target
         model_save_count += 1
         Task {
-            await perform(request)
+            await perform(request, for: target)
             model_save_count -= 1
             if model_save_count == 0 { await refresh() }
         }

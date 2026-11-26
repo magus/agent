@@ -82,7 +82,7 @@ struct NativeClientProof: App {
                     return
                 }
             }
-            throw ClientError(message: model.error ?? "No model response received")
+            throw ClientError(message: model.conversation_error ?? model.error ?? "No model response received")
         } catch {
             try? record(["stage": "failed", "error": error.localizedDescription])
         }
@@ -96,7 +96,7 @@ struct NativeClientProof: App {
         await model.perform([
             "action": "set_targets", "service": model.service_host,
             "id": model.conversation.id, "target_list": [mini.id],
-        ])
+        ], for: model.current_target)
         guard model.enabled_device_list.map(\.id) == [mini.id] else {
             throw ClientError(message: "Conversation device grant was not saved")
         }
@@ -113,7 +113,7 @@ struct NativeClientProof: App {
             }
             if received && !model.running && !model.sending { return }
         }
-        throw ClientError(message: model.error ?? "Authorized shell result not received")
+        throw ClientError(message: model.conversation_error ?? model.error ?? "Authorized shell result not received")
     }
 }
 

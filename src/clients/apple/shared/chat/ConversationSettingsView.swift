@@ -46,9 +46,9 @@ struct ConversationSettingsView: View {
                         ))
                     }
                 }
-                if let error { Text(error).foregroundStyle(.red) }
             }
             .formStyle(.grouped)
+            .error_toast(error)
             .disabled(saving)
             .navigationTitle("Conversation settings")
             .toolbar {

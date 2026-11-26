@@ -45,9 +45,9 @@ struct ChatGPTView: View {
                     }
                 }
                 if let message = model.message { Text(message).textSelection(.enabled) }
-                if let error = model.error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
             }
             .formStyle(.grouped)
+            .error_toast(model.error)
             .navigationTitle("ChatGPT")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

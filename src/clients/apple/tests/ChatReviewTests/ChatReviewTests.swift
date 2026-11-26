@@ -50,6 +50,16 @@ struct ChatReviewTests: App {
                 #if os(macOS)
                 .task { await check_error_view(message: "Startup fixture failed") }
                 #endif
+        } else if CommandLine.arguments.contains("--conversation-error") {
+            ChatView(model: model)
+                #if os(macOS)
+                .task { await check_conversation_error() }
+                #endif
+        } else if CommandLine.arguments.contains("--chat-error") {
+            ChatView(model: model)
+                #if os(macOS)
+                .task { await check_error_view(message: chat_error_message, check_banner: true) }
+                #endif
         } else if CommandLine.arguments.contains("--connection-error") {
             ServiceConnectionView(model: model)
                 #if os(macOS)
@@ -64,7 +74,27 @@ struct ChatReviewTests: App {
 
     #if os(macOS)
     @MainActor
-    private func check_error_view(message: String, button: String? = nil) async {
+    private func check_conversation_error() async {
+        await model.run()
+        model.service_host = "fixture"
+        model.conversation = Conversation(id: "first")
+        let target = model.current_target
+        await model.perform(["action": "stop"], for: target)
+        precondition(model.conversation_error == "Couldn’t stop the response.")
+        precondition(model.error != model.conversation_error)
+
+        model.conversation = Conversation(id: "second")
+        precondition(model.conversation_error == nil)
+        model.conversation = Conversation(id: "first")
+        await check_error_view(message: "Couldn’t stop the response.")
+    }
+
+    @MainActor
+    private func check_error_view(
+        message: String,
+        button: String? = nil,
+        check_banner: Bool = false
+    ) async {
         var waiting_for_button = button
         let application = AXUIElementCreateApplication(getpid())
         AXUIElementSetAttributeValue(application, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
@@ -81,6 +111,22 @@ struct ChatReviewTests: App {
                 }
                 let value = attribute(element, kAXValueAttribute) as? String
                 if [title, label, value].contains(message) {
+                    if check_banner {
+                        guard let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }),
+                              let position = attribute(element, kAXPositionAttribute),
+                              let size = attribute(element, kAXSizeAttribute),
+                              let screen = NSScreen.screens.first else { exit(1) }
+                        var origin = CGPoint.zero
+                        var extent = CGSize.zero
+                        AXValueGetValue(position as! AXValue, .cgPoint, &origin)
+                        AXValueGetValue(size as! AXValue, .cgSize, &extent)
+                        let window_top = screen.frame.maxY - window.frame.maxY
+                        guard origin.y >= window_top, origin.y < window_top + window.frame.height / 2,
+                              extent.height > 24 else {
+                            print("Expected wrapped error near top of chat; got \(origin), \(extent)")
+                            exit(1)
+                        }
+                    }
                     print("Visible error passed: \(message)")
                     exit(0)
                 }
@@ -139,6 +185,8 @@ struct ChatReviewTests: App {
     }
 }
 
+private let chat_error_message = "Couldn’t load conversations.\nThe connection closed before the service finished sending the conversation list. Try connecting again."
+
 // Only the bridge responses used by these three views are needed.
 @_cdecl("agent_request")
 func fixture_request(_ input: UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>? {
@@ -150,7 +198,15 @@ func fixture_request(_ input: UnsafePointer<CChar>) -> UnsafeMutablePointer<CCha
         let line = String(repeating: "long JSON string ", count: 60) + "END_MARKER"
         response = ["ok": true, "result": "\"\(line)\""]
     case "initialize":
-        response = ["ok": false, "error": "Startup fixture failed"]
+        if !CommandLine.arguments.contains("--startup-error") {
+            response = ["ok": true, "result": [:]]
+        } else {
+            response = ["ok": false, "error": "Startup fixture failed"]
+        }
+    case "stop":
+        response = ["ok": false, "error": "Couldn’t stop the response."]
+    case "snapshot":
+        response = ["ok": false, "error": chat_error_message]
     case "connect":
         response = ["ok": false, "error": "Service fixture is offline"]
     default:

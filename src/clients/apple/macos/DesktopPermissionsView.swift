@@ -58,10 +58,10 @@ struct DesktopPermissionsView: View {
             }
 
             if capturing { ProgressView() }
-            if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
             if let preview_path { ScreenshotView(path: preview_path) }
         }
         .formStyle(.grouped)
+        .error_toast(error)
         .frame(minWidth: 460, minHeight: 300)
         .task {
             while !Task.isCancelled {

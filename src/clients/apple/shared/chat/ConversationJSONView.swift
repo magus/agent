@@ -1,10 +1,5 @@
 import SwiftUI
 
-struct ConversationJSONTarget: Codable, Hashable {
-    let service: String
-    let id: String
-}
-
 struct ConversationJSONView: View {
     let service: String
     let id: String

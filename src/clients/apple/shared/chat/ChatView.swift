@@ -13,6 +13,33 @@ struct ChatView: View {
     #endif
 
     var body: some View {
+        Group {
+            if !model.initialized, let error = model.error {
+                StartupErrorView(message: error) {
+                    Task { await start_chat() }
+                }
+            } else {
+                chat
+            }
+        }
+        .error_toast(model.initialized ? model.error : nil)
+        .task { await start_chat() }
+    }
+
+    private func start_chat() async {
+        await model.run()
+        guard model.initialized else { return }
+        #if os(macOS)
+        switch CommandLine.arguments.dropFirst().first {
+        case "--setup": open_window(id: "desktop-permissions")
+        case "--devices": model.sheet = .devices
+        case "--chatgpt": model.sheet = .chatgpt
+        default: break
+        }
+        #endif
+    }
+
+    private var chat: some View {
         NavigationSplitView(columnVisibility: $column_visibility) {
             List(selection: Binding(
                 get: { Optional(model.conversation.id) },
@@ -101,6 +128,11 @@ struct ChatView: View {
                                 Text("Thinking").foregroundStyle(.secondary)
                             }
                         }
+                        if let error = model.conversation_error {
+                            Label(error, systemImage: "exclamationmark.circle")
+                                .foregroundStyle(.red)
+                                .textSelection(.enabled)
+                        }
                         if !model.notice.isEmpty {
                             Text(model.notice)
                                 .foregroundStyle(.secondary)
@@ -108,7 +140,7 @@ struct ChatView: View {
                         }
                         if model.conversation.has_pending_tools && !model.running {
                             Button("Retrieve results") {
-                                Task { await model.perform(["action": "retrieve"]) }
+                                Task { await model.perform(["action": "retrieve"], for: model.current_target) }
                             }
                         }
                         Color.clear.frame(height: 1).id("latest-message")
@@ -119,7 +151,7 @@ struct ChatView: View {
                     .frame(maxWidth: .infinity)
                 }
                 .id(model.service_host + "/" + model.conversation.id)
-                .overlay { empty_state }
+                .overlay { if model.conversation_error == nil { empty_state } }
                 // Nothing can be sent before a service is connected; the empty state offers Connect.
                 if !model.service_host.isEmpty { composer }
             }
@@ -137,27 +169,6 @@ struct ChatView: View {
                 ToolbarItem(placement: .primaryAction) { new_conversation_button }
                 ToolbarItem(placement: .primaryAction) { settings_menu }
             }
-        }
-        .safeAreaInset(edge: .bottom) {
-            if let error = model.error {
-                Text(error)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                    .textSelection(.enabled)
-                    .padding(.horizontal)
-            }
-        }
-        .task {
-            await model.run()
-            guard model.initialized else { return }
-            #if os(macOS)
-            switch CommandLine.arguments.dropFirst().first {
-            case "--setup": open_window(id: "desktop-permissions")
-            case "--devices": model.sheet = .devices
-            case "--chatgpt": model.sheet = .chatgpt
-            default: break
-            }
-            #endif
         }
         .sheet(item: $model.sheet) { sheet in
             switch sheet {
@@ -251,7 +262,7 @@ struct ChatView: View {
             Divider()
             Button("View conversation JSON…") {
                 #if os(macOS)
-                open_window(id: "conversation-json", value: ConversationJSONTarget(service: model.service_host, id: model.conversation.id))
+                open_window(id: "conversation-json", value: ConversationTarget(service: model.service_host, id: model.conversation.id))
                 #else
                 model.sheet = .conversation_json
                 #endif
@@ -405,7 +416,7 @@ struct ChatView: View {
                 #endif
                 Button {
                     if model.running && model.draft.isEmpty {
-                        Task { await model.perform(["action": "stop"]) }
+                        Task { await model.perform(["action": "stop"], for: model.current_target) }
                     } else { model.send() }
                 } label: {
                     Image(systemName: model.running && model.draft.isEmpty ? "stop.fill" : "arrow.up")

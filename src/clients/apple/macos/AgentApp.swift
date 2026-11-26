@@ -15,7 +15,7 @@ struct AgentApp: App {
         .defaultSize(width: 960, height: 720)
         .commands { AgentCommands(model: model) }
 
-        WindowGroup("Conversation JSON", id: "conversation-json", for: ConversationJSONTarget.self) { $target in
+        WindowGroup("Conversation JSON", id: "conversation-json", for: ConversationTarget.self) { $target in
             if let target {
                 ConversationJSONView(service: target.service, id: target.id)
             }

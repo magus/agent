@@ -28,6 +28,8 @@ def main():
                 for options, expected in [
                     ([], "Layout passed:"),
                     (["--startup-error"], "Visible error passed: Startup fixture failed"),
+                    (["--conversation-error"], "Visible error passed: Couldn’t stop the response."),
+                    (["--chat-error"], "Visible error passed: Couldn’t load conversations."),
                     (["--connection-error"], "Visible error passed: Service fixture is offline"),
                     (["--find"], "Find reopened chat and typed into Search titles"),
                 ]:

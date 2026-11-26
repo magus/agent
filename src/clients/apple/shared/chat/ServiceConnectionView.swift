@@ -65,9 +65,9 @@ struct ServiceConnectionView: View {
                     if connecting { ProgressView() }
                     if requested { Text("Approve this device on the service host.").foregroundStyle(.secondary) }
                 }
-                if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
             }
             .formStyle(.grouped)
+            .error_toast(error)
             .navigationTitle("Connect to service")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
