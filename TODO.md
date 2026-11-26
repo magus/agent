@@ -6,9 +6,6 @@
 
 ## fixes
 
-- Measure and reduce long-history startup memory
-  Offscreen renderers are released, but every message is still measured during initial loading.
-
 - computer use permissions
   when permissions are missing both model and ui should show that state clearly
   have a setting page/screen where we can see the required permissions + state

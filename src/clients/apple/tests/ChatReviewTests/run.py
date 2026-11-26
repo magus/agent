@@ -27,6 +27,7 @@ def main():
                 executable = app / "Contents/MacOS/ChatReviewTests"
                 for options, expected in [
                     ([], "Layout passed:"),
+                    (["--long-history"], "Long history opened"),
                     (["--startup-error"], "Visible error passed: Startup fixture failed"),
                     (["--switch-service"], "Closed both JSON windows after switching services"),
                     (["--conversation-error"], "Visible error passed: Couldn’t stop the response."),

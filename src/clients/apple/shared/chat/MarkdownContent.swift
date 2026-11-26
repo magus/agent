@@ -7,8 +7,7 @@ struct MarkdownContent: View, Equatable {
     var scrolls = false
     var image_urls: [String] = []
     @State private var content_height: CGFloat = 24
-    @State private var visible = true
-    @State private var measured = false
+    @State private var visible = false
     @Environment(\.accessibilityVoiceOverEnabled) private var voice_over
     @Environment(\.colorScheme) private var color_scheme
     #if os(macOS)
@@ -27,11 +26,10 @@ struct MarkdownContent: View, Equatable {
             active: active,
             font_size: font_size,
             dark: color_scheme == .dark,
-            visible: scrolls || visible || !measured || voice_over,
+            visible: scrolls || visible || voice_over,
             scrolls: scrolls,
             image_urls: image_urls,
-            height: $content_height,
-            measured: $measured
+            height: $content_height
         )
         .frame(height: scrolls ? nil : content_height)
         .onScrollVisibilityChange(threshold: 0.000_001) { visible = $0 }
@@ -48,10 +46,9 @@ private struct WordsWebView {
     let scrolls: Bool
     let image_urls: [String]
     @Binding var height: CGFloat
-    @Binding var measured: Bool
 
     func makeCoordinator() -> WordsCoordinator {
-        WordsCoordinator(height: $height, measured: $measured)
+        WordsCoordinator(height: $height)
     }
 
     func make_web_view(coordinator: WordsCoordinator) -> WKWebView {
@@ -151,7 +148,6 @@ private final class MarkdownHostView: MarkdownHostBase {
 private final class WordsCoordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     weak var view: WKWebView?
     private var height: Binding<CGFloat>
-    private var measured: Binding<Bool>
     private var ready = false
     private var update: [String: Any] = [:]
     private var source: String?
@@ -160,9 +156,8 @@ private final class WordsCoordinator: NSObject, WKScriptMessageHandler, WKNaviga
     private var dark = false
     private var image_urls: [String] = []
 
-    init(height: Binding<CGFloat>, measured: Binding<Bool>) {
+    init(height: Binding<CGFloat>) {
         self.height = height
-        self.measured = measured
     }
 
     func ready_for_new_view() {
@@ -217,7 +212,6 @@ private final class WordsCoordinator: NSObject, WKScriptMessageHandler, WKNaviga
               value.isFinite, value > 0, value < 10_000_000 else { return }
         let next_height = max(1, CGFloat(value))
         if height.wrappedValue != next_height { height.wrappedValue = next_height }
-        measured.wrappedValue = true
     }
 
     func webView(

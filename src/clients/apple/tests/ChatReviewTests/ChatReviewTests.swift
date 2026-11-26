@@ -38,7 +38,10 @@ struct ChatReviewTests: App {
 
     @ViewBuilder private var content: some View {
         #if os(macOS)
-        if CommandLine.arguments.contains("--switch-service") {
+        if CommandLine.arguments.contains("--long-history") {
+            ChatView(model: model)
+                .task { await check_long_history() }
+        } else if CommandLine.arguments.contains("--switch-service") {
             ChatView(model: model)
                 .task { await check_service_windows() }
         } else if CommandLine.arguments.contains("--find") {
@@ -84,6 +87,39 @@ struct ChatReviewTests: App {
     }
 
     #if os(macOS)
+    @MainActor
+    private func check_long_history() async {
+        let deadline = ContinuousClock.now + .seconds(30)
+        var peak_renderers = 0
+        while ContinuousClock.now < deadline {
+            var view_list = NSApp.windows.compactMap(\.contentView)
+            var renderer_count = 0
+            var latest_visible = false
+            while let view = view_list.popLast() {
+                if let web_view = view as? WKWebView {
+                    renderer_count += 1
+                    if web_view.visibleRect.height > 0 {
+                        let script = "document.body?.innerText.includes('Latest fixture reply')"
+                        if (try? await web_view.evaluateJavaScript(script)) as? Bool == true {
+                            latest_visible = true
+                        }
+                    }
+                } else {
+                    view_list.append(contentsOf: view.subviews)
+                }
+            }
+            peak_renderers = max(peak_renderers, renderer_count)
+            if latest_visible {
+                precondition(peak_renderers < 16, "Offscreen replies created renderers at startup")
+                print("Long history opened with peak sampled renderer count \(peak_renderers)")
+                exit(0)
+            }
+            try? await Task.sleep(for: .milliseconds(30))
+        }
+        print("Latest reply missing, peak sampled renderers \(peak_renderers)")
+        exit(1)
+    }
+
     @MainActor
     private func check_service_windows() async {
         await model.run()
@@ -253,11 +289,20 @@ func fixture_request(_ input: UnsafePointer<CChar>) -> UnsafeMutablePointer<CCha
         precondition(request["id"] as? String == "first")
         Thread.sleep(forTimeInterval: 0.08)
         response = ["ok": false, "error": "Couldn’t stop the response."]
-    case "snapshot" where CommandLine.arguments.contains("--switch-service"):
+    case "snapshot" where CommandLine.arguments.contains("--switch-service") || CommandLine.arguments.contains("--long-history"):
         let host = fixture_host.withLock { $0 }
         let id = host + " chat"
+        var entry_list: [[String: String]] = []
+        if CommandLine.arguments.contains("--long-history") {
+            for index in 0..<32 {
+                entry_list.append(["role": "You", "text": "Question \(index)"])
+                let reply = String(repeating: "Example paragraph.\n\n", count: 8)
+                entry_list.append(["role": "Agent", "text": reply])
+            }
+            entry_list.append(["role": "Agent", "text": "Latest fixture reply"])
+        }
         let snapshot: [String: Any] = [
-            "service_host": host, "conversation": ["id": id, "model": "", "entry_list": []],
+            "service_host": host, "conversation": ["id": id, "model": "", "entry_list": entry_list],
             "conversation_list": [["id": id, "title": id]], "notice": "", "revision": 1,
             "service_list": [], "running": false, "available_target_list": [], "target_list": [],
             "default_target_list": [], "model_settings": ["model": ""],
