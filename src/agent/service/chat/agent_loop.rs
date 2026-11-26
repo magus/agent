@@ -682,7 +682,7 @@ fn parse_call(call: &Value) -> io::Result<(String, Value)> {
             let action: Value =
                 serde_json::from_str(arguments["action_json"].as_str().unwrap_or(""))?;
             let operation = action["operation"].as_str().unwrap_or("");
-            if !["capture", "click", "keys", "paste", "drag"].contains(&operation) {
+            if !["capture", "show_dock", "click", "keys", "paste", "drag"].contains(&operation) {
                 return Err(io::Error::other("Unsupported computer action"));
             }
             json!({"tool":"computer", "action":action})
@@ -829,5 +829,10 @@ mod tests {
         let (host, tool) = parse_call(&json!({"name":"computer", "arguments":arguments})).unwrap();
         assert_eq!(host, "mini");
         assert_eq!(tool["action"]["operation"], "capture");
+
+        let arguments = json!({"host":"mini", "action_json":r#"{"operation":"show_dock"}"#});
+        let call = json!({"name":"computer", "arguments":arguments.to_string()});
+        let (_, tool) = parse_call(&call).unwrap();
+        assert_eq!(tool["action"]["operation"], "show_dock");
     }
 }

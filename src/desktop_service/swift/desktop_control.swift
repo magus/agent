@@ -36,6 +36,8 @@ final class desktop_control {
         switch operation {
         case "capture":
             break
+        case "show_dock":
+            try show_dock()
         case "click", "drag", "scroll":
             let point = try read_point(request, x: "x", y: "y")
             let target = try window_at(point, selected: selected_window)
@@ -75,6 +77,44 @@ final class desktop_control {
         var result = try capture(output_dir)
         result["locked"] = screen_is_locked()
         return result
+    }
+
+    private func show_dock() throws {
+        guard !screen_is_locked() else {
+            throw control_error("Unlock the Mac to show the Dock")
+        }
+        let display = CGDisplayBounds(CGMainDisplayID())
+        func dock_is_visible() -> Bool {
+            let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
+            return rows.contains { row in
+                guard row[kCGWindowLayer as String] as? Int32 == CGWindowLevelForKey(.dockWindow),
+                      row[kCGWindowOwnerName as String] as? String == "Dock",
+                      let rectangle = row[kCGWindowBounds as String] as? [String: Any],
+                      let bounds = CGRect(dictionaryRepresentation: rectangle as CFDictionary) else { return false }
+                let visible = display.intersection(bounds)
+                return visible.width > 4 && visible.height > 4
+            }
+        }
+        if dock_is_visible() { return }
+
+        let orientation = UserDefaults.standard.persistentDomain(forName: "com.apple.dock")?["orientation"] as? String
+        let edge: CGPoint
+        switch orientation {
+        case "left": edge = CGPoint(x: display.minX, y: display.midY)
+        case "right": edge = CGPoint(x: display.maxX - 1, y: display.midY)
+        default: edge = CGPoint(x: display.midX, y: display.maxY - 1)
+        }
+        guard let motion = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved,
+                                   mouseCursorPosition: edge, mouseButton: .left) else {
+            throw control_error("Cannot move the pointer to the Dock")
+        }
+        motion.post(tap: .cghidEventTap)
+        let deadline = ProcessInfo.processInfo.systemUptime + 2
+        repeat {
+            Thread.sleep(forTimeInterval: 0.1)
+            if dock_is_visible() { return }
+        } while ProcessInfo.processInfo.systemUptime < deadline
+        throw control_error("The Dock did not appear on the main display")
     }
 
     private func selected_target() throws -> window_target {

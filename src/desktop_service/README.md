@@ -65,6 +65,12 @@ The image composes windows below the screen-saver layer in their desktop positio
 sheets and the menu bar. It is not a raw image of the physical lock screen. Protected content,
 multiple displays, and mixed display scaling are unverified.
 
+On an unlocked Mac, request `{"operation":"show_dock"}` after a capture to reveal the Dock on the
+main display. The helper moves the pointer to the configured Dock edge when the Dock is hidden.
+Inspect the returned image, then click the icon with the Dock's window ID. Click the opened app's
+window before sending keys. On the locked mini, the window server omitted the Dock even with
+auto-hide off. Unlock the Mac to reveal it.
+
 ```json
 {"id":"click","operation":"click","x":350,"y":600,"expected_window_id":1458}
 ```
