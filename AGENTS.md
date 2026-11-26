@@ -10,3 +10,36 @@ If `.agents/AGENTS.md` is missing, run `git submodule update --init --recursive`
 Backward compatibility is not required during early development. Remove unused fields and obsolete
 paths rather than preserving them for older builds. Preserve user data unless a change requires an
 explicit reset. Compatibility becomes a requirement only when explicitly agreed.
+
+## Ask Claude for a second opinion
+
+Use Claude when an independent review could change a code or design decision. Open a fresh chat
+in the Claude desktop app through computer use. Select Opus 5.5 and Medium in the model picker.
+Give it one question and the material needed to answer it. Leave out your proposed answer so the
+reviewer can form its own judgment.
+
+- For code, share the relevant diff and intended behavior. Ask for a failing input or sequence of
+  actions, the line responsible, and a test that would expose the problem.
+- For a design, share the screenshot and the user's task. Ask what the reviewer would do first
+  before asking for improvements.
+- Read the response and verify each finding you plan to act on against the code or running app.
+  Use one pass for routine reviews. Try High for a specific unresolved question, such as how a
+  retry interacts with cancellation. Supply missing evidence before increasing effort.
+
+Medium is the project default for critiques. Compare settings on past examples with known issues
+before making a more expensive level routine. [Anthropic's effort guide][claude-effort]
+
+[claude-effort]: https://platform.claude.com/docs/en/build-with-claude/effort
+
+Example prompt to send with a screenshot of the Devices sheet:
+
+```text
+You have just opened the Devices sheet and want to connect a second Mac.
+Looking only at the attached screenshot, what would you click first?
+What would you expect to happen?
+
+Identify up to three things on this screen that could lead someone to take a wrong turn.
+For each, name the visible detail, explain the likely mistake, and suggest the smallest
+change that would help. If the next step is clear, say so. If you need to see what happens
+after a click, tell me which state to capture.
+```
