@@ -11,6 +11,12 @@ Backward compatibility is not required during early development. Remove unused f
 paths rather than preserving them for older builds. Preserve user data unless a change requires an
 explicit reset. Compatibility becomes a requirement only when explicitly agreed.
 
+## Verify deployments
+
+Name the target and each component updated. Verify that its running executable matches the intended
+build and test the changed behavior through its normal entry point. Name any component left on an
+older build.
+
 ## Ask Claude for a second opinion
 
 Use Claude when an independent review could change a code or design decision. Open a fresh chat
