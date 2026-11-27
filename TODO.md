@@ -8,6 +8,9 @@
 
 ## features
 
+- [Start Agent automatically after a Mac restart](docs/plans/mac-startup/README.md).
+  Test reachability before sign-in and desktop control after login.
+
 - agent meta control
   expose an API to the model to control the agent app itself
   combined with chat answer buttons, it could offer buttons to let the model change / open settings pages for the user etc.
