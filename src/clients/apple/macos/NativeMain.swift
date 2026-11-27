@@ -7,7 +7,7 @@ struct NativeMain {
     static func main() {
         let argument_list = Array(CommandLine.arguments.dropFirst())
         let command = argument_list.first
-        let service_command_list = ["--service", "--service-install", "--service-device", "--device", "--copy", "--help", "-h"]
+        let service_command_list = ["capture", "windows", "--service", "--service-install", "--service-device", "--device", "--copy", "--help", "-h"]
         if let command, service_command_list.contains(command) {
             run_command(argument_list)
         }

@@ -44,7 +44,17 @@ certificates are not replaced when a new device appears at the same address.
 
 ## Client
 
-Save a request as JSON, then run it through the installed app.
+List a paired Mac's windows, then capture the desktop or a window by ID. The CLI waits for the
+job, copies the JPEG to the caller over the paired connection, and prints the local path, dimensions,
+and lock state. Choose a new output path for each file.
+
+```sh
+agent windows --device "mac-mini"
+agent capture --device "mac-mini" --output desktop.jpg
+agent capture --device "mac-mini" --window-id 2191 --output settings.jpg
+```
+
+For low-level device commands, save a request as JSON and run it through the installed app.
 
 ```sh
 dist/Agent.app/Contents/MacOS/agent --device request.json
@@ -82,7 +92,8 @@ Submit a shell request with a fresh UUID. Submission returns before execution fi
 For computer use, replace `tool` with
 `{"tool":"computer","action":{"operation":"capture"}}`.
 Other actions follow the [desktop service requests](../app/desktop_service/README.md#requests).
-Computer results include the capture metadata and `image_base64` containing JPEG bytes.
+Computer results return capture metadata and a `file` object with the device ID and JPEG path.
+Pass that object as the source of a copy to download the same image after a disconnect.
 
 Retrieve the result with the same `host` and
 `"request":{"operation":"status","id":"6df42171-9a01-4ac6-a96e-f330617bad4d"}`.

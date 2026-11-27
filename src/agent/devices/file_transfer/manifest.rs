@@ -144,6 +144,20 @@ impl Manifest {
         Ok((size, files))
     }
 
+    #[cfg(not(target_os = "ios"))]
+    pub fn screenshot_size(&self) -> io::Result<u64> {
+        if let [entry] = self.entries.as_slice()
+            && entry.path.as_os_str().is_empty()
+            && let Kind::File { size } = entry.kind
+            && (1..=32 * 1024 * 1024).contains(&size)
+        {
+            return Ok(size);
+        }
+        Err(io::Error::other(
+            "Expected one screenshot file of at most 32 MiB",
+        ))
+    }
+
     pub fn digest(&self) -> io::Result<Sha256> {
         let mut hash = Sha256::new();
         if matches!(self.entries[0].kind, Kind::Directory) {

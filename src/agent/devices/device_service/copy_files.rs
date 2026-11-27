@@ -102,6 +102,53 @@ impl DeviceService {
         })
     }
 
+    pub(crate) fn read_capture(
+        &self,
+        host: &str,
+        path: std::path::PathBuf,
+        check: impl Fn() -> io::Result<()>,
+    ) -> io::Result<Vec<u8>> {
+        use sha2::{Digest, Sha256};
+        check()?;
+        let peer = if host == self.local_target().id {
+            None
+        } else {
+            let peer = self.store.lock().unwrap().peer(host)?;
+            if !peer.target || peer.device.id() != host {
+                return Err(io::Error::other("Capture requires a paired device ID"));
+            }
+            Some(peer)
+        };
+        thread::scope(|scope| {
+            let mut channel =
+                self.transfer_channel(scope, peer.as_ref(), StreamRequest::Read { path })?;
+            let manifest: Manifest = serde_json::from_value(read_response(&mut channel)?)?;
+            let size = manifest.screenshot_size()?;
+            let mut bytes = Vec::with_capacity(size as usize);
+            let mut hash = Sha256::new();
+            let check_access = || {
+                check()?;
+                if let Some(peer) = &peer
+                    && !self.store.lock().unwrap().peer_list.iter().any(|current| {
+                        current.target && current.device.certificate == peer.device.certificate
+                    })
+                {
+                    return Err(io::Error::other("Device access was revoked"));
+                }
+                Ok(())
+            };
+            copy_bytes(&mut channel, &mut bytes, size, Some(&mut hash), |_| {
+                check_access()
+            })?;
+            let digest: String = transport::receive_limited(&mut channel, 128)?;
+            if digest != format!("{:x}", hash.finalize()) {
+                return Err(io::Error::other("Screenshot SHA-256 mismatch"));
+            }
+            check_access()?;
+            Ok(bytes)
+        })
+    }
+
     fn transfer_channel<'scope>(
         &'scope self,
         scope: &'scope thread::Scope<'scope, '_>,

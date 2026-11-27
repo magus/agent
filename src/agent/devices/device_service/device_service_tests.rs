@@ -25,10 +25,12 @@ pub(crate) fn device_with_kind(name: &str, execution_device: bool) -> Arc<Device
     let probe = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = probe.local_addr().unwrap();
     drop(probe);
+    let identity = Identity::generate().unwrap();
+    let tools = ToolStore::load(directory.clone(), device_id(&identity.certificate)).unwrap();
     let service = Arc::new(DeviceService {
         execution_device,
         port: address.port(),
-        identity: Identity::generate().unwrap(),
+        identity,
         store: Mutex::new(DeviceStore::default()),
         transfers: Default::default(),
         store_path: directory.join("devices.json"),
@@ -38,7 +40,7 @@ pub(crate) fn device_with_kind(name: &str, execution_device: bool) -> Arc<Device
         candidate_by_id: Mutex::new(HashMap::new()),
         status_by_id: Mutex::new(HashMap::new()),
         connection_status: Mutex::new(String::new()),
-        tools: ToolStore::load(directory).unwrap(),
+        tools,
         service_handler: Mutex::new(None),
     });
     service.configure(address, name.into()).unwrap();
@@ -342,7 +344,7 @@ fn remote_shell_survives_disconnect_and_duplicate_submission() {
     }
     controller.call("target", submit()).unwrap();
     assert_eq!(std::fs::read(directory.join("count")).unwrap(), b"x");
-    let reloaded = ToolStore::load(directory).unwrap();
+    let reloaded = ToolStore::load(directory, target.local_target().id).unwrap();
     let job = reloaded
         .get(&device_id(&controller.identity.certificate), &id)
         .unwrap();
@@ -545,4 +547,31 @@ fn registered_names_survive_pairing_refresh_and_restore_the_reported_name() {
             .call("New reported name", RemoteRequest::Info)
             .is_ok()
     );
+}
+
+#[test]
+fn capture_reference_streams_only_one_file_from_the_selected_device() {
+    let controller = device_with_kind("chat service", false);
+    let target = device("mini");
+    pair(&controller, &target);
+
+    let host = target.local_target().id;
+    let directory = target.store_path.parent().unwrap();
+    let path = directory.join("capture.jpg");
+    let bytes = vec![0xa5; 540_000];
+    std::fs::write(&path, &bytes).unwrap();
+
+    let connection = crate::devices::ToolConnection::new(controller);
+    let file = json!({"device":host, "path":path});
+    assert_eq!(
+        connection.read_capture(&host, &file, || Ok(())).unwrap(),
+        bytes
+    );
+
+    let other = json!({"device":"local", "path":path});
+    assert!(connection.read_capture(&host, &other, || Ok(())).is_err());
+    let tree = json!({"device":host, "path":directory});
+    assert!(connection.read_capture(&host, &tree, || Ok(())).is_err());
+    let denied = || Err(std::io::Error::other("Access revoked"));
+    assert!(connection.read_capture(&host, &file, denied).is_err());
 }

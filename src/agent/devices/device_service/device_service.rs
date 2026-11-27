@@ -76,6 +76,7 @@ impl DeviceService {
             };
         }
         save_json(&store_path, &store)?;
+        let tools = ToolStore::load(runtime_dir, device_id(&identity.certificate))?;
         let service = Arc::new(Self {
             execution_device,
             port,
@@ -89,7 +90,7 @@ impl DeviceService {
             candidate_by_id: Mutex::new(HashMap::new()),
             status_by_id: Mutex::new(HashMap::new()),
             connection_status: Mutex::new("Finding Tailscale".into()),
-            tools: ToolStore::load(runtime_dir)?,
+            tools,
             service_handler: Mutex::new(None),
         });
         #[cfg(not(target_os = "ios"))]

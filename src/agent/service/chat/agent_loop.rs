@@ -278,7 +278,7 @@ impl AgentLoop {
                         }
                         Err(error) => return Err(error),
                     };
-                    agent.record_result(&request.id, job)?;
+                    agent.record_result(&request.id, &request.host, job)?;
                 }
                 agent.change(|conversation| {
                     conversation.status = if conversation.pending() {
@@ -323,6 +323,7 @@ impl AgentLoop {
                     &self.local,
                 )
             };
+            super::model_request::attach_captures(&mut request, &self.directory)?;
             let operation = if let Some(tool) = next_search.take() {
                 super::search::enable(&mut request, tool);
                 "search"
@@ -578,7 +579,7 @@ impl AgentLoop {
             Ok(receipt) => json!({"status":"completed","result":receipt}),
             Err(error) => json!({"status":"failed","result":{"error":error.to_string()}}),
         };
-        self.record_result(&id, job)
+        self.record_result(&id, &self.local.id, job)
     }
 
     fn show_desktop_permissions(&self, call: &Value) -> io::Result<()> {
@@ -670,7 +671,7 @@ impl AgentLoop {
             self.policy
                 .with_target_access(&self.id, &host, || self.devices.submit(&host, &id, tool))
         };
-        let mut job = match result {
+        let job = match result {
             Ok(job) => job,
             Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
                 json!({"status":"denied", "result":{"error":error.to_string(), "dispatched":false}})
@@ -681,32 +682,61 @@ impl AgentLoop {
                 )));
             }
         };
-        loop {
-            let finished = job["status"] != "running";
-            self.record_result(&id, job)?;
-            if finished {
-                break;
-            }
-            self.check_stopped()?;
-            std::thread::sleep(Duration::from_millis(250));
-            self.check_stopped()?;
-            job = self.policy.with_target_access(&self.id, &host, || self.devices.status(&host, &id)).map_err(|error| {
-                io::Error::other(format!(
-                    "Connection interrupted. Retrieve request {id}; do not submit it again. {error}"
-                ))
-            })?;
-        }
-        Ok(())
+        let job = crate::devices::wait_for_job(
+            job,
+            |job| {
+                self.record_result(&id, &host, job)?;
+                self.check_stopped()
+            },
+            || {
+                self.check_stopped()?;
+                self.policy.with_target_access(&self.id, &host, || self.devices.status(&host, &id)).map_err(|error| {
+                io::Error::other(format!("Connection interrupted. Retrieve request {id}; do not submit it again. {error}"))
+            })
+            },
+        )?;
+        self.record_result(&id, &host, job)
     }
 
-    fn record_result(&self, id: &str, mut job: Value) -> io::Result<()> {
+    fn record_result(&self, id: &str, host: &str, mut job: Value) -> io::Result<()> {
         let finished = job["status"] != "running";
-        let image_base64 = job["result"]
+        let capture = &job["result"]["result"]["capture"];
+        let image = if job["tool"]["tool"] == "computer" && !capture["file"].is_null() {
+            self.change(|conversation| {
+                let entry = conversation
+                    .entry_list
+                    .iter_mut()
+                    .find(|entry| {
+                        entry
+                            .request
+                            .as_ref()
+                            .is_some_and(|request| request.id == id)
+                    })
+                    .ok_or_else(|| io::Error::other("Saved tool request is missing"))?;
+                entry.text = serde_json::to_string_pretty(&job)?;
+                entry.request.as_mut().unwrap().status = "Downloading screenshot".into();
+                Ok(())
+            })?;
+            let bytes = self
+                .devices
+                .read_capture(host, &capture["file"], || {
+                    self.policy.with_target_access(&self.id, host, || Ok(()))
+                })
+                .map_err(|error| {
+                    io::Error::other(format!(
+                        "Capture {id} finished. Retrieve its saved screenshot: {error}"
+                    ))
+                })?;
+            let path = self.directory.join(format!("{id}.jpg"));
+            std::fs::write(&path, bytes)?;
+            Some(path)
+        } else if let Some(encoded) = job["result"]
             .as_object_mut()
-            .and_then(|result| result.remove("image_base64"));
-        let image = if let Some(encoded) = image_base64.as_ref().and_then(Value::as_str) {
+            .and_then(|result| result.remove("image_base64"))
+        {
+            // Existing device jobs can still carry their original inline screenshot.
             let bytes = base64::engine::general_purpose::STANDARD
-                .decode(encoded)
+                .decode(encoded.as_str().unwrap_or(""))
                 .map_err(io::Error::other)?;
             let path = self.directory.join(format!("{id}.jpg"));
             std::fs::write(&path, bytes)?;
@@ -714,6 +744,7 @@ impl AgentLoop {
         } else {
             None
         };
+        let has_image = image.is_some();
         self.change(|conversation| {
             let entry = conversation.entry_list.iter_mut().find(|entry| entry.request.as_ref().is_some_and(|request| request.id == id))
                 .ok_or_else(|| io::Error::other("Saved tool request is missing"))?;
@@ -741,10 +772,10 @@ impl AgentLoop {
                 serde_json::to_string(&job)?
             };
             conversation.input_list.push(json!({"type":"function_call_output", "call_id":request.call_id, "output":text}));
-            if let Some(encoded) = image_base64.and_then(|value| value.as_str().map(str::to_owned)) {
+            if has_image {
                 conversation.input_list.push(json!({"role":"user", "content":[
                     {"type":"input_text", "text":format!("Screenshot returned by tool request {id}. Inspect it before choosing another action.")},
-                    {"type":"input_image", "image_url":format!("data:image/jpeg;base64,{encoded}"), "detail":"high"}]}));
+                    {"type":"input_image", "capture_id":id, "detail":"high"}]}));
             }
             Ok(())
         })
@@ -802,7 +833,17 @@ fn parse_call(call: &Value) -> io::Result<(String, Value)> {
             let action: Value =
                 serde_json::from_str(arguments["action_json"].as_str().unwrap_or(""))?;
             let operation = action["operation"].as_str().unwrap_or("");
-            if !["capture", "show_dock", "click", "keys", "paste", "drag"].contains(&operation) {
+            if ![
+                "capture",
+                "windows",
+                "show_dock",
+                "click",
+                "keys",
+                "paste",
+                "drag",
+            ]
+            .contains(&operation)
+            {
                 return Err(io::Error::other("Unsupported computer action"));
             }
             json!({"tool":ToolName::Computer, "action":action})

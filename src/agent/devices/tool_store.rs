@@ -1,5 +1,4 @@
 use super::device_store::save_json;
-use base64::Engine;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -17,6 +16,7 @@ use std::time::{Duration, Instant};
 mod tests;
 
 pub(super) struct ToolStore {
+    device_id: String,
     directory: PathBuf,
     runtime_dir: PathBuf,
     job_by_id: Mutex<HashMap<String, Job>>,
@@ -25,7 +25,7 @@ pub(super) struct ToolStore {
 }
 
 impl ToolStore {
-    pub fn load(runtime_dir: PathBuf) -> io::Result<Arc<Self>> {
+    pub fn load(runtime_dir: PathBuf, device_id: String) -> io::Result<Arc<Self>> {
         let directory = runtime_dir.join("requests");
         fs::create_dir_all(&directory)?;
         let mut job_by_id = HashMap::new();
@@ -43,6 +43,7 @@ impl ToolStore {
             job_by_id.insert(job.id.clone(), job);
         }
         Ok(Arc::new(Self {
+            device_id,
             directory,
             runtime_dir,
             job_by_id: Mutex::new(job_by_id),
@@ -196,13 +197,9 @@ impl ToolStore {
                             "Capture path is outside the runtime directory",
                         ));
                     }
-                    let image = fs::read(path)?;
-                    if image.len() > 32 * 1024 * 1024 {
-                        return Err(io::Error::other("Capture exceeds 32 MiB"));
-                    }
-                    result["image_base64"] = base64::engine::general_purpose::STANDARD
-                        .encode(image)
-                        .into();
+                    let capture = &mut result["result"]["capture"];
+                    capture.as_object_mut().unwrap().remove("path");
+                    capture["file"] = json!({"device": self.device_id, "path": path});
                 }
                 Ok(result)
             }

@@ -35,6 +35,36 @@ pub(super) fn model_request(
     request
 }
 
+pub(super) fn attach_captures(
+    request: &mut Value,
+    directory: &std::path::Path,
+) -> std::io::Result<()> {
+    use base64::Engine;
+    use std::io;
+    for item in request["input"].as_array_mut().unwrap() {
+        if let Some(content) = item.get_mut("content").and_then(Value::as_array_mut) {
+            for part in content {
+                if part["type"] == "input_image"
+                    && let Some(id) = part["capture_id"].as_str()
+                {
+                    let id = uuid::Uuid::parse_str(id).map_err(io::Error::other)?;
+                    let bytes = match std::fs::read(directory.join(format!("{id}.jpg"))) {
+                        Ok(bytes) => bytes,
+                        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                            *part = json!({"type":"input_text", "text":format!("The saved screenshot for request {id} is unavailable.")});
+                            continue;
+                        }
+                        Err(error) => return Err(error),
+                    };
+                    let encoded = base64::engine::general_purpose::STANDARD.encode(bytes);
+                    *part = json!({"type":"input_image", "image_url":format!("data:image/jpeg;base64,{encoded}"), "detail":"high"});
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn model_device(target: &Target, info: std::io::Result<Value>) -> Value {
     let details = info.as_ref().ok();
     json!({
@@ -53,6 +83,24 @@ mod openai_request;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn model_copy_resolves_the_local_capture_reference() {
+        let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        std::fs::create_dir(&directory).unwrap();
+        let id = uuid::Uuid::new_v4().to_string();
+        std::fs::write(directory.join(format!("{id}.jpg")), b"test").unwrap();
+        let history =
+            json!({"input":[{"role":"user","content":[{"type":"input_image","capture_id":id}]}]});
+        let mut request = history.clone();
+        attach_captures(&mut request, &directory).unwrap();
+        assert_eq!(
+            request["input"][0]["content"][0]["image_url"],
+            "data:image/jpeg;base64,dGVzdA=="
+        );
+        assert!(history["input"][0]["content"][0].get("image_url").is_none());
+        std::fs::remove_dir_all(directory).unwrap();
+    }
 
     #[test]
     fn turn_settings_are_independent_of_later_selections() {

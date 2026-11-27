@@ -60,7 +60,11 @@ after resolving it, capture again and click the intended window before sending k
 {"id":"observe","operation":"capture"}
 ```
 
-Capture returns logical screen dimensions, image dimensions, and window IDs, bounds, and layers.
+Use `{"operation":"windows"}` to list on-screen app windows by owner, available title, bounds and ID.
+Use `{"operation":"capture","window_id":2191}` with an ID from that list to capture the window
+including covered content. Its bounds locate the image on the desktop. A missing ID fails lookup.
+
+Desktop capture returns logical screen dimensions, image dimensions, and window IDs, bounds, and layers.
 The image composes windows below the screen-saver layer in their desktop positions. It includes
 sheets and the menu bar. It is not a raw image of the physical lock screen. Protected content,
 multiple displays, and mixed display scaling are unverified.

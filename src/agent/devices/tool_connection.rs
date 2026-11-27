@@ -41,6 +41,20 @@ impl ToolConnection {
         self.service.copy_files(request, check)
     }
 
+    #[cfg(not(target_os = "ios"))]
+    pub(crate) fn read_capture(
+        &self,
+        host: &str,
+        file: &Value,
+        check: impl Fn() -> io::Result<()>,
+    ) -> io::Result<Vec<u8>> {
+        let endpoint: super::file_transfer::Endpoint = serde_json::from_value(file.clone())?;
+        if endpoint.device != host {
+            return Err(io::Error::other("Screenshot belongs to another device"));
+        }
+        self.service.read_capture(host, endpoint.path, check)
+    }
+
     pub(crate) fn info(&self, host: &str) -> io::Result<Value> {
         self.call(host, RemoteRequest::Info)
     }

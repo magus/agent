@@ -3,6 +3,7 @@ import CoreGraphics
 import CryptoKit
 import Darwin
 import IOKit
+import ImageIO
 
 final class desktop_control {
     private var selected_window: window_target?
@@ -21,6 +22,11 @@ final class desktop_control {
         let started = ProcessInfo.processInfo.systemUptime
         guard let operation = request["operation"] as? String else {
             throw control_error("Missing operation")
+        }
+
+        if operation == "windows" {
+            completed = true
+            return ["operation": operation, "window_list": capture_window_list(), "locked": screen_is_locked()]
         }
 
         if operation != "capture" {
@@ -65,7 +71,14 @@ final class desktop_control {
 
         result["dispatch_seconds"] = ProcessInfo.processInfo.systemUptime - started
         Thread.sleep(forTimeInterval: 0.15)
-        result["capture"] = try capture(output_dir)
+        if operation == "capture", let value = request["window_id"] {
+            guard let id = value as? UInt32, id > 0, CFGetTypeID(value as CFTypeRef) != CFBooleanGetTypeID() else {
+                throw control_error("Expected a positive window ID")
+            }
+            result["capture"] = try capture_window(id, output_dir: output_dir)
+        } else {
+            result["capture"] = try capture(output_dir)
+        }
         result["locked"] = screen_is_locked()
         capture_ready = true
         completed = true
@@ -266,6 +279,45 @@ final class desktop_control {
         Thread.sleep(forTimeInterval: 1)
         restore()
         return ["utf8_bytes": text.utf8.count, "clipboard_restored": restored]
+    }
+
+    private func capture_window_list() -> [[String: Any]] {
+        window_list().compactMap { row in
+            guard row[kCGWindowIsOnscreen as String] as? Bool == true,
+                  row[kCGWindowLayer as String] as? Int == 0,
+                  let id = row[kCGWindowNumber as String] as? UInt32,
+                  let app = row[kCGWindowOwnerName as String] as? String,
+                  let bounds = row[kCGWindowBounds as String] as? [String: Any] else { return nil }
+
+            var window: [String: Any] = ["window_id": id, "app": app, "bounds": bounds]
+            window["title"] = row[kCGWindowName as String]
+            return window
+        }
+    }
+
+    private func capture_window(_ id: UInt32, output_dir: URL) throws -> [String: Any] {
+        guard let window = capture_window_list().first(where: { $0["window_id"] as? UInt32 == id }) else {
+            throw control_error("Window \(id) not found")
+        }
+
+        let file = output_dir.appendingPathComponent(UUID().uuidString + ".jpg")
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        process.arguments = ["-x", "-o", "-t", "jpg", "-l", String(id), file.path]
+        try process.run()
+        process.waitUntilExit()
+
+        guard process.terminationStatus == 0,
+              let source = CGImageSourceCreateWithURL(file as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any],
+              let width = properties[kCGImagePropertyPixelWidth as String],
+              let height = properties[kCGImagePropertyPixelHeight as String] else {
+            try? FileManager.default.removeItem(at: file)
+            throw control_error("Could not capture window \(id)")
+        }
+
+        return ["source": "window", "window_id": id, "bounds": window["bounds"]!,
+                "path": file.path, "width": width, "height": height]
     }
 
     private func capture(_ output_dir: URL) throws -> [String: Any] {

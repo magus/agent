@@ -33,7 +33,7 @@ fn unavailable_permission_probe_blocks_dispatch_despite_cached_grants() {
 
     let directory =
         PathBuf::from(".scratch/2026-11-11-12-42-native-ui").join(uuid::Uuid::new_v4().to_string());
-    let store = ToolStore::load(directory.clone()).unwrap();
+    let store = ToolStore::load(directory.clone(), "local".into()).unwrap();
     *store.computer_permissions.lock().unwrap() = Some((Instant::now(), Ok(())));
 
     let listener = UnixListener::bind(directory.join("agent.sock")).unwrap();
