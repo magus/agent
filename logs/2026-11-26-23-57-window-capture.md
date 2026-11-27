@@ -21,6 +21,9 @@ screencapture, and a separate SSH file copy. Full desktop jobs embedded a base64
 - Matched the single-export filenames to run_capture, start_admin, and wait_for_job. Used the
   same client function names at their definitions, exports, and call sites.
 
+- Moved copy and stream request types into named files. The file transfer module root now
+  contains only module declarations and re-exports.
+
 ## Verification
 
 - Built and signed the Mac app. All 77 Rust tests passed, including screenshot transfer and model
