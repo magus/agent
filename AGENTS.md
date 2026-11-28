@@ -11,6 +11,15 @@ Backward compatibility is not required during early development. Remove unused f
 paths rather than preserving them for older builds. Preserve user data unless a change requires an
 explicit reset. Compatibility becomes a requirement only when explicitly agreed.
 
+## Product simplicity
+
+Start with the simplest flow that serves the user's task. Reuse an existing entry point when it
+fits. Before adding a screen, field, rule, or sentence, name the user need it serves. Omit it
+when that need is unclear. Identify your own product assumptions before treating them as requirements.
+
+Use Admin and Tool wherever the UI identifies workspace access. Explain what a permission does
+where someone chooses it or confirms its removal.
+
 ## Verify deployments
 
 Name the target and each component updated. Verify that its running executable matches the intended
