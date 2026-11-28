@@ -113,6 +113,8 @@ def prepare_bundle(app_dir, *, platform):
         plist_path = app_dir / "Info.plist"
     executable_dir.mkdir(parents=True)
     info = plistlib.loads(template.read_bytes())
+    if info["CFBundleIdentifier"] != "com.iamnoah.agent":
+        raise ValueError("All Agent builds must use com.iamnoah.agent")
     if platform == "macos":
         package_id = subprocess.check_output(["cargo", "pkgid", "--locked"], text=True).strip()
         version = package_id.rsplit("#", 1)[-1].rsplit("@", 1)[-1]
