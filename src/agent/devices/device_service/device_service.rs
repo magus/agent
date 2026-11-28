@@ -6,6 +6,7 @@ use crate::devices::identity::{Identity, device_id};
 use crate::devices::system_name::system_name;
 use crate::devices::tool_store::ToolStore;
 use crate::protocol::Target;
+#[cfg(not(target_os = "ios"))]
 use crate::protocol::ToolName;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -20,6 +21,7 @@ pub(crate) struct DeviceService {
     pub(super) port: u16,
     pub(super) identity: Identity,
     pub(super) store: Mutex<DeviceStore>,
+    #[cfg(not(target_os = "ios"))]
     pub(super) transfers: std::sync::RwLock<()>,
     pub(super) store_path: PathBuf,
     pub(super) invitation_by_secret: Mutex<HashMap<String, InvitationState>>,
@@ -82,6 +84,7 @@ impl DeviceService {
             port,
             identity,
             store: Mutex::new(store),
+            #[cfg(not(target_os = "ios"))]
             transfers: Default::default(),
             store_path,
             invitation_by_secret: Mutex::new(HashMap::new()),
@@ -107,13 +110,6 @@ impl DeviceService {
         let background = service.clone();
         std::thread::spawn(move || {
             loop {
-                #[cfg(target_os = "ios")]
-                if background.listening.lock().unwrap().is_none() {
-                    let peer = background.store.lock().unwrap().peer_list.first().cloned();
-                    if let Some(peer) = peer {
-                        let _ = background.listen_for_transfers(peer.device.address);
-                    }
-                }
                 background.refresh_target_status();
                 std::thread::sleep(Duration::from_secs(2));
             }
@@ -285,11 +281,14 @@ impl DeviceService {
             return DeviceTools::execution_device(self.tools.computer_status());
         }
 
+        #[cfg(not(target_os = "ios"))]
         let tool_list = if self.port == 47322 {
             vec![ToolName::Conversations, ToolName::Copy]
         } else {
             vec![ToolName::Copy]
         };
+        #[cfg(target_os = "ios")]
+        let tool_list = Vec::new();
         DeviceTools {
             tool_list,
             unavailable_tools: json!({}),

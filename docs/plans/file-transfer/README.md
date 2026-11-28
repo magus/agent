@@ -56,9 +56,8 @@ real protection. A transfer touches two machines, so the rule is: **the caller n
 access on both the source and the destination device.** Use the same directional device grants as
 the shell tool. Add no directory restriction or extra approval beyond that.
 
-Devices without a shell, such as the iPhone client or the central service, can still be either end.
-On those devices, paths resolve inside a dedicated transfers folder in the app's own container, not
-anywhere on disk.
+The central service confines its transfer paths to a dedicated folder. iPhone clients do not
+serve direct file reads or writes.
 
 The CLI is run by a person on the local machine, so its local end needs no grant.
 
@@ -101,6 +100,4 @@ size, file count, SHA-256, and outcome, including refusals and failures.
 
 Save the API example above as `copy.json`. Run `agent --copy copy.json` through the Mac app
 executable. The CLI accepts a paired device ID or unique name. The model tool takes device IDs.
-Older peers must be updated before they can send or receive a copy. On iPhone, keep Agent open
-and grant the controller access. Paths there are relative to Agent's transfers folder, including
-paths that start with a slash.
+Older peers must be updated before they can send or receive a copy.

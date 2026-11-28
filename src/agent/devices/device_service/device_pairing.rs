@@ -95,7 +95,7 @@ impl DeviceService {
         validate_address(invitation.device.address)?;
         #[cfg(target_os = "ios")]
         if self.listening.lock().unwrap().is_none() {
-            self.listen_for_transfers(invitation.device.address)?;
+            self.listen_for_pairing(invitation.device.address)?;
         }
         let device = self.local_device()?;
         if device.id() == invitation.device.id() {
@@ -120,7 +120,7 @@ impl DeviceService {
     }
 
     #[cfg(target_os = "ios")]
-    pub(super) fn listen_for_transfers(
+    pub(super) fn listen_for_pairing(
         self: &std::sync::Arc<Self>,
         peer: std::net::SocketAddr,
     ) -> io::Result<()> {

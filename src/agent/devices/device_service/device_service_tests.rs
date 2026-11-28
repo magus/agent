@@ -32,6 +32,7 @@ pub(crate) fn device_with_kind(name: &str, execution_device: bool) -> Arc<Device
         port: address.port(),
         identity,
         store: Mutex::new(DeviceStore::default()),
+        #[cfg(not(target_os = "ios"))]
         transfers: Default::default(),
         store_path: directory.join("devices.json"),
         invitation_by_secret: Mutex::new(HashMap::new()),

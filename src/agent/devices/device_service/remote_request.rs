@@ -23,6 +23,7 @@ pub(in crate::devices) enum RemoteRequest {
         id: String,
     },
     Info,
+    #[cfg(not(target_os = "ios"))]
     Transfer {
         request: crate::devices::file_transfer::StreamRequest,
     },

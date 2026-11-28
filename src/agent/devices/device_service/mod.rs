@@ -7,6 +7,7 @@ mod device_pairing;
 mod device_service;
 mod device_view;
 mod remote_request;
+#[cfg(not(target_os = "ios"))]
 mod transfer_connection;
 
 pub(crate) use device_service::DeviceService;

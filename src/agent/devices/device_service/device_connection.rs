@@ -88,6 +88,7 @@ impl DeviceService {
             .peer_certificates()
             .and_then(|list| list.first())
             .map(|certificate| device_id(certificate));
+        #[cfg(not(target_os = "ios"))]
         if let RemoteRequest::Transfer { request } = request {
             let Some(peer_id) = peer_id else {
                 return transport::send(
@@ -202,6 +203,7 @@ impl DeviceService {
         // Hold authorization through dispatch so revocation cannot race a new submission.
         match request {
             RemoteRequest::Service { .. } => unreachable!("service requests handled above"),
+            #[cfg(not(target_os = "ios"))]
             RemoteRequest::Transfer { .. } => {
                 Err(io::Error::other("Use the streaming copy operation"))
             }

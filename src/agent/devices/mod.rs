@@ -3,6 +3,7 @@ mod device_service;
 mod device_store;
 pub(crate) mod device_tools;
 mod discovery;
+#[cfg(not(target_os = "ios"))]
 mod file_transfer;
 mod identity;
 #[cfg(not(target_os = "ios"))]
