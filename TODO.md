@@ -8,6 +8,9 @@
 
 ## features
 
+- [Workspace files](docs/plans/file-transfer/README.md#proposed-workspace-files): upload on one
+  device and download later on another, including saving to Files on iPhone.
+
 - [Start Agent automatically after a Mac restart](docs/plans/mac-startup/README.md).
   Test reachability before sign-in and desktop control after login.
 

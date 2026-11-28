@@ -101,3 +101,17 @@ size, file count, SHA-256, and outcome, including refusals and failures.
 Save the API example above as `copy.json`. Run `agent --copy copy.json` through the Mac app
 executable. The CLI accepts a paired device ID or unique name. The model tool takes device IDs.
 Older peers must be updated before they can send or receive a copy.
+
+## Proposed workspace files
+
+A Mac can put a file in its workspace on the Agent service. Later, an iPhone can download it
+and choose a destination in Files. Only the service and the device doing the current transfer
+need to be online. Keep the path relative to the workspace so moving the service preserves it.
+
+Build on the service's existing per-workspace transfers directory. Check workspace access for
+uploads and downloads, including when the caller already knows the path. A tool-only grant on a
+device allows the workspace to use its tools. It should confer no right to browse workspace files.
+
+Verify by uploading from a Mac while the iPhone is offline, disconnecting the Mac, and saving the
+same bytes to Files from the iPhone. Verify that another workspace cannot read that path.
+Decide how people find files separately. Account for files already stored on devices.
