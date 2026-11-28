@@ -47,7 +47,8 @@ fn result(mut response: Value) -> io::Result<Value> {
 }
 
 fn send(request: &LocalRequest, runtime_dir: &Path) -> io::Result<Value> {
-    let mut stream = UnixStream::connect(runtime_dir.join("devices.sock"))?;
+    let mut stream =
+        UnixStream::connect(super::admin_socket_path::admin_socket_path(runtime_dir)?)?;
     if !matches!(request, LocalRequest::Copy(_)) {
         stream.set_read_timeout(Some(Duration::from_secs(40)))?;
     }
@@ -61,8 +62,9 @@ mod tests {
 
     #[test]
     fn copy_cli_sends_the_request_through_the_admin_socket() {
-        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().simple().to_string());
-        fs::create_dir(&root).unwrap();
+        let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().simple().to_string());
+        let root = directory.join("long-runtime-directory-".repeat(6));
+        fs::create_dir_all(&root).unwrap();
         let source = root.join("source");
         let destination = root.join("destination");
         fs::write(&source, b"CLI test").unwrap();
@@ -76,6 +78,8 @@ mod tests {
         run_copy_at(path.to_str().unwrap(), &root).unwrap();
         assert_eq!(fs::read(destination).unwrap(), b"CLI test");
         assert!(run_copy_at(path.to_str().unwrap(), &root).is_err());
-        fs::remove_dir_all(root).unwrap();
+        fs::remove_file(super::super::admin_socket_path::admin_socket_path(&root).unwrap())
+            .unwrap();
+        fs::remove_dir_all(directory).unwrap();
     }
 }

@@ -1,3 +1,4 @@
+mod admin_socket_path;
 mod client;
 mod local_request;
 mod run_capture;
