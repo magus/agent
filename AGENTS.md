@@ -20,6 +20,12 @@ when that need is unclear. Identify your own product assumptions before treating
 Use Admin and Tool wherever the UI identifies workspace access. Explain what a permission does
 where someone chooses it or confirms its removal.
 
+## Agent app identity
+
+Use `com.iamnoah.agent` for every Agent app build, including local tests and design reviews.
+Isolate test data with disposable workspaces or simulators. Keep the app bundle ID fixed so
+existing Computer Use approvals apply.
+
 ## Verify deployments
 
 Name the target and each component updated. Verify that its running executable matches the intended
