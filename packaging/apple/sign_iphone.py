@@ -37,9 +37,10 @@ def sign_iphone(app_dir):
     if not profile_list:
         raise SystemExit("No installed iPhone provisioning profile and signing identity match Agent.")
 
-    # Prefer an Agent-specific profile, then the profile with the latest expiry.
+    device_name_key = "com.apple.developer.device-information.user-assigned-device-name"
     profile_list.sort(
         key=lambda item: (
+            item[1]["Entitlements"].get(device_name_key) is True,
             not item[1]["Entitlements"]["application-identifier"].endswith("*"),
             item[1]["ExpirationDate"],
         ),
@@ -54,6 +55,9 @@ def sign_iphone(app_dir):
         "keychain-access-groups": [application_id],
         "get-task-allow": source.get("get-task-allow", False),
     }
+
+    if source.get(device_name_key) is True:
+        entitlement_by_key[device_name_key] = True
 
     shutil.copyfile(profile_path, app_dir / "embedded.mobileprovision")
     with tempfile.TemporaryDirectory(dir=app_dir.parent) as temporary_dir:
