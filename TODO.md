@@ -6,6 +6,8 @@
     in each macOS privacy pane.
   - Verify extending text selection with touch handles on iPhone.
 
+- [Run the full test suite through Cargo](docs/plans/cargo-test/README.md).
+
 ## features
 
 - [Workspace files](docs/plans/file-transfer/README.md#proposed-workspace-files): upload on one
