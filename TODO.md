@@ -7,6 +7,12 @@
 
 - [Run the full test suite through Cargo](docs/plans/cargo-test/README.md).
 
+- [Desktop permissions](docs/plans/desktop-permissions/README.md). Check when macOS asks for
+  capture confirmation during setup, after restart, and after unlock.
+
+- [Screen gallery](docs/plans/screen-gallery/README.md). Capture the workspace invite flow on
+  iPhone and Mac so reviewers can compare each step.
+
 ## features
 
 - [Workspace files](docs/plans/file-transfer/README.md#proposed-workspace-files): upload on one
@@ -14,6 +20,12 @@
 
 - [Start Agent automatically after a Mac restart](docs/plans/mac-startup/README.md).
   Test reachability before sign-in and desktop control after login.
+
+- [Always-on agent](docs/plans/always-on-agent/README.md). Ask Agent over iMessage to recall
+  a word saved in the app.
+
+- [Remote maintenance](docs/plans/remote-maintenance/README.md). Update a paired Mac without SSH
+  and restore the previous build if the update fails.
 
 - agent meta control
   expose an API to the model to control the agent app itself
