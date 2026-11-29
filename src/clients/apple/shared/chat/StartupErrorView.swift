@@ -24,7 +24,6 @@ struct StartupErrorView: View {
             #endif
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .error_toast(can_switch ? nil : message)
     }
 
     private var retry_button: some View {

@@ -32,8 +32,10 @@ appearance in the native apps as well.
 
 ## Chat regression checks
 
-On an Apple silicon Mac, run the native chat checks after installing the renderer dependencies.
-The simulator check uses a booted iPhone. Both run the production views with local test data.
+The root `make test` command includes both native suites. To run one on its own, use the commands
+below. Python builds and launches the Swift test app. Swift checks the production views with local
+test data. `checkLayout.js` measures scrolling and line breaks inside the app’s web view.
+The simulator check creates and deletes its own iPhone.
 
 ```sh
 python3 src/clients/apple/tests/ChatReviewTests/run.py macos

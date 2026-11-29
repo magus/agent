@@ -1,6 +1,7 @@
 """Run the production chat views against a local bridge fixture."""
 
 import argparse
+import os
 import pathlib
 import plistlib
 import shutil
@@ -24,6 +25,9 @@ def main():
 
         match args.platform:
             case "macos":
+                test_home = pathlib.Path(stage) / "test-home"
+                test_home.mkdir()
+                environment = os.environ | {"CFFIXED_USER_HOME": str(test_home)}
                 executable = app / "Contents/MacOS/ChatReviewTests"
                 for options, expected in [
                     ([], "Layout passed:"),
@@ -32,14 +36,14 @@ def main():
                     (["--copy-receipt"], "Visible text passed: SHA-256 verified"),
                     (["--permission-button"], "Chat button opened Desktop Permissions"),
                     (["--long-history"], "Long history opened"),
-                    (["--startup-error"], "Visible text passed: Startup fixture failed"),
+                    (["--startup-error"], "Startup failure showed retry and hid diagnostic"),
                     (["--switch-service"], "Closed both JSON windows after switching services"),
                     (["--conversation-error"], "Visible text passed: Couldn’t stop the response."),
                     (["--chat-error"], "Visible text passed: Couldn’t load conversations."),
                     (["--connection-error"], "Visible text passed: Service fixture is offline"),
                     (["--find"], "Find reopened chat and typed into Search titles"),
                 ]:
-                    run_check([executable, *options], expected=expected)
+                    run_check([executable, *options], expected=expected, environment=environment)
             case "simulator":
                 run_simulator_test(app)
             case _:
@@ -83,7 +87,6 @@ def build_app(*, root, platform, app):
     markdown_dir.mkdir(parents=True)
     info = plistlib.loads(template.read_bytes())
     info.update(
-        CFBundleIdentifier="com.iamnoah.agent.chatreviewtests",
         CFBundleName="ChatReviewTests",
         CFBundleExecutable="ChatReviewTests",
         CFBundleShortVersionString="1.0",
@@ -113,19 +116,23 @@ def build_app(*, root, platform, app):
 
 
 def run_simulator_test(app):
-    bundle_id = "com.iamnoah.agent.chatreviewtests"
-    subprocess.run(["xcrun", "simctl", "install", "booted", app], check=True)
+    simulator = subprocess.check_output([
+        "xcrun", "simctl", "create", "Agent UI tests", "com.apple.CoreSimulator.SimDeviceType.iPhone-17e",
+    ], text=True).strip()
     try:
+        subprocess.run(["xcrun", "simctl", "boot", simulator], check=True)
+        subprocess.run(["xcrun", "simctl", "bootstatus", simulator, "-b"], check=True)
+        subprocess.run(["xcrun", "simctl", "install", simulator, app], check=True)
         run_check(
-            ["xcrun", "simctl", "launch", "--console", "booted", bundle_id],
+            ["xcrun", "simctl", "launch", "--console", simulator, "com.iamnoah.agent"],
             expected="Layout passed:",
         )
     finally:
-        subprocess.run(["xcrun", "simctl", "uninstall", "booted", bundle_id], check=True)
+        subprocess.run(["xcrun", "simctl", "delete", simulator], check=True)
 
 
-def run_check(command, *, expected):
-    result = subprocess.run(command, capture_output=True, text=True, timeout=45)
+def run_check(command, *, expected, environment=None):
+    result = subprocess.run(command, capture_output=True, text=True, timeout=45, env=environment)
     print(result.stdout, end="")
     print(result.stderr, end="")
     result.check_returncode()

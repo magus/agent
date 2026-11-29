@@ -1,7 +1,5 @@
-use super::central_service::CentralService;
-use super::service_store::ServiceStore;
-use crate::devices::{DeviceService, ToolConnection};
-use crate::service::chatgpt::ChatGptClient;
+use super::workspace_service::WorkspaceService;
+use crate::devices::DeviceService;
 use std::fs;
 use std::io;
 use std::os::unix::fs::PermissionsExt;
@@ -12,11 +10,8 @@ pub(crate) fn run() -> io::Result<()> {
     fs::create_dir_all(&directory)?;
     fs::set_permissions(&directory, fs::Permissions::from_mode(0o700))?;
 
-    let store = Arc::new(ServiceStore::load(directory.clone())?);
     let device_service = DeviceService::load_central(directory.clone())?;
-    let devices = ToolConnection::new(device_service.clone());
-    let client = Arc::new(ChatGptClient::new_central(&directory)?);
-    let service = CentralService::new(store, client, devices);
+    let service = WorkspaceService::load(directory.clone(), device_service.clone())?;
     *device_service.service_handler.lock().unwrap() = Some(Arc::new(move |sender, request| {
         service.handle(sender, request)
     }));

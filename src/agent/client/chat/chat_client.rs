@@ -22,6 +22,7 @@ pub(crate) struct ChatClient {
     sending: Mutex<()>,
     delivery: MessageDelivery,
     service_list: Mutex<Vec<Target>>,
+    leaving: Mutex<()>,
 }
 
 impl ChatClient {
@@ -42,6 +43,7 @@ impl ChatClient {
             revision: AtomicU64::new(0),
             sending: Mutex::new(()),
             service_list: Mutex::new(Vec::new()),
+            leaving: Mutex::new(()),
         });
         let weak = Arc::downgrade(&client);
         std::thread::spawn(move || {
@@ -61,6 +63,7 @@ impl ChatClient {
         let weak = Arc::downgrade(&client);
         std::thread::spawn(move || {
             while let Some(client) = weak.upgrade() {
+                client.retry_departures();
                 client.discover_services();
                 drop(client);
                 std::thread::sleep(Duration::from_secs(15));
@@ -74,8 +77,12 @@ impl ChatClient {
     }
 
     pub fn connect(&self, host: String) -> io::Result<()> {
-        self.devices
-            .service_request(&host, json!({"action":"list"}))?;
+        if self.pending_departures()?.contains(&host) {
+            return Err(io::Error::other(
+                "Finish removing this device before linking it again.",
+            ));
+        }
+        self.request_at(&host, json!({"action":"list"}))?;
         let mut selection = self.selection.lock().unwrap();
         let next = Selection {
             host,
@@ -92,6 +99,50 @@ impl ChatClient {
         self.refresh()
     }
 
+    pub(crate) fn workspace_action(
+        &self,
+        host: Option<String>,
+        request: Value,
+    ) -> io::Result<Value> {
+        let selected = self.selection.lock().unwrap().host.clone();
+        let service = match host
+            .as_deref()
+            .or_else(|| (!selected.is_empty()).then_some(selected.as_str()))
+        {
+            Some(connection) => connection.split('/').next().unwrap().to_owned(),
+            None if self.devices.configured_service_id()?.is_some() => {
+                self.devices.configured_service_id()?.unwrap()
+            }
+            None => {
+                let mut services = self.devices.target_list().into_iter().filter(|target| {
+                    self.devices.info(&target.id).is_ok_and(|info| {
+                        info["tool_list"]
+                            .as_array()
+                            .is_some_and(|list| list.iter().any(|tool| tool == "conversations"))
+                    })
+                });
+                let only = services
+                    .next()
+                    .ok_or_else(|| io::Error::other("Workspace service unavailable"))?;
+                if services.next().is_some() {
+                    return Err(io::Error::other("Choose the configured workspace service"));
+                }
+                only.id
+            }
+        };
+        #[cfg(not(target_os = "ios"))]
+        if request["workspace_action"] == "finish_tool_setup" {
+            let workspace = request["workspace_id"]
+                .as_str()
+                .ok_or_else(|| io::Error::other("Missing workspace ID"))?;
+            self.devices.activate_workspace_tools(&service, workspace)?;
+            return Ok(json!({"service_id":service}));
+        }
+        let mut response = self.devices.service_request(&service, request)?;
+        response["service_id"] = json!(service);
+        Ok(response)
+    }
+
     pub fn conversation_list(&self) -> Vec<ConversationRecord> {
         self.cached.lock().unwrap().conversation_list.clone()
     }
@@ -105,9 +156,16 @@ impl ChatClient {
     }
 
     pub fn create(&self) -> io::Result<()> {
-        let _sending = self.sending.lock().unwrap();
         let host = self.service_host()?;
-        let path = self.directory.join("pending_create.json");
+        self.migrate_pending_create(&host)?;
+        let sending = self.sending.lock().unwrap();
+        let (service, workspace) = host
+            .split_once('/')
+            .ok_or_else(|| io::Error::other("Choose a workspace"))?;
+        validate_connection(service, workspace)?;
+        let directory = self.directory.join("workspaces").join(&host);
+        fs::create_dir_all(&directory)?;
+        let path = directory.join("pending_create.json");
         let pending = match fs::read(&path) {
             Ok(bytes) => serde_json::from_slice::<Value>(&bytes)?,
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
@@ -127,8 +185,20 @@ impl ChatClient {
         uuid::Uuid::parse_str(id).map_err(io::Error::other)?;
         let title = crate::protocol::default_title(id);
         self.request_at(&host, json!({"action":"create", "id":id, "title":title}))?;
-        self.select(id.into())?;
-        fs::remove_file(path)
+        {
+            let mut selection = self.selection.lock().unwrap();
+            if selection.host == host {
+                let next = Selection {
+                    host,
+                    conversation: id.into(),
+                };
+                self.save_selection(&next)?;
+                *selection = next;
+            }
+        }
+        fs::remove_file(path)?;
+        drop(sending);
+        self.refresh()
     }
 
     pub fn view(&self) -> ConversationView {
@@ -238,10 +308,10 @@ impl ChatClient {
                         .unwrap_or("Message was not accepted."),
                 ));
             }
-            self.delivery.accepted()
+            self.delivery.discard_for(&service_host)
         })();
         if let Err(error) = result {
-            self.delivery.failed(&error);
+            self.delivery.failed(&service_host, &error);
             return Err(error);
         }
         let message_id = delivery.request.message_id;
@@ -281,23 +351,26 @@ impl ChatClient {
     }
 
     pub fn pending_delivery(&self) -> Value {
-        match self.delivery.pending() {
-            Some(delivery) => json!({
-                "service": delivery.service_host,
-                "conversation_id": delivery.request.id,
-                "message_id": delivery.request.message_id,
-                "prompt": delivery.request.prompt,
-                "settings": delivery.request.settings,
-                "failure": delivery.failure,
-            }),
-            None => Value::Null,
+        let host = self.selection.lock().unwrap().host.clone();
+        match self.delivery.pending(&host) {
+            Some(delivery) => {
+                json!({
+                    "service": delivery.service_host,
+                    "conversation_id": delivery.request.id,
+                    "message_id": delivery.request.message_id,
+                    "prompt": delivery.request.prompt,
+                    "settings": delivery.request.settings,
+                    "failure": delivery.failure,
+                })
+            }
+            _ => Value::Null,
         }
     }
 
     pub fn retry_delivery(&self) -> io::Result<String> {
         let delivery = self
             .delivery
-            .pending()
+            .pending(&self.service_host()?)
             .ok_or_else(|| io::Error::other("No message is waiting for retry."))?;
         self.start(
             delivery.service_host,
@@ -309,21 +382,48 @@ impl ChatClient {
     }
 
     fn discover_services(&self) {
-        let mut service_list = Vec::new();
+        let configured = self.devices.configured_service_id().ok().flatten();
+        let mut service_ids: Vec<String> = configured.iter().cloned().collect();
         for target in self.devices.target_list() {
-            if target.id == self.devices.local_device().id {
+            if configured.as_ref() == Some(&target.id)
+                || target.id == self.devices.local_device().id
+            {
                 continue;
             }
-            if let Ok(info) = self.devices.info(&target.id)
-                && info["tool_list"].as_array().is_some_and(|list| {
+            let supports_chats = self.devices.info(&target.id).is_ok_and(|info| {
+                info["tool_list"].as_array().is_some_and(|list| {
                     list.iter()
                         .any(|tool| tool == ToolName::Conversations.as_str())
                 })
-            {
-                service_list.push(target);
+            });
+            if supports_chats {
+                service_ids.push(target.id);
             }
         }
-        *self.service_list.lock().unwrap() = service_list;
+
+        let mut service_list = Vec::new();
+        for service in service_ids {
+            let Ok(memberships) = self
+                .devices
+                .service_request(&service, json!({"workspace_action":"memberships"}))
+            else {
+                continue;
+            };
+            if let Some(ids) = memberships["workspace_list"].as_array() {
+                for id in ids.iter().filter_map(Value::as_str) {
+                    if validate_connection(&service, id).is_ok() {
+                        service_list.push(Target {
+                            id: format!("{service}/{id}"),
+                            name: format!("Workspace {}", &id[..8]),
+                        });
+                    }
+                }
+            }
+        }
+        if let Ok(pending) = self.pending_departures() {
+            service_list.retain(|item| !pending.contains(&item.id));
+            *self.service_list.lock().unwrap() = service_list;
+        }
     }
 
     fn refresh(&self) -> io::Result<()> {
@@ -332,9 +432,32 @@ impl ChatClient {
         if selection.host.is_empty() {
             return Err(io::Error::other("Choose a paired central service."));
         }
-        let listed = self
-            .devices
-            .service_request(&selection.host, json!({"action":"list"}))?;
+        if self.pending_departures()?.contains(&selection.host) {
+            return self.forget_workspace(&selection.host);
+        }
+        if !selection.host.contains('/') {
+            let host = self.migrated_connection(&selection.host)?;
+            let mut current = self.selection.lock().unwrap();
+            if current.host == selection.host {
+                self.delivery.migrate_connection(&selection.host, &host)?;
+                let next = Selection {
+                    host,
+                    conversation: current.conversation.clone(),
+                };
+                self.save_selection(&next)?;
+                *current = next;
+            }
+            return Ok(());
+        }
+        self.migrate_pending_create(&selection.host)?;
+        let listed = match self.request_at(&selection.host, json!({"action":"list"})) {
+            Ok(listed) => listed,
+            Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+                self.forget_workspace(&selection.host)?;
+                return Ok(());
+            }
+            Err(error) => return Err(error),
+        };
         let listed: ServiceListing = serde_json::from_value(listed)?;
         let conversation_list = listed.conversation_list;
         if selection.conversation.is_empty()
@@ -362,12 +485,14 @@ impl ChatClient {
             ..Default::default()
         };
         if !id.is_empty() {
-            let known_image_list: Vec<String> = fs::read_dir(&self.directory)?
+            let cache = self.directory.join("workspaces").join(&selection.host);
+            fs::create_dir_all(&cache)?;
+            let known_image_list: Vec<String> = fs::read_dir(&cache)?
                 .flatten()
                 .filter_map(|entry| entry.file_name().into_string().ok())
                 .filter(|name| name.ends_with(".jpg"))
                 .collect();
-            let result = self.devices.service_request(
+            let result = self.request_at(
                 &selection.host,
                 json!({"action":"get", "id":id, "known_image_list":known_image_list}),
             )?;
@@ -384,7 +509,7 @@ impl ChatClient {
                         .strip_suffix(".jpg")
                         .ok_or_else(|| io::Error::other("Invalid image extension"))?;
                     uuid::Uuid::parse_str(image_id).map_err(io::Error::other)?;
-                    let path = self.directory.join(name);
+                    let path = cache.join(name);
                     if !path.exists() {
                         let encoded = result
                             .image_by_id
@@ -423,7 +548,34 @@ impl ChatClient {
     }
 
     pub(crate) fn request_at(&self, host: &str, request: Value) -> io::Result<Value> {
-        self.devices.service_request(host, request)
+        let migrated;
+        let connection = if host.contains('/') {
+            host
+        } else {
+            migrated = self.migrated_connection(host)?;
+            &migrated
+        };
+        let (service, workspace) = connection
+            .split_once('/')
+            .ok_or_else(|| io::Error::other("Choose a workspace"))?;
+        validate_connection(service, workspace)?;
+        self.devices.service_request(
+            service,
+            json!({
+                "workspace_action":"request","workspace_id":workspace,"request":request
+            }),
+        )
+    }
+
+    fn migrated_connection(&self, host: &str) -> io::Result<String> {
+        let membership = self
+            .devices
+            .service_request(host, json!({"workspace_action":"memberships"}))?;
+        let id = membership["migrated_workspace_id"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("Link this device to a workspace."))?;
+        validate_connection(host, id)?;
+        Ok(format!("{host}/{id}"))
     }
 
     pub(crate) fn request(&self, request: Value) -> io::Result<Value> {
@@ -431,12 +583,158 @@ impl ChatClient {
         if host.is_empty() {
             return Err(io::Error::other("Choose a central service first."));
         }
-        self.devices.service_request(&host, request)
+        self.request_at(&host, request)
+    }
+
+    pub(crate) fn pending_departures(&self) -> io::Result<Vec<String>> {
+        let directory = self.directory.join("departures");
+        let entries = match fs::read_dir(directory) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(error),
+        };
+        let mut connections = Vec::new();
+        for entry in entries {
+            let path = entry?.path();
+            if path.extension().is_some_and(|ext| ext == "json") {
+                connections.push(serde_json::from_slice(&fs::read(path)?)?);
+            }
+        }
+        Ok(connections)
+    }
+
+    pub(crate) fn leave_workspace(
+        &self,
+        connection: &str,
+        recovery_key: Option<String>,
+        clear_offline: bool,
+    ) -> io::Result<Value> {
+        let _leaving = self.leaving.lock().unwrap();
+        let (service, id) = connection
+            .split_once('/')
+            .ok_or_else(|| io::Error::other("Choose a workspace"))?;
+        validate_connection(service, id)?;
+        let directory = self.directory.join("departures");
+        fs::create_dir_all(&directory)?;
+        let path = directory.join(format!("{service}-{id}.json"));
+        let recovery_key = recovery_key.filter(|key| !key.is_empty());
+        let access = json!({"admin":true,"tool":false});
+        let result = self.devices.service_request(service, json!({
+            "workspace_action":"remove_access","workspace_id":id,"device_id":self.devices.local_device().id,
+            "access":access,"recovery_key":recovery_key
+        }));
+        let confirmed = match result {
+            Ok(_) => true,
+            Err(error) => {
+                // A lost reply or another admin's revocation can leave the grant already removed.
+                match self.devices.service_request(
+                    service,
+                    json!({"workspace_action":"link_status","workspace_id":id}),
+                ) {
+                    Ok(reply) if reply["access"]["admin"] != true => true,
+                    Ok(_) => return Err(error),
+                    Err(_) if clear_offline => false,
+                    Err(_) => return Ok(json!({"offline":true})),
+                }
+            }
+        };
+        save_json(&path, &connection)?;
+        self.forget_workspace(connection)?;
+        if confirmed {
+            fs::remove_file(path)?;
+        }
+        Ok(json!({"confirmed":confirmed}))
+    }
+
+    fn retry_departures(&self) {
+        if let Ok(connections) = self.pending_departures() {
+            for connection in connections {
+                let _ = self.leave_workspace(&connection, None, false);
+            }
+        }
+    }
+
+    fn forget_workspace(&self, connection: &str) -> io::Result<()> {
+        let (host, id) = connection
+            .split_once('/')
+            .ok_or_else(|| io::Error::other("Invalid workspace connection"))?;
+        validate_connection(host, id)?;
+        self.service_list
+            .lock()
+            .unwrap()
+            .retain(|workspace| workspace.id != connection);
+        let mut selection = self.selection.lock().unwrap();
+        if selection.host != connection {
+            return Ok(());
+        }
+        let directory = self.directory.join("workspaces").join(connection);
+        match fs::remove_dir_all(directory) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+        self.delivery.discard_for(connection)?;
+        let cleared = Selection::default();
+        self.save_selection(&cleared)?;
+        *selection = cleared;
+        *self.cached.lock().unwrap() = Cached::default();
+        self.revision.fetch_add(1, Ordering::Relaxed);
+        Ok(())
+    }
+
+    fn migrate_pending_create(&self, connection: &str) -> io::Result<()> {
+        let old = self.directory.join("pending_create.json");
+        if !old.try_exists()? {
+            return Ok(());
+        }
+        let _sending = self.sending.lock().unwrap();
+        let mut pending: Value = match fs::read(&old) {
+            Ok(bytes) => serde_json::from_slice(&bytes)?,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(error),
+        };
+        let host = pending["host"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("Missing service for pending conversation"))?;
+        if host != connection {
+            if host.contains('/') || connection.split_once('/').map(|pair| pair.0) != Some(host) {
+                return Ok(());
+            }
+            if self.migrated_connection(host)? != connection {
+                return Ok(());
+            }
+        }
+        let (service, workspace) = connection
+            .split_once('/')
+            .ok_or_else(|| io::Error::other("Choose a workspace"))?;
+        validate_connection(service, workspace)?;
+        let directory = self.directory.join("workspaces").join(connection);
+        fs::create_dir_all(&directory)?;
+        let path = directory.join("pending_create.json");
+        pending["host"] = json!(connection);
+        if path.try_exists()? {
+            let existing: Value = serde_json::from_slice(&fs::read(&path)?)?;
+            if pending != existing {
+                return Err(io::Error::other(
+                    "Workspace already has a pending conversation",
+                ));
+            }
+        } else {
+            save_json(&path, &pending)?;
+        }
+        fs::remove_file(old)
     }
 
     fn save_selection(&self, selection: &Selection) -> io::Result<()> {
         save_json(&self.directory.join("selection.json"), selection)
     }
+}
+
+fn validate_connection(service: &str, workspace: &str) -> io::Result<()> {
+    if service.len() != 64 || !service.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err(io::Error::other("Invalid service identity"));
+    }
+    uuid::Uuid::parse_str(workspace).map_err(io::Error::other)?;
+    Ok(())
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]

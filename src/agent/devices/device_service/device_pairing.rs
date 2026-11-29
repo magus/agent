@@ -37,6 +37,34 @@ impl DeviceService {
         Ok(result)
     }
 
+    #[cfg(not(target_os = "ios"))]
+    pub(crate) fn register_workspace_target(&self, device: Device) -> io::Result<()> {
+        let verified = self.verify_device(device)?;
+        self.save_target(verified)
+    }
+
+    #[cfg(not(target_os = "ios"))]
+    pub(crate) fn trust_workspace_controller(&self, controller: Device) -> io::Result<()> {
+        let id = controller.id();
+        let existing = self
+            .store
+            .lock()
+            .unwrap()
+            .peer_list
+            .iter()
+            .any(|peer| peer.may_control_us && peer.device.id() == id);
+        if !existing {
+            let accepted = self.accept_request(controller)?;
+            if accepted["status"] == "Declined" {
+                return Err(io::Error::other(
+                    "Allow new requests from the service in Devices first.",
+                ));
+            }
+            self.approve(&id)?;
+        }
+        Ok(())
+    }
+
     fn save_target(&self, device: Device) -> io::Result<()> {
         let mut store = self.store.lock().unwrap();
         if let Some(peer) = store

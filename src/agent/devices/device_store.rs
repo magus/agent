@@ -20,7 +20,7 @@ impl Device {
 }
 
 #[derive(Clone, Serialize, Deserialize)]
-pub(super) struct Peer {
+pub(crate) struct Peer {
     pub device: Device,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name_override: Option<String>,
@@ -35,7 +35,7 @@ impl Peer {
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
-pub(super) struct DeviceStore {
+pub(crate) struct DeviceStore {
     pub address: Option<SocketAddr>,
     pub name: String,
     pub peer_list: Vec<Peer>,

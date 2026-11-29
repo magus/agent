@@ -18,6 +18,23 @@ fn device(name: &str) -> Arc<DeviceService> {
 }
 
 pub(crate) fn device_with_kind(name: &str, execution_device: bool) -> Arc<DeviceService> {
+    device_with_identity(name, execution_device, Identity::generate().unwrap())
+}
+
+pub(crate) fn replacement_service(original: &DeviceService) -> Arc<DeviceService> {
+    let backup = serde_json::to_vec(&original.identity).unwrap();
+    device_with_identity(
+        "restored host",
+        false,
+        serde_json::from_slice(&backup).unwrap(),
+    )
+}
+
+fn device_with_identity(
+    name: &str,
+    execution_device: bool,
+    identity: Identity,
+) -> Arc<DeviceService> {
     let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join(".scratch/2026-11-08-03-10-device-tools")
         .join(uuid::Uuid::new_v4().to_string());
@@ -25,7 +42,6 @@ pub(crate) fn device_with_kind(name: &str, execution_device: bool) -> Arc<Device
     let probe = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = probe.local_addr().unwrap();
     drop(probe);
-    let identity = Identity::generate().unwrap();
     let tools = ToolStore::load(directory.clone(), device_id(&identity.certificate)).unwrap();
     let service = Arc::new(DeviceService {
         execution_device,
@@ -46,6 +62,22 @@ pub(crate) fn device_with_kind(name: &str, execution_device: bool) -> Arc<Device
     });
     service.configure(address, name.into()).unwrap();
     service
+}
+
+impl DeviceService {
+    // Route this disposable target to a closed loopback port until it announces its address again.
+    pub(crate) fn disconnect_test_target(&self, device: &str) -> std::net::SocketAddr {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let offline = listener.local_addr().unwrap();
+        let mut store = self.store.lock().unwrap();
+        let peer = store
+            .peer_list
+            .iter_mut()
+            .find(|peer| peer.device.id() == device)
+            .unwrap();
+        peer.device.address = offline;
+        offline
+    }
 }
 
 #[test]
@@ -575,4 +607,24 @@ fn capture_reference_streams_only_one_file_from_the_selected_device() {
     assert!(connection.read_capture(&host, &tree, || Ok(())).is_err());
     let denied = || Err(std::io::Error::other("Access revoked"));
     assert!(connection.read_capture(&host, &file, denied).is_err());
+}
+
+#[test]
+fn fresh_workspace_client_proves_identity_without_device_control() {
+    let target = device_with_kind("workspace host", false);
+    let client = device("new installation");
+    let expected = client.local_target().id;
+    *target.service_handler.lock().unwrap() = Some(Arc::new(move |sender, request| {
+        assert_eq!(sender.id, expected);
+        assert_eq!(request["workspace_action"], "memberships");
+        Ok(json!({"workspace_list":[]}))
+    }));
+    let host = target.local_device().unwrap();
+    let query = json!({"workspace_action":"memberships"});
+    assert_eq!(
+        client.configured_workspace_call(&host, query).unwrap(),
+        json!({"workspace_list":[]})
+    );
+    assert!(target.store.lock().unwrap().peer_list.is_empty());
+    assert!(client.store.lock().unwrap().peer_list.is_empty());
 }

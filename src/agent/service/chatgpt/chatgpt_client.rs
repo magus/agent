@@ -23,6 +23,13 @@ impl ChatGptClient {
         Self::with_storage(runtime_dir, "com.iamnoah.agent.service.chatgpt")
     }
 
+    pub(crate) fn new_workspace(directory: &Path, id: &str) -> io::Result<Self> {
+        Self::with_storage(
+            directory,
+            &format!("com.iamnoah.agent.workspace.{id}.chatgpt"),
+        )
+    }
+
     fn with_storage(runtime_dir: &Path, credential_service: &str) -> io::Result<Self> {
         let host_path = runtime_dir.join("chatgpt-host-id");
         let host_id = match std::fs::read_to_string(&host_path) {

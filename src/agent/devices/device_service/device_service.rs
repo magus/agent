@@ -262,6 +262,11 @@ impl DeviceService {
         Ok(self.snapshot())
     }
 
+    #[cfg(not(target_os = "ios"))]
+    pub(crate) fn workspace_device(&self) -> io::Result<Device> {
+        self.local_device()
+    }
+
     pub(super) fn local_device(&self) -> io::Result<Device> {
         let store = self.store.lock().unwrap();
         let address = self

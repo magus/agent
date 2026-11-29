@@ -1,5 +1,5 @@
 use super::device_service::DeviceService;
-use super::remote_request::RemoteRequest;
+use super::remote_request::{RemoteRequest, WireRequest};
 use crate::devices::device_store::Peer;
 use crate::devices::file_transfer::{
     CopyRequest, MANIFEST_LIMIT, Manifest, StreamRequest, copy_bytes,
@@ -35,6 +35,15 @@ impl DeviceService {
         request: &CopyRequest,
         check: impl Fn() -> io::Result<()>,
     ) -> io::Result<Value> {
+        self.copy_files_in(request, None, check)
+    }
+
+    pub(crate) fn copy_files_in(
+        &self,
+        request: &CopyRequest,
+        transfer_directory: Option<&std::path::Path>,
+        check: impl Fn() -> io::Result<()>,
+    ) -> io::Result<Value> {
         let local_id = self.local_target().id;
         let peer_for = |host: &str| -> io::Result<Option<Peer>> {
             if host == "local" || host == local_id {
@@ -68,6 +77,7 @@ impl DeviceService {
             let mut source = self.transfer_channel(
                 scope,
                 source_peer.as_ref(),
+                transfer_directory,
                 StreamRequest::Read {
                     path: request.source.path.clone(),
                 },
@@ -81,7 +91,8 @@ impl DeviceService {
                 overwrite: request.overwrite,
                 manifest,
             };
-            let mut destination = self.transfer_channel(scope, destination_peer.as_ref(), write)?;
+            let mut destination =
+                self.transfer_channel(scope, destination_peer.as_ref(), transfer_directory, write)?;
             read_response(&mut destination)?;
             copy_bytes(&mut source, &mut destination, size, None, |_| {
                 check_access()
@@ -121,7 +132,7 @@ impl DeviceService {
         };
         thread::scope(|scope| {
             let mut channel =
-                self.transfer_channel(scope, peer.as_ref(), StreamRequest::Read { path })?;
+                self.transfer_channel(scope, peer.as_ref(), None, StreamRequest::Read { path })?;
             let manifest: Manifest = serde_json::from_value(read_response(&mut channel)?)?;
             let size = manifest.screenshot_size()?;
             let mut bytes = Vec::with_capacity(size as usize);
@@ -153,12 +164,13 @@ impl DeviceService {
         &'scope self,
         scope: &'scope thread::Scope<'scope, '_>,
         peer: Option<&Peer>,
+        transfer_directory: Option<&'scope std::path::Path>,
         request: StreamRequest,
     ) -> io::Result<Box<dyn Channel>> {
         let Some(peer) = peer else {
             let (client, mut server) = UnixStream::pair()?;
             scope.spawn(move || {
-                let _ = self.serve_transfer(&mut server, None, request);
+                let _ = self.serve_transfer(&mut server, None, transfer_directory, request);
             });
             return Ok(Box::new(client));
         };
@@ -167,7 +179,11 @@ impl DeviceService {
             peer.device.certificate.clone(),
             Some(&self.identity),
         )?;
-        transport::send(&mut channel, &RemoteRequest::Transfer { request })?;
+        let addressed = WireRequest::Addressed {
+            destination: peer.device.id(),
+            request: RemoteRequest::Transfer { request },
+        };
+        transport::send(&mut channel, &addressed)?;
         Ok(Box::new(channel))
     }
 }

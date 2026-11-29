@@ -24,11 +24,10 @@ struct ChatGPTView: View {
                             Task { await model.perform("check_model", service: service) }
                         }.disabled(model.pending || model.busy)
                         login_button("Sign in with another account")
-                        // Signing out affects every device on this service, so it asks first.
                         Button("Sign out", role: .destructive) { confirming_sign_out = true }
                             .disabled(model.pending || model.busy)
                             .confirmationDialog(
-                                "Sign out of ChatGPT?",
+                                "Sign this workspace out of ChatGPT?",
                                 isPresented: $confirming_sign_out,
                                 titleVisibility: .visible
                             ) {
@@ -36,10 +35,10 @@ struct ChatGPTView: View {
                                     Task { await model.perform("sign_out", service: service) }
                                 }
                             } message: {
-                                Text("Agent stops answering on every device paired with this service until someone signs in again.")
+                                Text("Agent will stop answering in this workspace until an admin signs in again.")
                             }
                     } else {
-                        Text("Sign in once. Every device paired with this service uses the same account.")
+                        Text("Chats in this workspace use this ChatGPT account.")
                             .foregroundStyle(.secondary)
                         login_button("Continue with ChatGPT")
                     }

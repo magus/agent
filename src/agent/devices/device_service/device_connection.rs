@@ -1,9 +1,9 @@
 use super::device_service::DeviceService;
-use super::remote_request::{RemoteRequest, read_result, response};
+use super::remote_request::{RemoteRequest, WireRequest, read_result, response};
 use crate::devices::identity::device_id;
 use crate::devices::{discovery, tailscale, transport};
 use serde_json::{Value, json};
-use std::io;
+use std::io::{self, Read};
 use std::net::{SocketAddr, TcpListener};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -11,6 +11,15 @@ use std::time::Duration;
 
 impl DeviceService {
     pub(in crate::devices) fn call(&self, host: &str, request: RemoteRequest) -> io::Result<Value> {
+        self.call_when_authorized(host, request, |send| send())
+    }
+
+    pub(in crate::devices) fn call_when_authorized(
+        &self,
+        host: &str,
+        request: RemoteRequest,
+        authorize: impl FnOnce(&mut dyn FnMut() -> io::Result<()>) -> io::Result<()>,
+    ) -> io::Result<Value> {
         if matches!(
             request,
             RemoteRequest::Pair { .. } | RemoteRequest::RequestAccess { .. }
@@ -18,12 +27,17 @@ impl DeviceService {
             return Err(io::Error::other("Use an invitation to pair"));
         }
         let peer = self.store.lock().unwrap().peer(host)?;
+        let destination = peer.device.id();
         let mut connection = transport::connect(
             peer.device.address,
             peer.device.certificate,
             Some(&self.identity),
         )?;
-        transport::send(&mut connection, &request)?;
+        let wire = WireRequest::Addressed {
+            destination,
+            request,
+        };
+        authorize(&mut || transport::send(&mut connection, &wire))?;
         read_result(&mut connection)
     }
 
@@ -69,6 +83,9 @@ impl DeviceService {
         if first_byte[0] == b'A' {
             return discovery::answer(&mut socket, &self.description()?);
         }
+        if first_byte[0] == b'W' {
+            return self.workspace_connection(socket);
+        }
         let source_address = socket.peer_addr()?;
         let certificate_list = self
             .store
@@ -82,7 +99,11 @@ impl DeviceService {
         let config = transport::server_config(&self.identity, certificate_list)?;
         let connection = rustls::ServerConnection::new(config).map_err(io::Error::other)?;
         let mut stream = rustls::StreamOwned::new(connection, socket);
-        let request: RemoteRequest = transport::receive_limited(&mut stream, 8 * 1024 * 1024)?;
+        let wire: WireRequest = transport::receive_limited(&mut stream, 8 * 1024 * 1024)?;
+        let request = match wire.for_destination(&device_id(&self.identity.certificate)) {
+            Ok(request) => request,
+            Err(error) => return transport::send(&mut stream, &response(Err(error))),
+        };
         let peer_id = stream
             .conn
             .peer_certificates()
@@ -96,7 +117,13 @@ impl DeviceService {
                     &response(Err(io::Error::other("Device is not authorized"))),
                 );
             };
-            return self.serve_transfer(&mut stream, Some(&peer_id), request);
+            if self.port == 47322 || self.service_handler.lock().unwrap().is_some() {
+                return transport::send(
+                    &mut stream,
+                    &response(Err(io::Error::other("Use a workspace file transfer"))),
+                );
+            }
+            return self.serve_transfer(&mut stream, Some(&peer_id), None, request);
         }
         let result = match request {
             RemoteRequest::RequestAccess { device } => (|| {
@@ -119,6 +146,64 @@ impl DeviceService {
             request => self.dispatch(peer_id.as_deref(), request),
         };
         transport::send(&mut stream, &response(result))
+    }
+
+    fn workspace_connection(&self, mut socket: std::net::TcpStream) -> io::Result<()> {
+        let handler = self
+            .service_handler
+            .lock()
+            .unwrap()
+            .clone()
+            .ok_or_else(|| io::Error::other("This device does not host workspaces"))?;
+        let mut marker = [0];
+        socket.read_exact(&mut marker)?;
+        let certificate: Vec<u8> = transport::receive_limited(&mut socket, 64 * 1024)?;
+        let device_id_expected = device_id(&certificate);
+        let config = transport::server_config(&self.identity, vec![certificate])?;
+        let connection = rustls::ServerConnection::new(config).map_err(io::Error::other)?;
+        let mut stream = rustls::StreamOwned::new(connection, socket);
+        let wire: WorkspaceCall = transport::receive_limited(&mut stream, 8 * 1024 * 1024)?;
+        let result = (|| {
+            let authenticated = stream
+                .conn
+                .peer_certificates()
+                .and_then(|list| list.first())
+                .map(|cert| device_id(cert));
+            if authenticated.as_deref() != Some(&device_id_expected)
+                || wire.destination != self.local_target().id
+            {
+                return Err(io::Error::new(
+                    io::ErrorKind::PermissionDenied,
+                    "Workspace device identity mismatch",
+                ));
+            }
+            let sender = crate::protocol::Target {
+                id: device_id_expected,
+                name: wire.name.chars().take(100).collect(),
+            };
+            handler(sender, wire.request)
+        })();
+        transport::send(&mut stream, &response(result))
+    }
+
+    pub(crate) fn configured_workspace_call(
+        &self,
+        host: &crate::devices::device_store::Device,
+        request: Value,
+    ) -> io::Result<Value> {
+        let mut stream = transport::connect_with_preface(
+            host.address,
+            host.certificate.clone(),
+            Some(&self.identity),
+            true,
+        )?;
+        let wire = WorkspaceCall {
+            destination: host.id(),
+            name: self.local_target().name,
+            request,
+        };
+        transport::send(&mut stream, &wire)?;
+        read_result(&mut stream)
     }
 
     pub(super) fn dispatch(
@@ -254,4 +339,12 @@ pub(super) fn validate_address(address: SocketAddr) -> io::Result<()> {
         ));
     }
     Ok(())
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WorkspaceCall {
+    destination: String,
+    name: String,
+    request: Value,
 }

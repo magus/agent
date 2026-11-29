@@ -50,6 +50,7 @@ struct Snapshot: Decodable {
     let notice: String
     let conversation_list: [ConversationRecord]
     let service_list: [Device]
+    let pending_departures: [String]
     let service_host: String
     let running: Bool
     let target_list: [Device]

@@ -18,9 +18,25 @@ struct ChatView: View {
                 StartupErrorView(message: error) {
                     Task { await start_chat() }
                 }
+            } else if !model.initialized {
+                ProgressView()
+            } else if model.service_host.isEmpty {
+                ServiceConnectionView(model: model, onboarding: true)
             } else {
                 chat
                     .id(model.connection_revision)
+            }
+        }
+        .sheet(item: $model.sheet) { sheet in
+            switch sheet {
+            case .connection: ServiceConnectionView(model: model)
+            case .settings: ConversationSettingsView(model: model)
+            case .devices: DevicesView()
+            case .chatgpt:
+                if model.service_host.isEmpty { ServiceConnectionView(model: model) }
+                else { ChatGPTView(service: model.service_host) }
+            case .conversation_json:
+                ConversationJSONView(id: model.conversation.id)
             }
         }
         .onChange(of: model.connection_revision) {
@@ -28,6 +44,7 @@ struct ChatView: View {
             expanded_id_set = []
         }
         .error_toast(model.initialized ? model.error : nil)
+        .onOpenURL { model.open_workspace_link($0) }
         .task { await start_chat() }
     }
 
@@ -175,18 +192,7 @@ struct ChatView: View {
                 ToolbarItem(placement: .primaryAction) { settings_menu }
             }
         }
-        .sheet(item: $model.sheet) { sheet in
-            switch sheet {
-            case .connection: ServiceConnectionView(model: model)
-            case .settings: ConversationSettingsView(model: model)
-            case .devices: DevicesView()
-            case .chatgpt:
-                if model.service_host.isEmpty { ServiceConnectionView(model: model) }
-                else { ChatGPTView(service: model.service_host) }
-            case .conversation_json:
-                ConversationJSONView(id: model.conversation.id)
-            }
-        }
+
     }
 
     private var visible_conversations: [ConversationRecord] {
@@ -243,7 +249,7 @@ struct ChatView: View {
     private var settings_menu: some View {
         Menu {
             if !model.service_list.isEmpty {
-                Section("Service") {
+                Section("Workspaces") {
                     ForEach(model.service_list) { service in
                         Button {
                             Task { await model.perform(["action": "connect", "host": service.id]) }
@@ -257,7 +263,7 @@ struct ChatView: View {
                     }
                 }
             }
-            Button("Connect to service…") { model.sheet = .connection }
+            Button("Workspace…") { model.sheet = .connection }
             Divider()
             Button("Conversation settings…") { model.sheet = .settings }
                 .disabled(model.service_host.isEmpty)
@@ -291,18 +297,8 @@ struct ChatView: View {
     @ViewBuilder private var empty_state: some View {
         if model.creating {
             ProgressView("Creating conversation…")
-        } else if !model.initialized || (!model.service_host.isEmpty && !model.loaded) {
+        } else if !model.loaded {
             if model.error == nil { ProgressView() }
-        } else if model.service_host.isEmpty {
-            VStack(spacing: 10) {
-                Text("Connect to an Agent service").font(.headline)
-                Text("The service holds your ChatGPT sign-in and conversations.")
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                Button("Connect to service…") { model.sheet = .connection }
-            }
-            .padding(24)
-            .frame(maxWidth: 420)
         } else if model.conversation.id.isEmpty && model.conversation_list.isEmpty && model.notice.isEmpty {
             VStack(spacing: 10) {
                 Text("No conversations yet").font(.headline)

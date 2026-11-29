@@ -17,6 +17,7 @@ mod transport;
 mod wait_for_job;
 
 pub(crate) use device_service::DeviceService;
+pub(crate) use device_store::{Device, DeviceStore};
 #[cfg(not(target_os = "ios"))]
 pub(crate) use file_transfer::CopyRequest;
 #[cfg(not(target_os = "ios"))]
@@ -26,4 +27,4 @@ pub(crate) use tool_connection::ToolConnection;
 pub(crate) use wait_for_job::wait_for_job;
 
 #[cfg(test)]
-pub(crate) use device_service::device_with_kind;
+pub(crate) use device_service::{device_with_kind, replacement_service};

@@ -70,7 +70,11 @@ impl CentralService {
             }
             ServiceRequest::Models => Ok(json!({"model_list":self.client.model_list()?})),
             ServiceRequest::ModelOptions => {
-                Ok(json!({"model_option_list": self.client.model_option_list()?}))
+                let options = match self.client.account()? {
+                    Some(_) => self.client.model_option_list()?,
+                    None => Vec::new(),
+                };
+                Ok(json!({"model_option_list": options}))
             }
             ServiceRequest::SetModelDefaults { settings } => {
                 self.validate_model_settings(&settings)?;
@@ -98,17 +102,22 @@ impl CentralService {
                 for entry in &mut conversation.entry_list {
                     if let Some(path) = entry.image.take() {
                         let directory = self.store.conversation_dir(&id)?.canonicalize()?;
-                        let path = path.canonicalize()?;
-                        if !path.starts_with(directory) {
-                            return Err(io::Error::other(
-                                "Screenshot is outside the conversation directory.",
-                            ));
-                        }
+                        // Older transcripts saved the full path on the original service host.
                         let name = path
                             .file_name()
                             .and_then(|name| name.to_str())
                             .ok_or_else(|| io::Error::other("Invalid screenshot name"))?
-                            .to_string();
+                            .to_owned();
+                        let image_id = name
+                            .strip_suffix(".jpg")
+                            .ok_or_else(|| io::Error::other("Invalid screenshot extension"))?;
+                        uuid::Uuid::parse_str(image_id).map_err(io::Error::other)?;
+                        let path = directory.join(&name).canonicalize()?;
+                        if path.parent() != Some(directory.as_path()) {
+                            return Err(io::Error::other(
+                                "Screenshot is outside the conversation directory.",
+                            ));
+                        }
                         if !known_image_list.contains(&name) {
                             image_by_id.insert(
                                 name.clone(),

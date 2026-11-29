@@ -254,7 +254,7 @@ fn unique_targets(mut target_list: Vec<String>) -> Vec<String> {
     target_list
 }
 
-fn save_json(path: &Path, value: &impl Serialize) -> io::Result<()> {
+pub(super) fn save_json(path: &Path, value: &impl Serialize) -> io::Result<()> {
     let temporary = path.with_extension("tmp");
     let mut file = OpenOptions::new()
         .write(true)

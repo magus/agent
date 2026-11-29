@@ -74,7 +74,7 @@ struct ChatReviewTests: App {
         if CommandLine.arguments.contains("--startup-error") {
             ChatView(model: model)
                 #if os(macOS)
-                .task { await check_visible_text(message: "Startup fixture failed") }
+                .task { await check_startup_failure() }
                 #endif
         } else if CommandLine.arguments.contains("--conversation-error") {
             ChatView(model: model)
@@ -99,6 +99,34 @@ struct ChatReviewTests: App {
     }
 
     #if os(macOS)
+    @MainActor
+    private func check_startup_failure() async {
+        let application = AXUIElementCreateApplication(getpid())
+        AXUIElementSetAttributeValue(application, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+        let deadline = ContinuousClock.now + .seconds(10)
+        while ContinuousClock.now < deadline {
+            var labels = Set<String>()
+            var elements = attribute(application, kAXWindowsAttribute) as? [AXUIElement] ?? []
+            while let element = elements.popLast() {
+                for key in [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute] {
+                    if let text = attribute(element, key) as? String { labels.insert(text) }
+                }
+                elements += attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
+            }
+            if labels.contains("Startup fixture failed") {
+                print("Startup diagnostic appeared on screen")
+                exit(1)
+            }
+            if labels.contains("Agent couldn’t start") && labels.contains("Try Again") {
+                print("Startup failure showed retry and hid diagnostic")
+                exit(0)
+            }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        print("Missing startup message or retry button")
+        exit(1)
+    }
+
     @MainActor
     private func check_permission_button() async {
         let application = AXUIElementCreateApplication(getpid())
@@ -308,6 +336,7 @@ struct ChatReviewTests: App {
 
 private let fixture_answer = Mutex<String?>(nil)
 private let fixture_peer_name = Mutex<String?>(nil)
+private let received_chat_snapshot = Mutex(false)
 private let fixture_host = Mutex("first service")
 private let chat_error_message = "Couldn’t load conversations.\nThe connection closed before the service finished sending the conversation list. Try connecting again."
 
@@ -353,9 +382,21 @@ func fixture_request(_ input: UnsafePointer<CChar>) -> UnsafeMutablePointer<CCha
         precondition(request["id"] as? String == "first")
         Thread.sleep(forTimeInterval: 0.08)
         response = ["ok": false, "error": "Couldn’t stop the response."]
-    case "snapshot" where ["--switch-service", "--long-history", "--permission-button", "--copy-receipt", "--answer-buttons"].contains(where: CommandLine.arguments.contains):
-        let host = fixture_host.withLock { $0 }
-        let id = host + " chat"
+    case "snapshot":
+        if CommandLine.arguments.contains("--chat-error") {
+            let already_loaded = received_chat_snapshot.withLock { loaded in
+                let previous = loaded
+                loaded = true
+                return previous
+            }
+            if already_loaded {
+                response = ["ok": false, "error": chat_error_message]
+                break
+            }
+        }
+        let testing_stop = CommandLine.arguments.contains("--conversation-error")
+        let host = testing_stop ? "fixture" : fixture_host.withLock { $0 }
+        let id = testing_stop ? "first" : host + " chat"
         var entry_list: [[String: Any]] = []
         if CommandLine.arguments.contains("--long-history") {
             for index in 0..<32 {
@@ -393,7 +434,7 @@ func fixture_request(_ input: UnsafePointer<CChar>) -> UnsafeMutablePointer<CCha
         let snapshot: [String: Any] = [
             "service_host": host, "conversation": ["id": id, "model": "", "entry_list": entry_list],
             "conversation_list": [["id": id, "title": id]], "notice": "", "revision": 1,
-            "service_list": [], "running": false, "available_target_list": [], "target_list": [],
+            "service_list": [], "pending_departures": [], "running": false, "available_target_list": [], "target_list": [],
             "default_target_list": [], "model_settings": ["model": ""],
             "local_device_id": "fixture-mac", "local_unavailable_tools": [:],
         ]
@@ -403,8 +444,6 @@ func fixture_request(_ input: UnsafePointer<CChar>) -> UnsafeMutablePointer<CCha
     case "connect" where CommandLine.arguments.contains("--switch-service"):
         fixture_host.withLock { $0 = request["host"] as! String }
         response = ["ok": true, "result": [:]]
-    case "snapshot":
-        response = ["ok": false, "error": chat_error_message]
     case "connect":
         response = ["ok": false, "error": "Service fixture is offline"]
     default:

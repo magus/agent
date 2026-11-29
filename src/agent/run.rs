@@ -19,6 +19,11 @@ pub fn run() -> io::Result<()> {
     {
         return crate::devices::run_copy(path);
     }
+    if let [command, directory] = argument_list.as_slice()
+        && command == "--migrate-workspace"
+    {
+        return crate::service::migrate_workspace(std::path::Path::new(directory));
+    }
     if argument_list == ["--service-install"] {
         return crate::service::install();
     }

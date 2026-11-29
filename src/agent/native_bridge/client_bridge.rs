@@ -99,6 +99,7 @@ fn dispatch(request: Request) -> io::Result<Value> {
                 "conversation_list": chat.conversation_list(),
                 "service_list": client.devices.display_targets(chat.service_list()),
                 "service_host": service_host,
+                "pending_departures": chat.pending_departures()?,
                 "running": chat.running(),
                 "revision": chat.revision(),
                 "target_list": client.devices.display_targets(chat.target_list()),
@@ -125,6 +126,12 @@ fn dispatch(request: Request) -> io::Result<Value> {
         Request::Models => {
             serde_json::to_value(chat.model_option_list()?).map_err(io::Error::other)
         }
+        Request::LeaveWorkspace {
+            connection,
+            recovery_key,
+            clear_offline,
+        } => chat.leave_workspace(&connection, recovery_key, clear_offline),
+        Request::Workspace { host, request } => chat.workspace_action(host, request),
         Request::Connect { host } => {
             chat.connect(host)?;
             Ok(json!({}))
@@ -279,6 +286,16 @@ enum Request {
         decode_nested: bool,
     },
     Models,
+    LeaveWorkspace {
+        connection: String,
+        recovery_key: Option<String>,
+        #[serde(default)]
+        clear_offline: bool,
+    },
+    Workspace {
+        host: Option<String>,
+        request: Value,
+    },
     Connect {
         host: String,
     },

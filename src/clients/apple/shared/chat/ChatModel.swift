@@ -11,13 +11,22 @@ enum ChatSheet: String, Identifiable {
 
 @MainActor @Observable
 final class ChatModel {
+    var workspace_link_id: String?
     var sheet: ChatSheet?
+
+    func open_workspace_link(_ url: URL) {
+        guard let id = WorkspaceLink.id(in: url.absoluteString) else { return }
+        workspace_link_id = id
+        if initialized { sheet = service_host.isEmpty ? nil : .connection }
+    }
+
     /// Bumped by the Mac Find command; each change moves focus to the title search. A count, not a
     /// flag, so a request made while the window is closed can't leave it stuck.
     var find_request = 0
     private(set) var creating = false
     var conversation = Conversation()
     var conversation_list: [ConversationRecord] = []
+    var pending_departures: [String] = []
     var service_list: [Device] = []
     var enabled_device_list: [Device] = []
     var device_list: [Device] = []
@@ -35,8 +44,9 @@ final class ChatModel {
     var service_host = "" {
         didSet {
             guard service_host != oldValue else { return }
+            if service_host.isEmpty && oldValue.contains("/") { drafts.remove_workspace(oldValue) }
             connection_revision += 1
-            sheet = nil
+            sheet = !service_host.isEmpty && workspace_link_id != nil ? .connection : nil
             error = nil
             refresh_error = nil
             error_by_conversation.removeAll()
@@ -44,6 +54,7 @@ final class ChatModel {
             selecting_conversation_id = nil
             model_option_list = []
             models_host = ""
+            next_model_check = .distantPast
             model_save_count = 0
             sending = false
             saving_devices = false
@@ -90,6 +101,7 @@ final class ChatModel {
     private let client = Client()
     private var initialization_task: Task<Void, Never>?
     private var poll_task: Task<Void, Never>?
+    private var next_model_check = Date.distantPast
     private var models_host = ""
     private var model_save_count = 0
     private let drafts = ChatDrafts()
@@ -118,12 +130,19 @@ final class ChatModel {
             let device_name = Host.current().localizedName ?? "Mac"
             #endif
             try await client.perform(["action": "initialize", "directory": directory.path, "name": device_name])
-            initialized = true
-
             await refresh()
+            guard initialized else {
+                initialization_task = nil
+                return
+            }
+            let has_pending_request = UserDefaults.standard.data(forKey: "pending_workspace_request") != nil
+            if !service_host.isEmpty && sheet == nil && (workspace_link_id != nil || has_pending_request) {
+                sheet = .connection
+            }
             poll_task = Task { await poll() }
         } catch {
             initialization_task = nil
+            NSLog("Agent startup failed: %@", error.localizedDescription)
             self.error = error.localizedDescription
         }
     }
@@ -151,6 +170,7 @@ final class ChatModel {
             guard revision == connection_revision else { return }
             let changed_conversation = conversation.id != snapshot.conversation.id || service_host != snapshot.service_host
             service_host = snapshot.service_host
+            initialized = true
             revision = connection_revision
             if let selecting_conversation_id, snapshot.conversation.id != selecting_conversation_id {
                 return
@@ -160,6 +180,7 @@ final class ChatModel {
             if conversation_list != snapshot.conversation_list {
                 conversation_list = snapshot.conversation_list
             }
+            pending_departures = snapshot.pending_departures
             service_list = snapshot.service_list
             running = snapshot.running
             enabled_device_list = snapshot.target_list
@@ -183,11 +204,13 @@ final class ChatModel {
                 selected_model = conversation.model
                 selected_effort = conversation.reasoning_effort ?? ""
             }
-            if !service_host.isEmpty && models_host != service_host {
+            let waiting_for_models = model_option_list.isEmpty && Date.now >= next_model_check
+            if !service_host.isEmpty && (models_host != service_host || waiting_for_models) {
                 let options = try await client.request(["action": "models"], as: [ModelOption].self)
                 guard revision == connection_revision else { return }
                 model_option_list = options
                 models_host = service_host
+                next_model_check = Date.now.addingTimeInterval(15)
             }
             // Fall back to the first model only once a loaded conversation has none, so the picker
             // never flashes a model the conversation doesn't use.

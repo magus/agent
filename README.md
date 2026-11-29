@@ -93,10 +93,12 @@ other's implementation.
 ## test
 
 ```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+make test
 ```
+
+On an Apple silicon Mac with Xcode and an iPhone simulator runtime, this runs the Rust checks,
+renderer tests, and native chat UI checks on macOS and iPhone Simulator. Install the renderer
+dependencies first with `npm --prefix assets/markdown ci --ignore-scripts`.
 
 ## packaging
 

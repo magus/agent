@@ -14,6 +14,7 @@ impl DeviceService {
         &self,
         channel: &mut (impl Read + Write),
         peer: Option<&str>,
+        transfer_directory: Option<&Path>,
         request: StreamRequest,
     ) -> io::Result<()> {
         let check = || {
@@ -37,7 +38,7 @@ impl DeviceService {
             match request {
                 StreamRequest::Read { path } => {
                     let _reader = (!self.execution_device).then(|| self.transfers.read().unwrap());
-                    let path = self.transfer_path(&path)?;
+                    let path = self.transfer_path(&path, transfer_directory)?;
                     let manifest = Manifest::scan(&path)?;
                     let header = json!({"ok":true,"result":manifest});
                     if serde_json::to_vec(&header)?.len() > MANIFEST_LIMIT {
@@ -52,7 +53,7 @@ impl DeviceService {
                     overwrite,
                     manifest,
                 } => {
-                    let destination = self.transfer_path(&path)?;
+                    let destination = self.transfer_path(&path, transfer_directory)?;
                     if !overwrite && destination.symlink_metadata().is_ok() {
                         return Err(io::Error::new(
                             io::ErrorKind::AlreadyExists,
@@ -84,7 +85,7 @@ impl DeviceService {
                             let _writer =
                                 (!self.execution_device).then(|| self.transfers.write().unwrap());
                             check()?;
-                            if self.transfer_path(&path)? != destination {
+                            if self.transfer_path(&path, transfer_directory)? != destination {
                                 return Err(io::Error::other(
                                     "Destination parent changed during transfer",
                                 ));
@@ -103,7 +104,7 @@ impl DeviceService {
         }
     }
 
-    fn transfer_path(&self, path: &Path) -> io::Result<PathBuf> {
+    fn transfer_path(&self, path: &Path, transfer_directory: Option<&Path>) -> io::Result<PathBuf> {
         if path.file_name().is_none() {
             return Err(io::Error::other("Choose a file or directory path"));
         }
@@ -116,7 +117,9 @@ impl DeviceService {
             return Ok(path.into());
         }
 
-        let directory = self.store_path.parent().unwrap().join("transfers");
+        let directory = transfer_directory
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| self.store_path.parent().unwrap().join("transfers"));
         fs::create_dir_all(&directory)?;
         let directory = directory.canonicalize()?;
         let mut resolved = directory.clone();

@@ -1,7 +1,6 @@
 # TODO
 
 - Native UI follow-ups
-  - Verify shared chat and an authorized remote tool call on a physical iPhone.
   - On a Mac where Agent has never requested desktop access, confirm Request Access lists Agent
     in each macOS privacy pane.
   - Verify extending text selection with touch handles on iPhone.

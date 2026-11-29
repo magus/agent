@@ -19,4 +19,4 @@ pub(super) use remote_request::response;
 mod device_service_tests;
 
 #[cfg(test)]
-pub(crate) use device_service_tests::device_with_kind;
+pub(crate) use device_service_tests::{device_with_kind, replacement_service};

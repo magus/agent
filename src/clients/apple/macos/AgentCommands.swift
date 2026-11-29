@@ -30,7 +30,7 @@ struct AgentCommands: Commands {
                 .disabled(!model.initialized)
             Button("ChatGPT Account…") { show(.chatgpt) }
                 .disabled(model.service_host.isEmpty)
-            Button("Connect to Service…") { show(.connection) }
+            Button("Workspace…") { show(.connection) }
                 .disabled(!model.initialized)
             Divider()
             Button("Desktop Permissions…") { open_window(id: "desktop-permissions") }
@@ -54,7 +54,7 @@ struct AgentCommands: Commands {
     /// Sheets belong to the chat window, so a closed window opens first.
     private func show(_ sheet: ChatSheet) {
         open_window(id: "chat")
-        model.sheet = sheet
+        model.sheet = sheet == .connection && model.service_host.isEmpty ? nil : sheet
     }
 }
 #endif

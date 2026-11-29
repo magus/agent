@@ -45,6 +45,15 @@ pub(super) fn connect(
     certificate: Vec<u8>,
     identity: Option<&Identity>,
 ) -> io::Result<StreamOwned<ClientConnection, TcpStream>> {
+    connect_with_preface(address, certificate, identity, false)
+}
+
+pub(super) fn connect_with_preface(
+    address: SocketAddr,
+    certificate: Vec<u8>,
+    identity: Option<&Identity>,
+    workspace: bool,
+) -> io::Result<StreamOwned<ClientConnection, TcpStream>> {
     let mut roots = RootCertStore::empty();
     roots
         .add(CertificateDer::from(certificate))
@@ -65,9 +74,16 @@ pub(super) fn connect(
         ServerName::try_from("agent.local").unwrap(),
     )
     .map_err(io::Error::other)?;
-    let socket = TcpStream::connect_timeout(&address, Duration::from_secs(10))?;
+    let mut socket = TcpStream::connect_timeout(&address, Duration::from_secs(10))?;
     socket.set_read_timeout(Some(Duration::from_secs(30)))?;
     socket.set_write_timeout(Some(Duration::from_secs(30)))?;
+    if workspace {
+        // Only the public certificate precedes TLS. The handshake proves private-key possession.
+        let identity =
+            identity.ok_or_else(|| io::Error::other("Missing workspace device identity"))?;
+        socket.write_all(b"W")?;
+        send(&mut socket, &identity.certificate)?;
+    }
     Ok(StreamOwned::new(connection, socket))
 }
 

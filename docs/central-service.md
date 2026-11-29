@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Sign in to ChatGPT once. Let authorized Agent devices run conversations without separate logins.
+Sign in to ChatGPT once per workspace. Let authorized Agent devices run conversations without separate logins.
 Keep conversation history and context available independently of any execution device.
 
 The service owns account access, conversation storage, and agent loops. Devices provide the UI
@@ -41,7 +41,7 @@ Copy the starting device’s defaults when creating a conversation. Later defaul
 only new conversations. Opening a conversation from another device does not expand its permissions.
 Users can explicitly add and remove targets through the UI.
 
-Every authorized UI client can list and continue all conversations. UI access alone does not
+Devices with Admin access can list and continue all conversations in that workspace. UI access alone does not
 register the client’s machine as an execution target. The service host gets no implicit tool access.
 
 ## Conversation storage
@@ -115,46 +115,33 @@ This installs `~/Library/LaunchAgents/com.iamnoah.agent.service.plist`. The serv
 continues while the screen is locked, and restarts after a process failure. It does not run before
 that user logs in after a reboot. It runs separately from the desktop UI and Swift helper.
 
-The service listens on tailnet port 47322. Execution devices use 47321. Pair clients with the service
-identity, then register each execution device with the service. These are separate from direct
-device-to-device control grants. The chat window selects a paired service.
+The service listens on tailnet port 47322. Execution devices use 47321. The configured service
+hosts workspaces. Each client installation can link to several workspaces on that service.
 
-Service state lives in `~/Library/Application Support/Agent/service`. Provider credentials use the
-`com.iamnoah.agent.service.chatgpt` Keychain entry. Client selection and screenshot caches live under
-`~/Library/Application Support/Agent/client`. Existing local history is retained under `chat`.
+Service state lives in `~/Library/Application Support/Agent/service`. The migrated workspace
+keeps its original provider Keychain entry. New workspaces have separate provider credentials.
+Client selection and screenshot caches live under `~/Library/Application Support/Agent/client`.
 
 The service runs on the mini separately from Agent's desktop process. Closing either client leaves
 central tasks running. Restarting the service interrupts its loops; use Retrieve results for saved
 pending requests before sending more work.
 
 
-## Service pairing
+## Link a device
 
-On each client, open Devices and add the service hostname with port 47322. Request access.
-On the service host, save `{"operation":"list"}` as a request file and inspect pending identities.
-Approve the chosen client with `{"operation":"approve","id":"CLIENT_ID"}`.
+Choose **Link workspace** or open an invite link. Select the access this device needs and
+request approval. An admin reviews the request in Workspace. Admins manage existing grants in
+Linked devices. The [workspace access model](workspaces/README.md#access)
+describes which grants apply. The target also needs local approval for the tools it provides.
 
-```sh
-~/Applications/Agent.app/Contents/MacOS/agent --service-device request.json
-```
-
-Register execution devices in the other direction through the same service administration command.
-Use `{"operation":"find_device","host":"DEVICE_HOSTNAME"}`, then
-`{"operation":"request_access","id":"DEVICE_ID"}`. Approve that service identity in the target
-app's Devices window. This does not grant direct access between the two execution devices.
-
-Choose the paired service in the chat window. Set defaults in Agent → Conversation settings on each client.
-Click device names in the conversation to enable or disable access. Removing a target prevents later submissions;
-already dispatched work may have acted. Stop requests cancellation but cannot undo completed input.
-
-Revoking a client blocks new service connections. It does not stop its existing conversations or
-revoke the service's separate execution-device grants. To reconnect a revoked client, allow new
-requests on the service with `{"operation":"allow_requests","id":"CLIENT_ID"}`, then pair again.
+For manual service-to-target pairing, run `agent --service-device request.json` on the service
+host. Use `{"operation":"find_device","host":"DEVICE_HOSTNAME"}`, then
+`{"operation":"request_access","id":"DEVICE_ID"}`. Approve the service in Devices on the target.
 
 ## Recovery
 
-Conversation state is under `service/conversations/<id>`. The catalog and creation defaults are in
-`service/conversations.json`. Keep the service Keychain identity and account when changing builds.
+The migrated workspace keeps its conversation catalog and data under `service/`. New workspaces
+store theirs under `service/workspaces/<workspace_id>/`. Keep the service Keychain identity and account when changing builds.
 Back up the service directory while it is stopped. Client caches are disposable.
 
 After a restart, interrupted work is marked explicitly. Saved tool IDs remain attached to their
@@ -163,8 +150,8 @@ saving its result, the action remains uncertain and must not be repeated blindly
 
 ## Conversation device selection
 
-Messages have a sender device but no preferred tool device. Chat is available from every connected
-client regardless of the conversation's enabled devices. The model must select a device ID for each
+Messages have a sender device but no preferred tool device. Chat is available from every workspace admin
+regardless of the conversation's enabled devices. The model must select a device ID for each
 tool call. The service checks conversation access when dispatching tools and retrieving results.
 Device names stay visible in chat, with disabled devices shown in gray. Defaults for new conversations live in Conversation settings.
 

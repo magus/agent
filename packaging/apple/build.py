@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import json
 import os
 import pathlib
 import plistlib
@@ -17,6 +18,10 @@ def main():
     parser.add_argument(
         "platform", nargs="?", default="macos",
         choices=["macos", "iphone", "simulator", "simulator-proof"],
+    )
+    parser.add_argument(
+        "--workspace-service", type=pathlib.Path,
+        help="JSON file with the local service address, name, and public certificate.",
     )
     parser.add_argument("--notarize", action="store_true")
     parser.add_argument("--dist", action="store_true", help="Also copy the Mac app to dist/Agent.app.")
@@ -54,6 +59,10 @@ def build(args, *, repo_dir):
     cargo_dir = repo_dir / ".build/cargo"
     sdk_path = subprocess.check_output(["xcrun", "--sdk", sdk, "--show-sdk-path"], text=True).strip()
     build_env = os.environ | deployment | {"CARGO_TARGET_DIR": str(cargo_dir), "SDKROOT": sdk_path}
+    if args.workspace_service:
+        configured = json.loads(args.workspace_service.read_bytes())
+        device = {key: configured[key] for key in ("address", "name", "certificate")}
+        build_env["AGENT_WORKSPACE_SERVICE_JSON"] = json.dumps(device, separators=(",", ":"))
     profile = os.environ.get("AGENT_NOTARY_PROFILE", "apple-notary")
     if args.notarize:
         subprocess.run(
