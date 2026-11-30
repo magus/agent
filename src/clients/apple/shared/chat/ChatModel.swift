@@ -292,12 +292,6 @@ final class ChatModel {
         await refresh()
     }
 
-    func pair(_ invitation: String) async throws {
-        let invitation = invitation.trimmingCharacters(in: .whitespacesAndNewlines)
-        try await client.perform(["action": "pair", "invitation": invitation])
-        await refresh()
-    }
-
     func send() {
         let prompt = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard can_send else { return }

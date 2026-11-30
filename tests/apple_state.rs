@@ -13,7 +13,7 @@ fn chat_drafts() {
     check(&[
         "src/clients/apple/shared/bridge/AgentPreferences.swift",
         "src/clients/apple/shared/chat/ChatDrafts.swift",
-        "src/clients/apple/tests/ChatDraftsTests.swift",
+        "tests/chat_drafts/chat_drafts.swift",
     ]);
 }
 
