@@ -97,16 +97,23 @@ impl DeviceService {
             service_handler: Mutex::new(None),
         });
         #[cfg(not(target_os = "ios"))]
-        let background = service.clone();
-        #[cfg(not(target_os = "ios"))]
-        std::thread::spawn(move || {
-            loop {
-                if let Err(error) = background.discover() {
-                    *background.connection_status.lock().unwrap() = error.to_string();
-                }
-                std::thread::sleep(Duration::from_secs(15));
+        if let Some(path) = crate::devices::local_service_file() {
+            // A local session never participates in tailnet discovery. The client only dials out.
+            if !execution_device {
+                service.listen_at((std::net::Ipv4Addr::LOCALHOST, 0).into())?;
+                save_json(&path, &service.local_device()?)?;
             }
-        });
+        } else {
+            let background = service.clone();
+            std::thread::spawn(move || {
+                loop {
+                    if let Err(error) = background.discover() {
+                        *background.connection_status.lock().unwrap() = error.to_string();
+                    }
+                    std::thread::sleep(Duration::from_secs(15));
+                }
+            });
+        }
         let background = service.clone();
         std::thread::spawn(move || {
             loop {

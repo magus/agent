@@ -16,6 +16,11 @@ impl Identity {
     }
 
     pub fn load_named(service: &str) -> io::Result<Self> {
+        #[cfg(not(target_os = "ios"))]
+        if super::local_service_file().is_some() {
+            return Self::generate();
+        }
+
         match passwords::get_generic_password(service, "identity") {
             Ok(bytes) => serde_json::from_slice(&bytes).map_err(io::Error::other),
             Err(error) if error.code() == -25300 => {

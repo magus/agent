@@ -20,6 +20,13 @@ when that need is unclear. Identify your own product assumptions before treating
 Use Admin and Tool wherever the UI identifies workspace access. Explain what a permission does
 where someone chooses it or confirms its removal.
 
+## Test fixtures
+
+Keep a single-use fixture beside its test. If the test needs its own directory, use the same short
+name for the directory and test file. For a fixture that contains a model field, append the model
+and exact field name, as in `saved_conversation.conversation.entry_list.json`. Keep small examples
+inline when they are easier to read there.
+
 ## Agent app identity
 
 Use `com.iamnoah.agent` for every Agent app build, including local tests and design reviews.

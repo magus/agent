@@ -5,7 +5,7 @@ struct ConversationJSONView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var events = false
     @State private var decode_nested = true
-    @AppStorage("conversation_json_pierre_words") private var use_words = true
+    @AppStorage("conversation_json_pierre_words", store: .agentPreferences) private var use_words = true
     @State private var revision = 0
     @State private var document: String?
     @State private var failure: String?

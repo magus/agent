@@ -1,4 +1,4 @@
-// Executed inside the production Conversation JSON web view, after syntax highlighting.
+// Measure the renderer bundled with Agent in native WebKit.
 const code = document.querySelector('code');
 const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
 let last;
@@ -21,10 +21,18 @@ const render = (source) => window.render_message({source, active: false, dark: f
 for (const source of ['a\nb', 'a\r\nb', 'a  \nb', 'a\\\nb']) {
   render(source);
   const paragraph = document.querySelector('p');
-  const lineHeight = parseFloat(getComputedStyle(paragraph).lineHeight);
-  const actualHeight = paragraph.getBoundingClientRect().height;
-  if (Math.abs(actualHeight - 2 * lineHeight) > 1) {
-    throw Error(`${JSON.stringify(source)}: expected two lines, measured ${actualHeight / lineHeight}`);
+  // Measure two lines at WebKit's actual text size, including iOS text autosizing.
+  const reference = paragraph.cloneNode(false);
+  reference.style.whiteSpace = 'pre';
+  reference.textContent = 'a\nb';
+  paragraph.after(reference);
+  const actual = paragraph.getBoundingClientRect().height;
+  const expected = reference.getBoundingClientRect().height;
+  reference.textContent = 'a';
+  const single = reference.getBoundingClientRect().height;
+  reference.remove();
+  if (Math.abs(expected - 2 * single) > 1 || Math.abs(actual - expected) > 1) {
+    throw Error(`${JSON.stringify(source)}: expected two lines (${expected}px), got ${actual}px; one line ${single}px`);
   }
 }
 for (const source of ['    alpha\n    beta', '> ```\n> alpha\n> beta\n> ```']) {

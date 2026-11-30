@@ -229,6 +229,17 @@ impl ToolConnection {
 }
 
 fn configured_service() -> io::Result<Option<super::device_store::Device>> {
+    #[cfg(any(not(target_os = "ios"), target_abi = "sim"))]
+    if let Some(path) = crate::devices::local_service_file() {
+        let service: super::device_store::Device = serde_json::from_slice(&std::fs::read(path)?)?;
+        if !service.address.ip().is_loopback() {
+            return Err(io::Error::other(
+                "Local workspace service must use loopback",
+            ));
+        }
+        return Ok(Some(service));
+    }
+
     option_env!("AGENT_WORKSPACE_SERVICE_JSON")
         .map(serde_json::from_str)
         .transpose()

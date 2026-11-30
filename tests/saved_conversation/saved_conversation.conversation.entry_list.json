@@ -1,0 +1,21 @@
+[
+  {
+    "message_id": "f5a36fe4-8887-476d-85eb-350fbeb64039",
+    "sender": {
+      "id": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "name": "Picnic Mac"
+    },
+    "role": "You",
+    "text": "What should I bring for the picnic?",
+    "image": null,
+    "request": null
+  },
+  {
+    "message_id": null,
+    "sender": null,
+    "role": "Agent",
+    "text": "Pack the blue blanket and two cups.",
+    "image": null,
+    "request": null
+  }
+]

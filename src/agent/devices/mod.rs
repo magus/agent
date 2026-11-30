@@ -27,4 +27,13 @@ pub(crate) use tool_connection::ToolConnection;
 pub(crate) use wait_for_job::wait_for_job;
 
 #[cfg(test)]
-pub(crate) use device_service::{device_with_kind, replacement_service};
+pub(crate) use device_service::{
+    device_with_kind, loopback_workspace_service, replacement_service,
+};
+#[cfg(test)]
+pub(crate) use device_store::Peer;
+
+#[cfg(any(not(target_os = "ios"), target_abi = "sim"))]
+pub(crate) fn local_service_file() -> Option<std::path::PathBuf> {
+    std::env::var_os("AGENT_LOCAL_WORKSPACE_SERVICE").map(Into::into)
+}

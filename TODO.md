@@ -5,8 +5,6 @@
     in each macOS privacy pane.
   - Verify extending text selection with touch handles on iPhone.
 
-- [Run the full test suite through Cargo](docs/plans/cargo-test/README.md).
-
 - [Desktop permissions](docs/plans/desktop-permissions/README.md). Check when macOS asks for
   capture confirmation during setup, after restart, and after unlock.
 

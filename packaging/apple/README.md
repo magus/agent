@@ -32,15 +32,9 @@ appearance in the native apps as well.
 
 ## Chat regression checks
 
-The root `make test` command includes both native suites. To run one on its own, use the commands
-below. Python builds and launches the Swift test app. Swift checks the production views with local
-test data. `checkLayout.js` measures scrolling and line breaks inside the app’s web view.
-The simulator check creates and deletes its own iPhone.
-
-```sh
-python3 src/clients/apple/tests/ChatReviewTests/run.py macos
-python3 src/clients/apple/tests/ChatReviewTests/run.py simulator
-```
+Run `cargo test --lib service::mac_ui` for the Mac UI scenarios or
+`cargo test --lib service::simulator_ui::layout` for the iPhone simulator. Both run in
+`cargo test --workspace`. See the [test instructions](../../README.md#tests) for prerequisites.
 
 ## iPhone Simulator
 

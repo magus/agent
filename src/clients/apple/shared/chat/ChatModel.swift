@@ -40,16 +40,15 @@ final class ChatModel {
     /// Why computer use is off on this device, with the fix; nil when it is available.
     var local_computer_unavailable: String?
     var saving_devices = false
-    private(set) var connection_revision = 0
+    private var errors = WorkspaceErrors()
+    var connection_revision: Int { errors.revision }
     var service_host = "" {
         didSet {
             guard service_host != oldValue else { return }
             if service_host.isEmpty && oldValue.contains("/") { drafts.remove_workspace(oldValue) }
-            connection_revision += 1
+            errors.workspace_changed()
             sheet = !service_host.isEmpty && workspace_link_id != nil ? .connection : nil
-            error = nil
             refresh_error = nil
-            error_by_conversation.removeAll()
             selection_error_by_conversation.removeAll()
             selecting_conversation_id = nil
             model_option_list = []
@@ -70,12 +69,14 @@ final class ChatModel {
     var selected_effort = ""
     var running = false
     var sending = false
-    var error: String?
+    var error: String? {
+        get { errors.general }
+        set { errors.general = newValue }
+    }
     private var selection_error_by_conversation: [String: String] = [:]
-    private var error_by_conversation: [String: String] = [:]
 
     var conversation_error: String? {
-        selection_error_by_conversation[conversation.id] ?? error_by_conversation[conversation.id]
+        selection_error_by_conversation[conversation.id] ?? errors.by_conversation[conversation.id]
     }
 
     /// The error the last failed refresh showed; a later successful refresh clears it if still shown.
@@ -135,7 +136,7 @@ final class ChatModel {
                 initialization_task = nil
                 return
             }
-            let has_pending_request = UserDefaults.standard.data(forKey: "pending_workspace_request") != nil
+            let has_pending_request = UserDefaults.agentPreferences.data(forKey: "pending_workspace_request") != nil
             if !service_host.isEmpty && sheet == nil && (workspace_link_id != nil || has_pending_request) {
                 sheet = .connection
             }
@@ -245,15 +246,10 @@ final class ChatModel {
         do {
             try await client.perform(request)
             guard revision == connection_revision else { return }
-            if let target { error_by_conversation[target] = nil }
+            if let target { errors.by_conversation[target] = nil }
             await refresh()
         } catch {
-            guard revision == connection_revision else { return }
-            if let target {
-                error_by_conversation[target] = error.localizedDescription
-            } else {
-                self.error = error.localizedDescription
-            }
+            errors.record(error.localizedDescription, conversation: target, started_at: revision)
         }
     }
 
@@ -316,7 +312,7 @@ final class ChatModel {
             draft = ""
             retry_pending()
         } catch {
-            error_by_conversation[conversation.id] = error.localizedDescription
+            errors.by_conversation[conversation.id] = error.localizedDescription
         }
     }
 
@@ -331,7 +327,7 @@ final class ChatModel {
         let id = message.conversation_id
         guard service_host == message.service else { return }
         sending = true
-        error_by_conversation[id] = nil
+        errors.by_conversation[id] = nil
         pending?.failure = nil
 
         Task {
@@ -347,7 +343,7 @@ final class ChatModel {
             guard revision == connection_revision else { return }
             let saved_failure = pending?.service == message.service
                 && pending?.conversation_id == id && pending?.failure != nil
-            if !saved_failure { error_by_conversation[id] = delivery_error }
+            if !saved_failure { errors.by_conversation[id] = delivery_error }
         }
     }
 

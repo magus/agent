@@ -38,6 +38,24 @@ fn device_with_identity(
     let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join(".scratch/2026-11-08-03-10-device-tools")
         .join(uuid::Uuid::new_v4().to_string());
+    test_device_in(directory, name, execution_device, identity)
+}
+
+pub(crate) fn loopback_workspace_service(directory: PathBuf) -> Arc<DeviceService> {
+    test_device_in(
+        directory,
+        "Test service",
+        false,
+        Identity::generate().unwrap(),
+    )
+}
+
+fn test_device_in(
+    directory: PathBuf,
+    name: &str,
+    execution_device: bool,
+    identity: Identity,
+) -> Arc<DeviceService> {
     std::fs::create_dir_all(&directory).unwrap();
     let probe = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = probe.local_addr().unwrap();

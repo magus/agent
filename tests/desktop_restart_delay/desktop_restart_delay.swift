@@ -1,5 +1,6 @@
+@main
 enum DesktopRestartDelayTests {
-    static func check() {
+    static func main() {
         var retry = DesktopRestartDelay()
 
         for seconds in [2, 4, 8, 16, 32, 60, 60] {

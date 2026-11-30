@@ -13,7 +13,7 @@ struct ServiceConnectionView: View {
     @State private var using_key = false
     @State private var request_id = ""
     @State private var request_expires_at: Double?
-    @AppStorage("pending_workspace_request") private var pending_request: Data?
+    @AppStorage("pending_workspace_request", store: .agentPreferences) private var pending_request: Data?
     @State private var request_by_id: [String: AccessRequest] = [:]
     @State private var recovery = ""
     @State private var saved_connection = ""

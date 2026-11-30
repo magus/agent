@@ -43,6 +43,10 @@ impl DeviceService {
 
     pub(super) fn listen(self: &Arc<Self>, address: SocketAddr) -> io::Result<()> {
         validate_address(address)?;
+        self.listen_at(address)
+    }
+
+    pub(super) fn listen_at(self: &Arc<Self>, address: SocketAddr) -> io::Result<()> {
         let mut listening = self.listening.lock().unwrap();
         if let Some(current) = *listening {
             if current == address {

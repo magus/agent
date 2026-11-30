@@ -90,15 +90,38 @@ The native launcher starts the interface or forwards commands to the independent
 The Swift interfaces use the shared Rust static library. The client and service do not import each
 other's implementation.
 
-## test
+## Tests
+
+Run the full suite from a logged-in desktop session on an Apple silicon Mac:
 
 ```sh
-make test
+cargo test --workspace
 ```
 
-On an Apple silicon Mac with Xcode and an iPhone simulator runtime, this runs the Rust checks,
-renderer tests, and native chat UI checks on macOS and iPhone Simulator. Install the renderer
-dependencies first with `npm --prefix assets/markdown ci --ignore-scripts`.
+Use the normal Apple build prerequisites, including a Developer ID Application signing identity,
+Node.js/npm, Rust, Python, Xcode and an iOS runtime that supports iPhone 17e. Allow the terminal
+or IDE running Cargo in System Settings → Privacy & Security → Accessibility. The Mac build uses
+the normal timestamp service. See [Apple packaging](packaging/apple/README.md) for build setup.
+
+Cargo builds the regular app once per requested platform. Mac UI tests launch isolated instances
+against loopback services. Tests that use keyboard focus take turns. The simulator layout check
+installs Agent on a disposable iPhone and opens the conversation JSON viewer with XCTest.
+The saved-conversation integration test starts its own real service and reads a saved reply.
+
+To run one scenario:
+
+```sh
+cargo test --lib service::mac_ui::startup_error -- --exact
+cargo test --lib service::simulator_ui::layout -- --exact
+cargo test --lib service::saved_conversation_test::saved_conversation -- --exact
+```
+
+Run formatting and Clippy separately:
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+```
 
 ## packaging
 

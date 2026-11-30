@@ -4,7 +4,7 @@ final class ChatDrafts {
     private let defaults: UserDefaults
     private let storage_key = "chat_draft_by_conversation"
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .agentPreferences) {
         self.defaults = defaults
     }
 
