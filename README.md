@@ -57,7 +57,7 @@ See [direct tool calls](src/agent/devices/README.md) to run commands and desktop
 ## chat
 
 Connect to a [central service](docs/central-service.md#startup), then sign in through
-**ChatGPT account…** in the settings (gear) menu once. Every paired client shares that account and conversation history.
+**ChatGPT account…** in the settings (gear) menu once per workspace. Devices with Admin access to that workspace share its ChatGPT connection and conversation history.
 Choose a conversation and model, then send a task. When the model asks a question with buttons,
 click an answer or type a reply. Paired clients see the same selection.
 **Devices** shows each device by name.

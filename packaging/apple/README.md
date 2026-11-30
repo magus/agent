@@ -47,8 +47,8 @@ xcrun simctl install booted .build/native/simulator/Agent.app
 xcrun simctl launch booted com.iamnoah.agent
 ```
 
-Use Xcode's Device Hub to open and interact with the simulated iPhone. Pair this client with the
-central service. It shares central credentials and conversations but exposes no execution tools.
+Use Xcode's Device Hub to open and interact with the simulated iPhone. Link the client to a workspace
+with Admin access to open its chats.
 
 ## iPhone
 
@@ -75,7 +75,7 @@ platform icons and merge their metadata into the bundle. Apple applies the mask 
 legacy Mac `.icns` fallback.
 
 `assets/Agent.icon/Assets/agent-icon-square.svg` is the app-icon source of truth. Edit that file,
-not the adjacent PNG. Every build regenerates the 1024-pixel PNG before compiling the icon.
+not the adjacent PNG. The builder regenerates the PNG when it is missing or its inputs change.
 The generated PNG is checked in so the document also opens directly in Icon Composer.
 
 To regenerate it without building the app
