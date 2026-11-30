@@ -20,7 +20,6 @@ impl Drop for Simulator {
 
 #[test]
 fn layout() {
-    let bundle = super::test_build::simulator_app();
     let output = simctl()
         .args([
             "create",
@@ -36,12 +35,14 @@ fn layout() {
     );
     let simulator = Simulator(String::from_utf8(output.stdout).unwrap().trim().to_owned());
     let id = simulator.0.as_str();
-    for args in [&["boot", id][..], &["bootstatus", id, "-b"]] {
-        assert!(
-            simctl().args(args).status().unwrap().success(),
-            "simctl {args:?} failed"
-        );
-    }
+    let boot = simctl().args(["boot", id]).status().unwrap();
+    assert!(boot.success(), "Simulator boot failed");
+
+    // Prepare the signed app while the simulator finishes booting.
+    let bundle = super::test_build::simulator_app();
+    let ready = simctl().args(["bootstatus", id, "-b"]).status().unwrap();
+    assert!(ready.success(), "Simulator boot did not finish");
+
     assert!(
         simctl()
             .args(["install", id])
