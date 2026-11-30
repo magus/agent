@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{Mutex, OnceLock};
+use std::sync::OnceLock;
 use std::time::Instant;
 
 pub(super) fn mac_app() -> &'static Path {
@@ -14,9 +14,6 @@ pub(super) fn simulator_app() -> &'static Path {
 }
 
 fn build(platform: &str) -> Result<PathBuf, String> {
-    // Both packaging commands write the same icon and Markdown renderer.
-    static PACKAGING: Mutex<()> = Mutex::new(());
-    let _packaging = PACKAGING.lock().unwrap();
     let start = Instant::now();
     let status = Command::new("python3")
         .args(["packaging/apple/build.py", platform])

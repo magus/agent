@@ -103,7 +103,9 @@ Node.js/npm, Rust, Python, Xcode and an iOS runtime that supports iPhone 17e. Al
 or IDE running Cargo in System Settings → Privacy & Security → Accessibility. The Mac build uses
 the normal timestamp service. See [Apple packaging](packaging/apple/README.md) for build setup.
 
-Cargo builds the regular app once per requested platform. Mac UI tests launch isolated instances
+Cargo requests only the platforms a test uses. The builder verifies and reuses each signed app
+when its inputs match. Mac and simulator builds share the renderer and icon and can compile
+in parallel. Mac UI tests launch isolated instances
 against loopback services. Tests that use keyboard focus take turns. The simulator layout check
 installs Agent on a disposable iPhone and opens the conversation JSON viewer with XCTest.
 The saved-conversation integration test starts its own real service and reads a saved reply.

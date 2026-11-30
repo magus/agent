@@ -1,12 +1,8 @@
 import plistlib
 import subprocess
 
-import render_icon
 
-
-def compile_icon(app_dir, *, platform):
-    render_icon.render_icon()
-
+def compile_icon(app_dir, *, platform, icon_dir):
     match platform:
         case "macos":
             asset_platform = "macosx"
@@ -26,7 +22,7 @@ def compile_icon(app_dir, *, platform):
     resource_dir.mkdir(parents=True, exist_ok=True)
     metadata_path = app_dir.parent / "icon-info.plist"
     command = [
-        "xcrun", "actool", "assets/Agent.icon",
+        "xcrun", "actool", str(icon_dir),
         "--compile", str(resource_dir),
         "--platform", asset_platform,
         "--minimum-deployment-target", minimum_version,
