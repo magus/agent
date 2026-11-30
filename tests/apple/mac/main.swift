@@ -9,6 +9,8 @@ AXUIElementSetMessagingTimeout(app, 2)
 AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
 let scenario = CommandLine.arguments[2]
 switch scenario {
+case "gallery":
+    try await captureScreen()
 case "isolated":
     visible(CommandLine.arguments[3])
     guard !windows().flatMap(elements).flatMap(labels).contains(CommandLine.arguments[4]) else {

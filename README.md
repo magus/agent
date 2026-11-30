@@ -110,6 +110,8 @@ against loopback services. Tests that use keyboard focus take turns. The simulat
 installs Agent on a disposable iPhone and opens the conversation JSON viewer with XCTest.
 The saved-conversation integration test starts its own real service and reads a saved reply.
 
+Review the Mac and iPhone [screen gallery](tests/screen_gallery/README.md) after a UI change.
+
 To run one scenario:
 
 ```sh

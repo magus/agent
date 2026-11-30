@@ -4,12 +4,19 @@
   - On a Mac where Agent has never requested desktop access, confirm Request Access lists Agent
     in each macOS privacy pane.
   - Verify extending text selection with touch handles on iPhone.
+  - On iPhone, make **Request access** visible when a workspace invite opens.
+    With a fast service reply, the link form sometimes stays in the compact sheet.
+    [Local screenshot](.scratch/2026-11-29-19-27-screen-gallery/compact-invite-full.png).
+
+    ```text
+    1. Open Agent on an iPhone that has Admin access to workspace A.
+    2. Open an invite for workspace B, which this iPhone has not joined.
+    3. When Link workspace appears, check whether Request access is visible before scrolling.
+       If the sheet opens at full height, dismiss it and reopen the invite.
+    ```
 
 - [Desktop permissions](docs/plans/desktop-permissions/README.md). Check when macOS asks for
   capture confirmation during setup, after restart, and after unlock.
-
-- [Screen gallery](docs/plans/screen-gallery/README.md). Capture the workspace invite flow on
-  iPhone and Mac so reviewers can compare each step.
 
 ## features
 

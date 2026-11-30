@@ -57,7 +57,13 @@ impl DeviceService {
             ));
         }
         let listener = TcpListener::bind(address)?;
-        *listening = Some(listener.local_addr()?);
+        let bound_address = listener.local_addr()?;
+        self.accept_connections(listener)?;
+        *listening = Some(bound_address);
+        Ok(())
+    }
+
+    pub(super) fn accept_connections(self: &Arc<Self>, listener: TcpListener) -> io::Result<()> {
         let service = self.clone();
         let active_count = Arc::new(AtomicUsize::new(0));
         std::thread::Builder::new()

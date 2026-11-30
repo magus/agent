@@ -57,9 +57,8 @@ fn test_device_in(
     identity: Identity,
 ) -> Arc<DeviceService> {
     std::fs::create_dir_all(&directory).unwrap();
-    let probe = TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = probe.local_addr().unwrap();
-    drop(probe);
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
     let tools = ToolStore::load(directory.clone(), device_id(&identity.certificate)).unwrap();
     let service = Arc::new(DeviceService {
         execution_device,
@@ -71,13 +70,14 @@ fn test_device_in(
         store_path: directory.join("devices.json"),
         invitation_by_secret: Mutex::new(HashMap::new()),
         pending_by_id: Mutex::new(HashMap::new()),
-        listening: Mutex::new(None),
+        listening: Mutex::new(Some(address)),
         candidate_by_id: Mutex::new(HashMap::new()),
         status_by_id: Mutex::new(HashMap::new()),
         connection_status: Mutex::new(String::new()),
         tools,
         service_handler: Mutex::new(None),
     });
+    service.accept_connections(listener).unwrap();
     service.configure(address, name.into()).unwrap();
     service
 }

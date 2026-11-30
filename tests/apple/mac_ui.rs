@@ -261,10 +261,10 @@ fn conversation_error() -> io::Result<()> {
     Ok(())
 }
 
-struct Home(PathBuf);
+pub(super) struct Home(pub(super) PathBuf);
 
 impl Home {
-    fn new() -> io::Result<Self> {
+    pub(super) fn new() -> io::Result<Self> {
         let path = Path::new("/tmp").join(format!("ag-{}", Uuid::new_v4().simple()));
         fs::DirBuilder::new().mode(0o700).create(&path)?;
         Ok(Self(path))
@@ -277,7 +277,7 @@ impl Drop for Home {
     }
 }
 
-struct Mac {
+pub(super) struct Mac {
     process: Child,
     workspaces: super::mock_service::Workspaces,
     _home: Home,
@@ -315,7 +315,7 @@ impl Mac {
         Ok(mac)
     }
 
-    fn launch(home: Home) -> io::Result<Self> {
+    pub(super) fn launch(home: Home) -> io::Result<Self> {
         let executable = test_build::mac_app().join("Contents/MacOS/agent");
         let process = Command::new("/usr/bin/sandbox-exec")
             .args(["-f", "tests/saved_conversation/loopback.sb"])
@@ -332,13 +332,14 @@ impl Mac {
         })
     }
 
-    fn check(&self, args: &[&str]) -> io::Result<()> {
+    pub(super) fn check(&self, args: &[&str]) -> io::Result<()> {
         static DRIVER: OnceLock<PathBuf> = OnceLock::new();
         let driver = DRIVER.get_or_init(|| {
             let output = test_build::mac_app().parent().unwrap().join("ui-driver");
             let status = Command::new("swiftc")
                 .args([
                     "tests/apple/mac/main.swift",
+                    "tests/screen_gallery/captureScreen.swift",
                     "tests/layout/RendererLayout.swift",
                 ])
                 .arg("-o")

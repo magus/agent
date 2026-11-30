@@ -37,5 +37,13 @@ mod mac_ui;
 mod mock_service;
 
 #[cfg(test)]
+#[path = "../../../tests/apple/simulator.rs"]
+mod simulator;
+
+#[cfg(test)]
 #[path = "../../../tests/layout/simulator.rs"]
 mod simulator_ui;
+
+#[cfg(test)]
+#[path = "../../../tests/screen_gallery/mod.rs"]
+mod screen_gallery;
