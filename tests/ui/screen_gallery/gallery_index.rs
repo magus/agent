@@ -170,7 +170,7 @@ fn card(
     context: &str,
 ) {
     let image = format!("{platform}/{key}");
-    let reference = format!("../../tests/screen_gallery/references/{image}.png");
+    let reference = format!("../../tests/ui/screen_gallery/references/{image}.png");
     let has_reference = output.join(&reference).exists();
     let current = format!("{image}.png");
     let captured = !matches!(outcome, Status::MissingCapture);

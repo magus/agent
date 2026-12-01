@@ -148,14 +148,6 @@ fn tool_entry(text: &str, host: &str, tool: Value, finished: bool) -> Entry {
 }
 
 #[test]
-fn layout() -> io::Result<()> {
-    let _desktop = exclusive_desktop();
-    let mac = Mac::with_reply("Layout example")?;
-    let page = test_build::mac_app().join("Contents/Resources/markdown/index.html");
-    mac.check(&["layout", page.to_str().unwrap()])
-}
-
-#[test]
 fn rename_peer() -> io::Result<()> {
     let _desktop = exclusive_desktop();
     let mac = Mac::with_reply("Rename example")?;
@@ -339,8 +331,7 @@ impl Mac {
             let status = Command::new("swiftc")
                 .args([
                     "tests/apple/mac/main.swift",
-                    "tests/screen_gallery/captureScreen.swift",
-                    "tests/layout/RendererLayout.swift",
+                    "tests/ui/screen_gallery/captureScreen.swift",
                 ])
                 .arg("-o")
                 .arg(&output)

@@ -15,9 +15,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "07D2BB0F090E851073F18D03"
-               BuildableName = "Layout.xctest"
-               BlueprintName = "Layout"
-               ReferencedContainer = "container:Layout.xcodeproj">
+               BuildableName = "UITests.xctest"
+               BlueprintName = "UITests"
+               ReferencedContainer = "container:UITests.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -33,9 +33,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "07D2BB0F090E851073F18D03"
-               BuildableName = "Layout.xctest"
-               BlueprintName = "Layout"
-               ReferencedContainer = "container:Layout.xcodeproj">
+               BuildableName = "UITests.xctest"
+               BlueprintName = "UITests"
+               ReferencedContainer = "container:UITests.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>

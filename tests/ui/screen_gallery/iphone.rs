@@ -15,13 +15,12 @@ fn gallery() -> io::Result<()> {
         Some("devices") => Some("testDevices"),
         Some("chatgpt") => Some("testChatGPT"),
         Some("conversation_json") => Some("testConversationJSON"),
-        Some("onboarding" | "startup") => None,
+        Some("onboarding" | "startup" | "markdown") => None,
         Some("desktop_permissions") => return Ok(()),
         Some(other) => return Err(io::Error::other(format!("Unknown gallery screen: {other}"))),
     };
-    let simulator = super::super::simulator::Simulator::new(Some(
-        "com.apple.CoreSimulator.SimRuntime.iOS-26-5",
-    ));
+    let simulator =
+        super::super::simulator::Simulator::new("com.apple.CoreSimulator.SimRuntime.iOS-26-5");
     simulator.set_gallery_appearance();
     let home = simulator.home("com.iamnoah.agent");
     mock_service::start_with_workspace(
@@ -33,9 +32,29 @@ fn gallery() -> io::Result<()> {
     let selection = home.join("Library/Application Support/Agent/client/selection.json");
     fs::copy(&selection, home.join("gallery-selection.json"))?;
     let mut captured = true;
-    let scoped_launch = matches!(selected.as_deref(), Some("onboarding" | "startup"));
+    let scoped_launch = matches!(
+        selected.as_deref(),
+        Some("onboarding" | "startup" | "markdown")
+    );
     if !scoped_launch {
         captured = simulator.check("Gallery", method);
+        simulator.stop();
+    }
+    if selected.is_none() || selected.as_deref() == Some("markdown") {
+        let markdown = home.join("markdown");
+        mock_service::start_with_workspace(
+            &markdown,
+            super::markdown::message,
+            super::conversation::respond,
+            Some(workspace::fixture(reply)),
+        )?;
+        fs::copy(markdown.join("service.json"), home.join("service.json"))?;
+        fs::copy(
+            markdown.join("Library/Application Support/Agent/client/selection.json"),
+            &selection,
+        )?;
+        simulator.launch();
+        captured &= simulator.check("MarkdownScreens", None);
         simulator.stop();
     }
     if selected.is_none() || selected.as_deref() == Some("onboarding") {
@@ -62,7 +81,7 @@ fn gallery() -> io::Result<()> {
         .home("com.iamnoah.agent.layout-tests.xctrunner")
         .join("Documents/gallery");
     let mut failures = missing_reference_captures(
-        Path::new("tests/screen_gallery/references/iphone"),
+        Path::new("tests/ui/screen_gallery/references/iphone"),
         &docs,
         selected.as_deref(),
     )?;

@@ -32,7 +32,7 @@ For a new screen, create its directory under `references/<platform>/` first. For
 
 ```sh
 cp target/screen-gallery/macos/linked_devices/mixed_access.png \
-   tests/screen_gallery/references/macos/linked_devices/mixed_access.png
+   tests/ui/screen_gallery/references/macos/linked_devices/mixed_access.png
 ```
 
 Rerun the screen to check that it matches the new reference.
@@ -48,6 +48,7 @@ Rerun the screen to check that it matches the new reference.
 | Conversation settings | Model, reasoning effort, default devices |
 | Devices | Paired peer, rename, revoke confirmation, manual pairing |
 | ChatGPT | Signed out, signed in, sign-out confirmation |
+| Markdown | Line breaks, inline code, indentation, and the end of a long JSON string after scrolling |
 | Conversation JSON | Saved conversation, empty OpenAI events |
 | Desktop permissions (Mac) | Accessibility and screen recording status, capture action |
 

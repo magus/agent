@@ -66,18 +66,11 @@ pub(super) fn start_with_workspace(
     let document_dir = store.conversation_dir(&id)?;
     let document = Conversation {
         id: id.clone(),
-        entry_list: if fixture.is_some() {
-            view(&Target {
-                id: endpoint.id(),
-                name: endpoint.name.clone(),
-            })
-            .entry_list
-        } else {
-            vec![Entry::text(
-                "Agent",
-                format!("{}END_MARKER", "long JSON string ".repeat(100)),
-            )]
-        },
+        entry_list: view(&Target {
+            id: endpoint.id(),
+            name: endpoint.name.clone(),
+        })
+        .entry_list,
         ..Default::default()
     };
     document.save(&document_dir)?;

@@ -19,14 +19,14 @@ impl Drop for Simulator {
 }
 
 impl Simulator {
-    pub(super) fn new(runtime: Option<&str>) -> Self {
+    pub(super) fn new(runtime: &str) -> Self {
         let output = simctl()
             .args([
                 "create",
                 "Agent UI tests",
                 "com.apple.CoreSimulator.SimDeviceType.iPhone-17e",
             ])
-            .args(runtime)
+            .arg(runtime)
             .output()
             .unwrap();
         assert!(
@@ -115,7 +115,7 @@ impl Simulator {
     pub(super) fn check(&self, class: &str, method: Option<&str>) -> bool {
         let destination = format!("id={}", self.0);
         let only = format!(
-            "-only-testing:Layout/{class}{}",
+            "-only-testing:UITests/{class}{}",
             method.map(|m| format!("/{m}")).unwrap_or_default()
         );
         let result = Command::new("xcodebuild")
@@ -126,19 +126,15 @@ impl Simulator {
             .args([
                 "test",
                 "-project",
-                "tests/layout/Layout.xcodeproj",
+                "tests/ui/UITests.xcodeproj",
                 "-scheme",
-                "Layout",
+                "UITests",
                 "-destination",
                 &destination,
                 "-parallel-testing-enabled",
                 "NO",
                 "-derivedDataPath",
-                if class == "Layout" {
-                    ".build/layout-xctest"
-                } else {
-                    ".build/xctest-Gallery"
-                },
+                ".build/xctest-Gallery",
                 &only,
             ])
             .status()

@@ -4,6 +4,7 @@ use std::{fs, io, path::Path, process::Command};
 mod conversation;
 mod iphone;
 mod linked_devices;
+mod markdown;
 mod screens;
 mod workspace;
 
@@ -38,7 +39,11 @@ fn capture_window(
     let home = mac_ui::Home::new()?;
     mock_service::start_with_workspace(
         &home.0,
-        conversation::saved,
+        if screen == "markdown" {
+            markdown::message
+        } else {
+            conversation::saved
+        },
         conversation::respond,
         Some(fixture),
     )?;
@@ -53,7 +58,7 @@ fn capture_window(
     let preferences = home.0.join("Library/Preferences");
     fs::create_dir_all(&preferences)?;
     fs::copy(
-        "tests/screen_gallery/macos.plist",
+        "tests/ui/screen_gallery/macos.plist",
         preferences.join("com.iamnoah.agent.plist"),
     )?;
 
@@ -81,7 +86,7 @@ fn compare(platform: &str, screen: &str, state: &str) -> io::Result<()> {
     let binary = COMPARATOR.get_or_init(|| {
         let path = output.join("compare");
         let result = Command::new("swiftc")
-            .args(["-O", "tests/screen_gallery/compare.swift", "-o"])
+            .args(["-O", "tests/ui/screen_gallery/compare.swift", "-o"])
             .arg(&path)
             .status()
             .expect("launch swiftc");

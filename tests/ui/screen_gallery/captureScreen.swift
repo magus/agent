@@ -10,7 +10,7 @@ func captureScreen() async throws {
     check(AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString,
                                        AXValueCreate(.cgSize, &size)!), "size gallery window")
     let steps = Array(CommandLine.arguments.dropFirst(5))
-    var confirmationTitle: String?
+    var expectedImageText: String?
     for index in stride(from: 0, to: steps.count, by: 2) {
         let title = steps[index + 1]
         switch steps[index] {
@@ -49,6 +49,13 @@ func captureScreen() async throws {
         case "click":
             let item = waitFor(title) { labels($0).contains(title) && role($0) != "AXStaticText" }
             check(AXUIElementPerformAction(item, kAXPressAction as CFString), "press " + title)
+        case "scroll right":
+            let bar = waitFor("horizontal JSON scrollbar") {
+                role($0) == "AXScrollBar" && attribute($0, kAXOrientationAttribute) as? String == "AXHorizontalOrientation"
+            }
+            check(AXUIElementSetAttributeValue(bar, kAXValueAttribute as CFString, 1 as CFNumber),
+                  "scroll JSON to the end")
+            expectedImageText = title
         case "search":
             menu("Find…")
             let field = waitFor("focused search") { role($0) == "AXTextField" && labels($0).contains("Search titles") }
@@ -66,7 +73,7 @@ func captureScreen() async throws {
         case "visible": visible(title)
         case "confirmation":
             visible(title)
-            confirmationTitle = title
+            expectedImageText = title
         default: fail("Unknown gallery step: " + steps[index])
         }
     }
@@ -115,7 +122,7 @@ func captureScreen() async throws {
         fail("Could not locate the sheet containing the secret key")
     }
 
-    if let confirmationTitle {
+    if let expectedImageText {
         let request = VNRecognizeTextRequest()
         request.recognitionLanguages = ["en-US"]
         let handler = VNImageRequestHandler(url: path)
@@ -123,8 +130,8 @@ func captureScreen() async throws {
 
         // A confirmation title can wrap across lines in the saved image.
         let lines = request.results?.compactMap { $0.topCandidates(1).first?.string } ?? []
-        guard lines.joined(separator: " ").contains(confirmationTitle) else {
-            fail("Captured screenshot is missing confirmation: " + confirmationTitle)
+        guard lines.joined(separator: " ").contains(expectedImageText) else {
+            fail("Captured screenshot is missing text: " + expectedImageText)
         }
     }
 }

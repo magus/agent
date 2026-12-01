@@ -24,16 +24,17 @@ through `Agent.app/Contents/MacOS/agent --help`.
 
 ```sh
 npm --prefix assets/markdown ci --ignore-scripts
-npm --prefix assets/markdown test
+cargo test --test markdown
 ```
 
-These check formatting, unsafe content, and incremental parsing. Test selection, scrolling, and
-appearance in the native apps as well.
+These check formatting, unsafe content, and incremental parsing. The Markdown gallery captures
+line breaks, code indentation, and horizontal scrolling in the native apps.
 
 ## Chat regression checks
 
 Run `cargo test --lib service::mac_ui` for the Mac UI scenarios or
-`cargo test --lib service::simulator_ui::layout` for the iPhone simulator. Both run in
+`AGENT_GALLERY_SCREEN=markdown cargo test --lib screen_gallery` for the Mac and iPhone
+simulator Markdown captures. Both run in
 `cargo test --workspace`. See the [test instructions](../../README.md#tests) for prerequisites.
 
 ## iPhone Simulator

@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "esbuild renderer.js --bundle --format=iife --target=safari18 --outfile=../../.build/markdown/renderer.js",
-    "test": "node --test renderer.test.js"
+    "test": "node --test"
   },
   "dependencies": {
     "@pierre/highlights": "0.5.2",

@@ -13,6 +13,10 @@ name = "agent_client"
 path = "src/agent/lib.rs"
 crate-type = ["staticlib", "rlib"]
 
+[[test]]
+name = "markdown"
+path = "assets/markdown/renderer.test.rs"
+
 [dependencies]
 base64 = "0.22"
 jsonwebtoken = "9.3"

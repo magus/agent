@@ -92,6 +92,20 @@ pub(super) const SECTIONS: &[(&str, &[Flow])] = &[
                 ],
             ),
             (
+                "markdown",
+                "Read formatted Markdown",
+                &[
+                    &[(
+                        "markdown/formatting",
+                        "Line breaks, inline code, and indentation in a saved reply.",
+                    )],
+                    &[(
+                        "markdown/json_end",
+                        "Scroll to the last word of the saved JSON string.",
+                    )],
+                ],
+            ),
+            (
                 "tool-result",
                 "Inspect a tool result",
                 &[

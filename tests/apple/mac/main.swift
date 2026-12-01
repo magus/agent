@@ -84,11 +84,6 @@ case "switch_service":
     press(CommandLine.arguments[3])
     windowCount("Conversation JSON", 0)
     visible("Second chat reply")
-case "layout":
-    visible("Example chat")
-    menu("Conversation JSON")
-    _ = waitFor("JSON containing END_MARKER") { labels($0).contains { $0.contains("END_MARKER") } }
-    try await checkRendererLayout(page: URL(fileURLWithPath: CommandLine.arguments[3]), script: URL(fileURLWithPath:"tests/layout/layout.js"))
 case "stop":
     visible("First reply")
     menu("Stop Response")

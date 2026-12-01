@@ -106,17 +106,16 @@ the normal timestamp service. See [Apple packaging](packaging/apple/README.md) f
 Cargo requests only the platforms a test uses. The builder verifies and reuses each signed app
 when its inputs match. Mac and simulator builds share the renderer and icon and can compile
 in parallel. Mac UI tests launch isolated instances
-against loopback services. Tests that use keyboard focus take turns. The simulator layout check
-installs Agent on a disposable iPhone and opens the conversation JSON viewer with XCTest.
+against loopback services. Tests that use keyboard focus take turns. The gallery uses XCTest on a disposable iPhone simulator.
 The saved-conversation integration test starts its own real service and reads a saved reply.
 
-Review the Mac and iPhone [screen gallery](tests/screen_gallery/README.md) after a UI change.
+Review the Mac and iPhone [screen gallery](tests/ui/screen_gallery/README.md) after a UI change.
 
 To run one scenario:
 
 ```sh
 cargo test --lib service::mac_ui::startup_error -- --exact
-cargo test --lib service::simulator_ui::layout -- --exact
+AGENT_GALLERY_SCREEN=markdown cargo test --lib screen_gallery
 cargo test --lib service::saved_conversation_test::saved_conversation -- --exact
 ```
 

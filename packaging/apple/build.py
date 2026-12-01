@@ -288,7 +288,7 @@ def prepare_renderer(resource_dir):
         shutil.copytree(
             source_dir,
             package,
-            ignore=shutil.ignore_patterns("node_modules", "fixtures", "*.test.js", "index.html", "style.css", ".DS_Store"),
+            ignore=shutil.ignore_patterns("node_modules", "fixtures", "*.test.*", "index.html", "style.css", ".DS_Store"),
         )
         source_list = [path for path in package.rglob("*") if path.is_file()]
         key = build_inputs.fingerprint(source_list, settings=settings, root=package)

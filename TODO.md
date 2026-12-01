@@ -1,5 +1,13 @@
 # TODO
 
+- Make the full test suite reliable. Run `cargo test --workspace` repeatedly on the same
+  revision with normal parallelism. Record each intermittent failure, including failures that
+  pass on rerun. Find and fix each cause. Verify four consecutive full-suite passes without retries.
+  Known examples:
+  - iPhone `workspace/denied`: the gray drag handle above “Link workspace” sometimes disappears.
+  - Mac `chatgpt/sign_out_confirmation`: the Cancel button’s focus ring sometimes disappears.
+
+
 - Native UI follow-ups
   - On a Mac where Agent has never requested desktop access, confirm Request Access lists Agent
     in each macOS privacy pane.
