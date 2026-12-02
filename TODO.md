@@ -34,6 +34,9 @@
 
 ## features
 
+- [Workspace clients](docs/plans/workspace-clients/README.md). Pair clients with a workspace
+  and choose which devices each client can use.
+
 - [Workspace files](docs/plans/file-transfer/README.md#proposed-workspace-files): upload on one
   device and download later on another, including saving to Files on iPhone.
 
