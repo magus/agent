@@ -1,0 +1,31 @@
+{
+  "name": "agent-screen-gallery",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prebuild": "esbuild src/boardLayout.test.mjs --bundle --platform=node --outfile=dist/boardLayout.test.cjs && node --test dist/boardLayout.test.cjs",
+    "build": "tsc --noEmit && esbuild src/main.tsx --bundle --minify --format=iife --outfile=dist/viewer.js && tailwindcss -i src/theme.css -o dist/viewer.css --minify"
+  },
+  "dependencies": {
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cmdk": "^1.1.1",
+    "d3-selection": "^3.0.1",
+    "d3-zoom": "^3.0.1",
+    "lucide-react": "^1.84.0",
+    "radix-ui": "^1.8.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "@types/d3-selection": "^3.0.13",
+    "@types/d3-zoom": "^3.0.9",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3"
+  }
+}

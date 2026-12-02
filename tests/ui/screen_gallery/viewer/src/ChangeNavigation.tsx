@@ -1,0 +1,83 @@
+import { ChevronLeft, ChevronRight } from "lucide-react"
+import { Button } from "./ui/button"
+import type { Card } from "./boardLayout"
+
+type Props = {
+  changes: Card[]
+  max_count?: number
+  selected: Card | null
+  visit: (card: Card) => void
+  inComparison?: boolean
+}
+export function ChangeNavigation(props: Props) {
+  const count = props.changes.length
+  const max_count = props.max_count ?? count
+  const arrow_visibility = count ? undefined : "invisible"
+  const { previous, current, next, position } = changePosition(props.changes, props.selected)
+  const counter = `${position} / ${count}`
+  const inspectingMatch = props.selected?.capture.status === "matched"
+  const counterColor = inspectingMatch ? "text-muted-foreground" : "text-change"
+  return (
+    <nav
+      aria-label="Changes"
+      className="relative flex shrink-0 items-center text-xs whitespace-nowrap tabular-nums"
+    >
+      <Button
+        className={arrow_visibility}
+        variant="ghost"
+        size="icon"
+        aria-label="Previous change"
+        aria-keyshortcuts="ArrowLeft"
+        disabled={!previous}
+        onClick={() => props.visit(previous)}
+      >
+        <ChevronLeft />
+      </Button>
+      <div className="grid text-center font-semibold [&>*]:col-start-1 [&>*]:row-start-1">
+        <span aria-hidden="true" className="invisible px-1.5">
+          {max_count} / {max_count}
+        </span>
+        {count > 0 && props.inComparison && (
+          <span className="px-1.5 text-change">{counter}</span>
+        )}
+        {count > 0 && !props.inComparison && (
+          <button
+            type="button"
+            onClick={() => props.visit(current)}
+            aria-label={`Focus change ${position} of ${count}`}
+            className={`cursor-pointer rounded px-1.5 py-1 focus-visible:outline-2 ${counterColor}`}
+          >
+            {counter}
+          </button>
+        )}
+      </div>
+      <Button
+        className={arrow_visibility}
+        variant="ghost"
+        size="icon"
+        aria-label="Next change"
+        aria-keyshortcuts="ArrowRight"
+        disabled={!next}
+        onClick={() => props.visit(next)}
+      >
+        <ChevronRight />
+      </Button>
+      {!count && (
+        <span className="absolute inset-0 grid place-items-center text-muted-foreground">
+          No changes
+        </span>
+      )}
+    </nav>
+  )
+}
+
+export function changePosition(change_list: Card[], selected: Card | null) {
+  const index = change_list.findIndex((card) => card.id === selected?.id)
+  const position = Math.max(0, index) + 1
+  return {
+    position,
+    previous: change_list[index - 1],
+    current: change_list[position - 1],
+    next: change_list[index + 1],
+  }
+}

@@ -1,0 +1,333 @@
+import { select } from "d3-selection"
+import { zoom, zoomIdentity, type ZoomTransform } from "d3-zoom"
+import { caption_line_height, type Board, type Card, type Rect, type ScreenState } from "./boardLayout"
+import type { CaptureImages } from "./CaptureImages"
+
+type Options = {
+  images: CaptureImages
+  canvas: HTMLCanvasElement
+  toolbar: HTMLElement
+  board: Board
+  selected: Card | null
+  open: (card: Card) => void
+}
+type CameraMove = { timing: Animation; from: ZoomTransform; to: ZoomTransform }
+
+export function boardCamera(options: Options) {
+  const { canvas, toolbar, board } = options
+  const ctx = canvas.getContext("2d")!
+  const surface = select(canvas)
+  let transform = zoomIdentity
+  let frame = 0
+  let disposed = false
+  let width = 0
+  let height = 0
+  let selected = options.selected
+  let framing: "capture" | "pair" = "pair"
+  const changes = board.cards.filter((card) => card.capture.status !== "matched")
+  const markerByCard = new Map<Card, Rect>()
+  let fitted = true
+  let applying_fit = false
+  let move: CameraMove | null = null
+
+  function invalidate() {
+    if (!frame && !disposed) frame = requestAnimationFrame(draw)
+  }
+  function draw() {
+    frame = 0
+    if (!width || !height) return
+    if (move) advanceMove(move)
+    const ratio = canvas.width / width
+    const k = transform.k
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+    ctx.clearRect(0, 0, width, height)
+    ctx.translate(transform.x, transform.y)
+    ctx.scale(k, k)
+    ctx.textBaseline = "top"
+    ctx.imageSmoothingQuality = "high"
+    for (const panel of board.panels) {
+      ctx.fillStyle = "#22262d"
+      ctx.fillRect(panel.x, panel.y, panel.width, panel.height)
+    }
+    for (const h of board.headings) {
+      const size = h.section ? Math.max(118, 12 / k) : 60
+      ctx.font = `600 ${size}px system-ui`
+      ctx.fillStyle = h.section ? "#e6f0ff" : "#eef0f2"
+      ctx.fillText(h.text, h.x, h.y)
+    }
+    markerByCard.clear()
+    for (const state of board.state_list) {
+      if (isVisible(state)) drawState(state)
+    }
+  }
+
+  function isVisible(rect: Rect) {
+    return (
+      transform.applyX(rect.x) <= width &&
+      transform.applyY(rect.y) <= height &&
+      transform.applyX(rect.x + rect.width) >= 0 &&
+      transform.applyY(rect.y + rect.height) >= 0
+    )
+  }
+
+  function drawState(state: ScreenState) {
+    const scale = transform.k
+    const is_selected = selected?.capture.key === state.key
+    const has_changes = state.card_list.some((card) => card.capture.status !== "matched")
+    ctx.fillStyle = is_selected ? "#303b49" : "#2c3037"
+    ctx.beginPath()
+    ctx.roundRect(state.x, state.y, state.width, state.height, 18)
+    ctx.fill()
+
+    if (is_selected) {
+      ctx.fillStyle = "#344e6b"
+      ctx.beginPath()
+      ctx.roundRect(state.x, state.y, state.width, state.header_height, [18, 18, 0, 0])
+      ctx.fill()
+    }
+    if (has_changes || is_selected) {
+      ctx.beginPath()
+      ctx.roundRect(state.x, state.y, state.width, state.height, 18)
+      ctx.strokeStyle = has_changes ? "#ffc268" : "#90baff"
+      ctx.lineWidth = 2.5 / scale
+      ctx.stroke()
+    }
+
+    ctx.fillStyle = "#f5f7fa"
+    ctx.font = `700 ${Math.min(48, Math.max(36, 21 / scale))}px system-ui`
+    ctx.fillText(state.label, state.x + 24, state.y + 22, state.width - 48)
+
+    ctx.font = `${Math.min(30, Math.max(23, 13 / scale))}px system-ui`
+    ctx.fillStyle = "#bfcad5"
+    let baseline = state.y + 74
+    for (const line of state.caption_lines) {
+      ctx.fillText(line, state.x + 24, baseline)
+      baseline += caption_line_height
+    }
+
+    for (const card of state.card_list) {
+      if (isVisible(card.frame)) drawCapture(card, state)
+    }
+  }
+
+  function drawCapture(card: Card, state: ScreenState) {
+    const scale = transform.k
+    const source = card.capture.current ?? card.capture.reference
+    const drawn = source && options.images.draw({
+      context: ctx,
+      path: source.path,
+      bounds: card,
+      pixel_scale: scale * (canvas.width / width),
+    })
+    if (!drawn) {
+      ctx.fillStyle = "#37393e"
+      ctx.fillRect(card.x, card.y, card.width, card.height)
+    }
+
+    const change_number = changes.indexOf(card) + 1
+    const overview = scale < 0.24
+    let label = card.platform
+    if (card.capture.status === "missing_capture") label += " · Capture failed"
+    if (change_number && !overview) label += " · Change " + change_number + " ›"
+
+    const font_size = Math.min(34, Math.max(22, 12 / scale))
+    ctx.font = `600 ${font_size}px system-ui`
+    const badge = {
+      x: card.x,
+      y: card.frame.y + 4,
+      width: ctx.measureText(label).width + 26,
+      height: 44,
+    }
+    const mac = card.capture.platform === "macos"
+    ctx.fillStyle = mac ? "#374858" : "#494052"
+    if (change_number) ctx.fillStyle = "#ffc268"
+    ctx.beginPath()
+    ctx.roundRect(badge.x, badge.y, badge.width, badge.height, 9)
+    ctx.fill()
+    ctx.fillStyle = change_number ? "#292013" : "#f2f4f8"
+    ctx.textBaseline = "middle"
+    ctx.fillText(label, badge.x + 13, badge.y + badge.height / 2)
+    ctx.textBaseline = "top"
+
+    if (!change_number) return
+    markerByCard.set(card, badge)
+    if (overview) {
+      ctx.font = `bold ${11 / scale}px system-ui`
+      const platform_number = card.platform + " · " + change_number
+      const available_width = state.width - 16 / scale
+      const fits = ctx.measureText(platform_number).width + 10 / scale <= available_width
+      const text = fits ? platform_number : String(change_number)
+      const marker_width = ctx.measureText(text).width + 10 / scale
+      const marker = {
+        x: Math.min(card.x, state.x + state.width - marker_width),
+        y: card.y,
+        width: marker_width,
+        height: 16 / scale,
+      }
+      ctx.fillStyle = "#ffc268"
+      ctx.beginPath()
+      ctx.roundRect(marker.x, marker.y, marker.width, marker.height, 3 / scale)
+      ctx.fill()
+      ctx.fillStyle = "#292013"
+      ctx.fillText(text, marker.x + 5 / scale, marker.y + 2 / scale)
+      markerByCard.set(card, marker)
+    }
+  }
+
+  const behavior = zoom<HTMLCanvasElement, unknown>()
+    .scaleExtent([0.008, 8])
+    .clickDistance(4)
+    .filter((event) => (event.type === "wheel" ? event.ctrlKey || event.metaKey : !event.button))
+    .on("start", (event) => {
+      if (event.sourceEvent && !applying_fit) stopMove()
+    })
+    .on("zoom", (event) => {
+      transform = event.transform
+      if (event.sourceEvent && !applying_fit) {
+        stopMove()
+        fitted = false
+      }
+      invalidate()
+    })
+  surface.call(behavior).on("dblclick.zoom", null)
+  function pan(event: WheelEvent) {
+    if (event.ctrlKey || event.metaKey) return
+    event.preventDefault()
+    stopMove()
+    fitted = false
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1
+    surface.call(
+      behavior.translateBy,
+      (-event.deltaX * unit) / transform.k,
+      (-event.deltaY * unit) / transform.k,
+    )
+  }
+  canvas.addEventListener("wheel", pan, { passive: false })
+  function hit(event: MouseEvent) {
+    const bounds = canvas.getBoundingClientRect()
+    const [x, y] = transform.invert([event.clientX - bounds.left, event.clientY - bounds.top])
+    const contains = (rect: Rect) =>
+      x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height
+    for (const [card, marker] of markerByCard) {
+      if (contains(marker)) return card
+    }
+    return board.cards.find(contains)
+  }
+  function click(event: MouseEvent) {
+    const card = hit(event)
+    if (card) options.open(card)
+  }
+  function updateCursor(event: MouseEvent) {
+    const card = hit(event)
+    if (!card) {
+      canvas.style.cursor = "grab"
+      return
+    }
+    const changed = card.capture.status !== "matched"
+    canvas.style.cursor = changed ? "pointer" : "zoom-in"
+  }
+  canvas.addEventListener("click", click)
+  canvas.addEventListener("mousemove", updateCursor)
+  function fit(card: Card | null, view: "capture" | "pair" = "pair") {
+    selected = card
+    framing = view
+    fitted = true
+    const to = fittedTransform()
+    if (move && sameTransform(move.to, to)) return
+    stopMove()
+
+    const reduced_motion = matchMedia("(prefers-reduced-motion: reduce)").matches
+    if (reduced_motion || sameTransform(transform, to)) {
+      applyFit(to)
+      return
+    }
+
+    // The browser supplies the eased progress. The canvas paints the camera at each step.
+    const timing = canvas.animate([], {
+      duration: 400,
+      easing: "cubic-bezier(0.2, 0.8, 0, 1)",
+      fill: "both",
+    })
+    move = { timing, from: transform, to }
+    invalidate()
+  }
+
+  function advanceMove(current: CameraMove) {
+    const { timing, from, to } = current
+    const progress = timing.effect!.getComputedTiming().progress ?? 0
+    if (progress === 1) {
+      stopMove()
+      applyFit(to)
+      return
+    }
+
+    const x = from.x + (to.x - from.x) * progress
+    const y = from.y + (to.y - from.y) * progress
+    const scale = from.k + (to.k - from.k) * progress
+    applyFit(zoomIdentity.translate(x, y).scale(scale))
+  }
+
+  function applyFit(camera: ZoomTransform) {
+    // D3 retains the wheel or touch event while its gesture is active.
+    applying_fit = true
+    surface.call(behavior.transform, camera)
+    applying_fit = false
+  }
+
+  function stopMove() {
+    move?.timing.cancel()
+    move = null
+  }
+
+  function fittedTransform() {
+    let bounds: Rect = selected?.frame ?? board.bounds
+    if (selected && framing === "pair") {
+      const key = selected.capture.key
+      bounds = board.state_list.find((state) => state.key === key) ?? selected.frame
+    }
+    const margin = 24
+    const toolbar_bottom = toolbar.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top
+    const top = toolbar_bottom + margin
+    const available_height = Math.max(1, height - top - margin)
+    const scale = Math.min(
+      (width - 2 * margin) / Math.max(1, bounds.width),
+      available_height / Math.max(1, bounds.height),
+      3,
+    )
+    return zoomIdentity
+      .translate(width / 2, top + available_height / 2)
+      .scale(Math.max(0.001, scale))
+      .translate(-bounds.x - bounds.width / 2, -bounds.y - bounds.height / 2)
+  }
+  options.images.addEventListener("load", invalidate)
+  const resize = new ResizeObserver(() => {
+    width = canvas.clientWidth
+    height = canvas.clientHeight
+    canvas.width = Math.round(width * devicePixelRatio)
+    canvas.height = Math.round(height * devicePixelRatio)
+    if (move) move.to = fittedTransform()
+    else if (fitted) applyFit(fittedTransform())
+    invalidate()
+  })
+  resize.observe(canvas)
+  resize.observe(toolbar, { box: "border-box" })
+  return {
+    fit,
+    hit,
+    dispose() {
+      disposed = true
+      stopMove()
+      cancelAnimationFrame(frame)
+      resize.disconnect()
+      surface.on(".zoom", null)
+      canvas.removeEventListener("wheel", pan)
+      canvas.removeEventListener("click", click)
+      canvas.removeEventListener("mousemove", updateCursor)
+      options.images.removeEventListener("load", invalidate)
+    },
+  }
+}
+
+function sameTransform(a: ZoomTransform, b: ZoomTransform) {
+  return a.x === b.x && a.y === b.y && a.k === b.k
+}

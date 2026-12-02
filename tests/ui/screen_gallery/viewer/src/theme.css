@@ -1,0 +1,81 @@
+@import "tailwindcss" source(none);
+@source "./";
+@custom-variant dark (&:is(.dark *));
+@theme {
+  --color-background: #18191b;
+  --color-foreground: #f2f3f4;
+  --color-popover: #25272a;
+  --color-popover-foreground: #f2f3f4;
+  --color-muted-foreground: #abb0b8;
+  --color-primary: #e8eaed;
+  --color-primary-foreground: #18191b;
+  --color-accent: #383b40;
+  --color-accent-foreground: #fff;
+  --color-secondary: #2d3035;
+  --color-secondary-foreground: #f2f3f4;
+  --color-border: #3c3f44;
+  --color-input: #46494f;
+  --color-change: #ffc268;
+  --color-ring: #aacbff;
+}
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+  body {
+    background: var(--color-background);
+    color: var(--color-foreground);
+    font-family: system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  button {
+    cursor: pointer;
+  }
+}
+.comparison-labels button[aria-pressed="true"],
+.comparison-labels[data-visible-side="before"] [data-side="before"],
+.comparison-labels[data-visible-side="after"] [data-side="after"] {
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+}
+.comparison-labels:not([data-visible-side="diff"]) .zoomed-diff {
+  display: none;
+}
+.wipe {
+  appearance: none;
+  position: absolute;
+  z-index: 1;
+  inset: 0 -16px;
+  width: calc(100% + 32px);
+  height: 100%;
+  opacity: 0;
+  cursor: ew-resize;
+}
+.wipe::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 32px;
+}
+.wipe::-moz-range-thumb {
+  width: 16px;
+  height: 32px;
+  border: 0;
+}
+@media (pointer: coarse) {
+  /* The handle takes one-finger drags. The image stays available for browser pinch zoom. */
+  .wipe {
+    pointer-events: none;
+    inset-inline: -24px;
+    width: calc(100% + 48px);
+  }
+  .wipe::-webkit-slider-thumb {
+    pointer-events: auto;
+    width: 32px;
+    height: 44px;
+  }
+  .wipe::-moz-range-thumb {
+    pointer-events: auto;
+    width: 32px;
+    height: 44px;
+  }
+}

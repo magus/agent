@@ -1,7 +1,8 @@
 # Screen gallery
 
-Run from the repository root on the Mac used to record the references. The terminal running
-Cargo needs Accessibility and Screen & System Audio Recording access to capture the Mac app.
+Run from the repository root on the Mac used to record the references. Cargo uses npm to build
+the local viewer. The terminal needs Accessibility and Screen & System Audio Recording access
+to capture the Mac app.
 
 ```sh
 cargo test --lib screen_gallery
@@ -14,18 +15,28 @@ To review one screen on both platforms, set its directory name as the filter.
 AGENT_GALLERY_SCREEN=linked_devices cargo test --lib screen_gallery
 ```
 
-The gallery groups scenarios under Workspace, Conversations, Devices, and ChatGPT.
-Choose a changed screen at the top to compare it, or choose a task from the directory.
-Close the comparison to return to the current screenshot. Previous and next links move between changes.
-Each scenario has a row per platform. Read steps from left to right. Alternatives stack in the
-same column. Captions describe the action or starting state of each independent capture.
-Edit `flows.rs` to place a capture in a scenario. The gallery lists captures from that run.
-Right-click an image to open it at full resolution. Changed captures have an amber outline.
-Click the outlined screenshot or **Compare changes** to open a full-screen comparison.
-Drag the divider, or click **Before** or **After** to see either capture in full.
-**Diff** fades unchanged pixels. The percentage beside it counts the pixels that exceeded
-the comparison tolerance. **Markers** outlines changed regions and is on by default.
-A missing reference fails the test and leaves the new capture available for review.
+The report opens from disk with all captures in view. Read each flow from left to right.
+Each state has one titled frame. Platform badges identify the Mac and iPhone captures stacked
+inside it. Variations appear below the main flow. To add a state, give it a short title and
+place it in a column in `flows.rs`. Add a note if the starting state or action needs explanation.
+
+Each screen appears once in the picker. Search by title, flow, platform, or note. Matching changes
+appear first. Choosing a state fits its whole frame and marks its title bar in blue.
+On the board, press ↑ or ↓ to visit screens. Within each flow, ↓ reads across one row before
+moving to the row below. Press ← or → to visit changes in the same order.
+Click an unchanged screenshot to inspect it on its own. Drag to pan, pinch to zoom,
+or use Ctrl and the mouse wheel. The board extends behind the toolbar. Press Escape or choose
+**Fit all** to fit the whole board below it. You can interrupt a move by panning or selecting
+another screen. With Reduce Motion enabled, the board moves immediately.
+Right-click a screenshot to open the original image.
+
+An orange border marks a state with changes. Each changed platform has a numbered orange badge.
+Click that badge or its image to open the comparison. Drag the divider or choose **Before** or
+**After**. On a phone, pinch the image to read small text. **Diff** fades matching pixels.
+The percentage shows how many pixels exceeded the
+comparison tolerance. **Markers** outlines changed regions. The arrows visit the next or
+previous change and keep your comparison settings. Choose **Close** to return to the same position and
+zoom on the board. A missing reference fails the test and leaves the new capture available.
 
 To accept a change, copy the exact image you reviewed to its matching reference path.
 For a new screen, create its directory under `references/<platform>/` first. For example:
@@ -64,14 +75,17 @@ bar, then deletes the simulator. Both platforms use sample data and a loopback s
 The Desktop Permissions window reads the Mac’s actual privacy settings. System Settings,
 the external login website, and the share destinations belong to the OS or another app.
 
-Mac sheets are cropped to their accessibility bounds. The Mac references use macOS 26.6.2 at 2×.
+Every Mac capture uses the full 1000 × 740 point window, including the background of any sheet.
+The Mac references use macOS 26.6.2 at 2× (2000 × 1480 pixels). The iPhone captures include
+the full simulator display. If a future scenario specifically tests another window size, name
+that size in the capture title or note.
 The comparator allows four sRGB levels per channel on Mac. It allows twelve at the outer two
 pixels and in the native empty-search sidebar, where the same glyph differed by eleven levels
 between captures. On the simulator, unchanged popover shadows varied by up to three levels per
 channel, which is the simulator tolerance. Both platforms require the same image dimensions.
 The iPhone invite fixture holds the status response for one second through initial sheet
-presentation. See the [iPhone invite TODO](../../TODO.md) to reproduce the issue with a fast reply.
+presentation. See the [iPhone invite TODO](../../../TODO.md) to reproduce the issue with a fast reply.
 The generated test secret is redacted within its text bounds. A Mac key can wrap onto two or
-three lines. The save-key test accepts either reviewed layout and compares the entire sheet.
-The countdown fixtures show the
-instant a request reaches zero, before the requesting app receives its next status update.
+three lines. The save-key test accepts either reviewed layout and compares the entire window.
+The countdown fixtures show the instant a request reaches zero, before the requesting app
+receives its next status update.

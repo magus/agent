@@ -18,16 +18,19 @@ class ScreenCapture: XCTestCase {
         try FileManager.default.createDirectory(at: group, withIntermediateDirectories: true)
         let path = group.appendingPathComponent(state + ".png")
         // A sheet can enter the accessibility tree while it is still sliding into place.
-        var screenshot = app.screenshot()
+        var screenshot = XCUIScreen.main.screenshot()
         var settled = false
         for _ in 0..<12 {
             Thread.sleep(forTimeInterval: 0.25)
-            let next = app.screenshot()
+            let next = XCUIScreen.main.screenshot()
             settled = next.pngRepresentation == screenshot.pngRepresentation
             screenshot = next
             if settled { break }
         }
         XCTAssertTrue(settled, "The screen kept changing: " + screen + "/" + state)
+        let display = try XCTUnwrap(screenshot.image.cgImage)
+        XCTAssertEqual(display.width, 1170, "Expected the full iPhone 17e display")
+        XCTAssertEqual(display.height, 2532, "Expected the full iPhone 17e display")
         if state == "save_key" {
             let key = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9A-F-]{72}")).firstMatch
             XCTAssertTrue(key.exists)
@@ -175,6 +178,11 @@ final class Gallery: ScreenCapture {
         try save("chatgpt", "signed_out", showing: "Continue with ChatGPT")
         app.buttons["Done"].tap()
         settings("Workspace ba96300a")
+        // The signed-in workspace supplies model options when it finishes connecting.
+        let selectedModel = NSPredicate(format: "label == %@ AND value == %@", "Model", "gpt-5")
+        XCTAssertTrue(app.buttons.matching(selectedModel).firstMatch.waitForExistence(timeout: 15))
+        app.terminate()
+        app.launch()
         XCTAssertTrue(app.staticTexts["Second chat reply"].firstMatch.waitForExistence(timeout: 15))
         settings("ChatGPT account…")
         try save("chatgpt", "signed_in", showing: "Signed in as, studio@example.test")

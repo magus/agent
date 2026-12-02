@@ -5,10 +5,8 @@ import Vision
 @MainActor
 func captureScreen() async throws {
     visible(CommandLine.arguments[4])
-    let window = windows().first!
-    var size = CGSize(width: 1000, height: 740)
-    check(AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString,
-                                       AXValueCreate(.cgSize, &size)!), "size gallery window")
+    let gallerySize = CGSize(width: 1000, height: 740)
+    _ = try await sizeGalleryWindow(to: gallerySize)
     let steps = Array(CommandLine.arguments.dropFirst(5))
     var expectedImageText: String?
     for index in stride(from: 0, to: steps.count, by: 2) {
@@ -50,6 +48,7 @@ func captureScreen() async throws {
             let item = waitFor(title) { labels($0).contains(title) && role($0) != "AXStaticText" }
             check(AXUIElementPerformAction(item, kAXPressAction as CFString), "press " + title)
         case "scroll right":
+            _ = try await sizeGalleryWindow(to: gallerySize)
             let bar = waitFor("horizontal JSON scrollbar") {
                 role($0) == "AXScrollBar" && attribute($0, kAXOrientationAttribute) as? String == "AXHorizontalOrientation"
             }
@@ -77,12 +76,20 @@ func captureScreen() async throws {
         default: fail("Unknown gallery step: " + steps[index])
         }
     }
-    // Let transient scroll bars fade after opening or expanding content.
+    let window = try await sizeGalleryWindow(to: gallerySize)
+    // Wait for the window to finish resizing and for transient scroll bars to fade.
     try await Task.sleep(for: .milliseconds(1500))
+    guard let windowFrame = frame(window), windowFrame.size == gallerySize else {
+        fail("Expected a full 1000 × 740 pt gallery window")
+    }
     let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-    guard let target = info.first(where: {
-        $0[kCGWindowOwnerPID as String] as? Int32 == pid && $0[kCGWindowLayer as String] as? Int == 0
-    }), let id = target[kCGWindowNumber as String] as? Int else { fail("Missing gallery window") }
+    guard let target = info.first(where: { item in
+        guard item[kCGWindowOwnerPID as String] as? Int32 == pid,
+              item[kCGWindowLayer as String] as? Int == 0,
+              let bounds = item[kCGWindowBounds as String] as? [String: CGFloat],
+              let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { return false }
+        return rect == windowFrame
+    }), let id = target[kCGWindowNumber as String] as? Int else { fail("Missing full gallery window at \(windowFrame)") }
     let capture = Process()
     capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
     capture.arguments = ["-x", "-o", "-l", String(id), CommandLine.arguments[3]]
@@ -90,36 +97,36 @@ func captureScreen() async throws {
     capture.waitUntilExit()
     guard capture.terminationStatus == 0 else { fail("Window capture failed") }
     let path = URL(fileURLWithPath: CommandLine.arguments[3])
-    let redactKey = path.lastPathComponent == "save_key.png"
-    if let sheet = windows().flatMap(elements).first(where: { role($0) == "AXSheet" }),
-       let sheetFrame = frame(sheet),
-       let windowFrame = frame(window),
-       windowFrame.contains(sheetFrame) {
-        let bitmap = NSBitmapImageRep(data: try Data(contentsOf: path))!
-        let scale = CGFloat(bitmap.pixelsWide) / windowFrame.width
-        let region = sheetFrame.offsetBy(dx: -windowFrame.minX, dy: -windowFrame.minY)
-            .applying(CGAffineTransform(scaleX: scale, y: scale))
-        let cropped = bitmap.cgImage!.cropping(to: region.integral)!
-        var result = cropped
-        if redactKey {
-            let key = waitFor("generated secret key") { labels($0).contains(where: { $0.range(of: "^[0-9A-F-]{72}$", options: .regularExpression) != nil }) }
-            guard let bounds = frame(key) else { fail("Missing secret key bounds") }
-            let redaction = CGRect(x: (bounds.minX - sheetFrame.minX) * scale,
-                                   y: (sheetFrame.maxY - bounds.maxY) * scale,
-                                   width: (sheetFrame.width - 2 * (bounds.minX - sheetFrame.minX)) * scale,
-                                   height: bounds.height * scale)
-            let context = CGContext(data: nil, width: cropped.width, height: cropped.height,
-                                    bitsPerComponent: 8, bytesPerRow: cropped.width * 4,
-                                    space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            context.draw(cropped, in: CGRect(x: 0, y: 0, width: cropped.width, height: cropped.height))
-            context.setFillColor(CGColor(gray: 0.4, alpha: 1))
-            context.fill(redaction.integral)
-            result = context.makeImage()!
+    guard let bitmap = NSBitmapImageRep(data: try Data(contentsOf: path)),
+          bitmap.pixelsWide == Int(gallerySize.width) * 2,
+          bitmap.pixelsHigh == Int(gallerySize.height) * 2 else {
+        fail("Expected the full window at 2× (2000 × 1480 pixels)")
+    }
+    if path.lastPathComponent == "save_key.png" {
+        let key = waitFor("generated secret key") {
+            labels($0).contains(where: { $0.range(of: "^[0-9A-F-]{72}$", options: .regularExpression) != nil })
         }
-        try NSBitmapImageRep(cgImage: result).representation(using: .png, properties: [:])!.write(to: path)
-    } else if redactKey {
-        fail("Could not locate the sheet containing the secret key")
+        guard let sheet = elements(window).first(where: { role($0) == "AXSheet" }),
+              let sheetFrame = frame(sheet), let bounds = frame(key),
+              sheetFrame.contains(bounds), windowFrame.contains(sheetFrame) else {
+            fail("Could not locate the secret key in the captured window")
+        }
+
+        // Cover the full key row. Keep every other part of the window visible.
+        let scale = CGFloat(bitmap.pixelsWide) / windowFrame.width
+        let row = CGRect(x: (bounds.minX - windowFrame.minX) * scale,
+                         y: (windowFrame.maxY - bounds.maxY) * scale,
+                         width: (sheetFrame.width - 2 * (bounds.minX - sheetFrame.minX)) * scale,
+                         height: bounds.height * scale)
+        let context = CGContext(data: nil, width: bitmap.pixelsWide, height: bitmap.pixelsHigh,
+                                bitsPerComponent: 8, bytesPerRow: bitmap.pixelsWide * 4,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.draw(bitmap.cgImage!, in: CGRect(x: 0, y: 0, width: bitmap.pixelsWide, height: bitmap.pixelsHigh))
+        context.setFillColor(CGColor(gray: 0.4, alpha: 1))
+        context.fill(row.integral)
+        let result = NSBitmapImageRep(cgImage: context.makeImage()!)
+        try result.representation(using: .png, properties: [:])!.write(to: path)
     }
 
     if let expectedImageText {
@@ -134,4 +141,22 @@ func captureScreen() async throws {
             fail("Captured screenshot is missing text: " + expectedImageText)
         }
     }
+}
+
+@MainActor
+private func sizeGalleryWindow(to size: CGSize) async throws -> AXUIElement {
+    let list = windows()
+    let main = list.first { attribute($0, kAXMainAttribute) as? Bool == true }
+    guard let window = main ?? list.first else { fail("Missing Agent window") }
+    if frame(window)?.size == size { return window }
+
+    var requestedSize = size
+    let value = AXValueCreate(.cgSize, &requestedSize)!
+    check(AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, value), "resize gallery window")
+    let deadline = Date().addingTimeInterval(5)
+    while frame(window)?.size != size {
+        if Date() >= deadline { fail("Window did not resize to \(size), got \(String(describing: frame(window)))") }
+        try await Task.sleep(for: .milliseconds(50))
+    }
+    return window
 }
