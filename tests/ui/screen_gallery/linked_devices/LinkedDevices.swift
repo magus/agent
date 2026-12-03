@@ -2,7 +2,7 @@ import XCTest
 
 extension Gallery {
     @MainActor
-    func linkedDevices() throws {
+    func linked_devices() throws {
         settings("Workspace…")
         try linked("mixed_access")
         app.buttons["Back"].tap()

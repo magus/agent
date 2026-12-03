@@ -1,4 +1,4 @@
-import { imageUrlOptions } from './imageUrlOptions.js';
+import { image_url_options } from './image_url_options.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -28,7 +28,7 @@ test('renders the shared formatting fixture with semantic structure', () => {
 });
 
 test('untrusted markdown cannot insert executable HTML or load remote images', () => {
-  const renderer = createHtmlRenderer({ ...imageUrlOptions([]), controls: false });
+  const renderer = createHtmlRenderer({ ...image_url_options([]), controls: false });
   const source = '<script>alert(1)</script>\n\n[bad](javascript:alert(1))\n\n![pixel](https://example.com/track)';
   const html = renderer.render(source, false).html;
   assert.doesNotMatch(html, /<script|javascript:|<img/i);
@@ -54,7 +54,7 @@ test('incremental parsing matches a completed render', () => {
 test('only embeds search images selected by the reply', () => {
   const image = 'https://example.com/bridge.jpg';
   const unused = 'https://example.com/unused.jpg';
-  const renderer = createHtmlRenderer(imageUrlOptions([image, unused]));
+  const renderer = createHtmlRenderer(image_url_options([image, unused]));
   try {
     const link = renderer.render(`[Photo](${image})`, false).html;
     assert.ok(link.includes(`href="${image}"`));

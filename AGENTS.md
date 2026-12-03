@@ -11,6 +11,11 @@ Backward compatibility is not required during early development. Remove unused f
 paths rather than preserving them for older builds. Preserve user data unless a change requires an
 explicit reset. Compatibility becomes a requirement only when explicitly agreed.
 
+## Naming
+
+Use snake_case for project-owned functions, methods, parameters, variables, and fields.
+Use PascalCase for types and React components. Preserve names required by external APIs.
+
 ## Product simplicity
 
 Start with the simplest flow that serves the user's task. Reuse an existing entry point when it

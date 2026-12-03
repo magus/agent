@@ -39,12 +39,12 @@ type Layout = {
 }
 export type Board = Layout & { cards: Card[] }
 
-export function boardLayout(report: Report, aspect = 1.65): Board {
+export function board_layout(report: Report, aspect = 1.65): Board {
   const portrait = aspect < 1
   const groups: Layout[] = []
   const assigned = new Set<string>()
   for (const [title, flows] of report.sections) {
-    const group = sectionLayout({ section: title, flows, captures: report.captures, portrait })
+    const group = section_layout({ section: title, flows, captures: report.captures, portrait })
     if (!group.state_list.length) continue
     groups.push(group)
     for (const state of group.state_list) {
@@ -58,7 +58,7 @@ export function boardLayout(report: Report, aspect = 1.65): Board {
   }
   if (other.size)
     groups.push(
-      sectionLayout({
+      section_layout({
         section: "Other",
         flows: [...other.values()],
         captures: report.captures,
@@ -67,9 +67,9 @@ export function boardLayout(report: Report, aspect = 1.65): Board {
     )
 
   // Move whole sections so the overview fits the viewport.
-  const board = emptyBoard()
+  const board = empty_board()
   const order = [...groups].sort((a, b) => b.bounds.height - a.bounds.height)
-  let bestArea = Infinity
+  let best_area = Infinity
   let best = new Map<Layout, { x: number; y: number }>()
   for (let columns = 1; columns <= groups.length; columns++) {
     const lanes = Array.from({ length: columns }, () => ({
@@ -86,8 +86,8 @@ export function boardLayout(report: Report, aspect = 1.65): Board {
     const width = lanes.reduce((sum, lane) => sum + lane.width + 180, -180)
     const height = Math.max(...lanes.map((lane) => lane.height)) - 180
     const area = Math.max(width / aspect, height) ** 2
-    if (area >= bestArea) continue
-    bestArea = area
+    if (area >= best_area) continue
+    best_area = area
     best = new Map()
     let x = 0
     for (const lane of lanes) {
@@ -104,7 +104,7 @@ export function boardLayout(report: Report, aspect = 1.65): Board {
   return { ...board, cards: board.state_list.flatMap((state) => state.card_list) }
 }
 
-function emptyBoard(): Layout {
+function empty_board(): Layout {
   return { bounds: { x: 0, y: 0, width: 0, height: 0 }, state_list: [], headings: [], panels: [] }
 }
 
@@ -124,14 +124,14 @@ function place(parent: Layout, child: Layout, offset: { x: number; y: number }) 
 
 type Section = { section: string; flows: Flow[]; captures: Report["captures"]; portrait: boolean }
 
-function sectionLayout(options: Section) {
+function section_layout(options: Section) {
   const { section, flows, captures } = options
-  const group = emptyBoard()
+  const group = empty_board()
   group.headings.push({ x: 0, y: 0, text: section, section: true })
   let left = 0
   let top = options.portrait ? 560 : 220
   for (const [, title, columns] of flows) {
-    const flow = flowLayout(columns, captures, section + " / " + title)
+    const flow = flow_layout(columns, captures, section + " / " + title)
     if (!flow.state_list.length) continue
     flow.panels.push(flow.bounds)
     flow.headings.push({ x: 48, y: 40, text: title, section: false })
@@ -142,8 +142,8 @@ function sectionLayout(options: Section) {
   return group
 }
 
-function flowLayout(columns: Column[], captures: Report["captures"], group: string) {
-  const flow = emptyBoard()
+function flow_layout(columns: Column[], captures: Report["captures"], group: string) {
+  const flow = empty_board()
   const measure = document.createElement("canvas").getContext("2d")!
   measure.font = "30px system-ui"
   const states_by_variant = new Map<number, ScreenState[]>()
@@ -187,7 +187,7 @@ function flowLayout(columns: Column[], captures: Report["captures"], group: stri
         card.y = top + 60
         top += card.frame.height
       }
-      const caption_lines = wrapCaption(note, { measure, width: width - 48 })
+      const caption_lines = wrap_caption(note, { measure, width: width - 48 })
       const header_height = 76 + caption_lines.length * caption_line_height
       const height = top
       const state = { key, label, header_height, caption_lines, card_list, x: left, y: 0, width, height }
@@ -221,7 +221,7 @@ function flowLayout(columns: Column[], captures: Report["captures"], group: stri
 
 type CaptionLayout = { measure: CanvasRenderingContext2D; width: number }
 
-function wrapCaption(text: string, layout: CaptionLayout): string[] {
+function wrap_caption(text: string, layout: CaptionLayout): string[] {
   if (!text) return []
   const lines: string[] = []
   let line = ""

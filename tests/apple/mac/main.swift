@@ -10,30 +10,30 @@ AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBool
 let scenario = CommandLine.arguments[2]
 switch scenario {
 case "gallery":
-    try await captureScreen()
+    try await capture_screen()
 case "isolated":
     visible(CommandLine.arguments[3])
     guard !windows().flatMap(elements).flatMap(labels).contains(CommandLine.arguments[4]) else {
         fail("A conversation from the other app instance appeared")
     }
 case "read":
-    _ = waitFor(CommandLine.arguments[3]) { labels($0).contains(CommandLine.arguments[3]) }
+    _ = wait_for(CommandLine.arguments[3]) { labels($0).contains(CommandLine.arguments[3]) }
 case "press_read":
-    let button = waitFor(CommandLine.arguments[3]) { labels($0).contains(CommandLine.arguments[3]) }
+    let button = wait_for(CommandLine.arguments[3]) { labels($0).contains(CommandLine.arguments[3]) }
     check(AXUIElementPerformAction(button, kAXPressAction as CFString), "press button")
-    _ = waitFor(CommandLine.arguments[4]) { labels($0).contains(CommandLine.arguments[4]) }
+    _ = wait_for(CommandLine.arguments[4]) { labels($0).contains(CommandLine.arguments[4]) }
 case "long_history":
     let deadline = Date().addingTimeInterval(15)
     var found = false
     repeat {
         let tree = windows().flatMap(elements)
-        let webAreas = tree.filter { role($0) == "AXWebArea" }
-        guard webAreas.count < 16 else { fail("Created \(webAreas.count) renderers while opening long history") }
-        found = webAreas.contains { area in
+        let web_areas = tree.filter { role($0) == "AXWebArea" }
+        guard web_areas.count < 16 else { fail("Created \(web_areas.count) renderers while opening long history") }
+        found = web_areas.contains { area in
             guard let window = attribute(area, kAXWindowAttribute),
-                  let areaFrame = frame(area),
-                  let windowFrame = frame(window as! AXUIElement),
-                  areaFrame.intersects(windowFrame) else { return false }
+                  let area_frame = frame(area),
+                  let window_frame = frame(window as! AXUIElement),
+                  area_frame.intersects(window_frame) else { return false }
             return elements(area).contains { labels($0).contains("Latest fixture reply") }
         }
         if found { break }
@@ -46,7 +46,7 @@ case "find":
     let close = attribute(window, kAXCloseButtonAttribute) as! AXUIElement
     check(AXUIElementPerformAction(close, kAXPressAction as CFString), "close chat")
     menu("Find…")
-    _ = waitFor("focused search field") { element in
+    _ = wait_for("focused search field") { element in
         role(element) == "AXTextField" && labels(element).contains("Search titles") && attribute(element, kAXFocusedAttribute) as? Bool == true
     }
     let text = Array("reviewcheck".utf16)
@@ -60,7 +60,7 @@ case "rename_peer":
     visible("Example chat")
     menu("Devices…")
     press("Rename Office Mac")
-    let field = waitFor("Device name") { role($0) == "AXTextField" && labels($0).contains("Device name") }
+    let field = wait_for("Device name") { role($0) == "AXTextField" && labels($0).contains("Device name") }
     check(AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue), "focus device name")
     check(AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, "Studio" as CFString), "rename device")
     check(AXUIElementPerformAction(field, kAXConfirmAction as CFString), "confirm device name")
@@ -75,14 +75,14 @@ case "connection_error":
 case "switch_service":
     visible("Example chat")
     menu("Conversation JSON")
-    windowCount("Conversation JSON", 1)
+    window_count("Conversation JSON", 1)
     row("Second chat")
     visible("Second chat reply")
     menu("Conversation JSON")
-    windowCount("Conversation JSON", 2)
+    window_count("Conversation JSON", 2)
     menu("Workspace…")
     press(CommandLine.arguments[3])
-    windowCount("Conversation JSON", 0)
+    window_count("Conversation JSON", 0)
     visible("Second chat reply")
 case "stop":
     visible("First reply")
@@ -105,8 +105,8 @@ case "chat_error":
     menu("New Conversation")
     banner(CommandLine.arguments[3])
 case "startup_error":
-    _ = waitFor("Agent couldn’t start") { labels($0).contains("Agent couldn’t start") }
-    _ = waitFor("Try Again") { labels($0).contains("Try Again") }
+    _ = wait_for("Agent couldn’t start") { labels($0).contains("Agent couldn’t start") }
+    _ = wait_for("Try Again") { labels($0).contains("Try Again") }
     let diagnostic = windows().flatMap(elements).flatMap(labels)
     guard !diagnostic.contains(where: { $0.contains("couldn’t be saved") || $0.contains("Not a directory") || $0.contains("os error") }) else {
         fail("A startup diagnostic appeared in the window")
@@ -118,7 +118,7 @@ default:
 func windows() -> [AXUIElement] {
     attribute(app, kAXWindowsAttribute) as? [AXUIElement] ?? []
 }
-func waitFor(_ description: String, matching: (AXUIElement) -> Bool) -> AXUIElement {
+func wait_for(_ description: String, matching: (AXUIElement) -> Bool) -> AXUIElement {
     let deadline = Date().addingTimeInterval(15)
     var visible = [String]()
     repeat {
@@ -173,25 +173,25 @@ func menu(_ title: String) {
 }
 
 func press(_ title: String) {
-    let item = waitFor(title) { labels($0).contains(title) && role($0) == "AXButton" }
+    let item = wait_for(title) { labels($0).contains(title) && role($0) == "AXButton" }
     check(AXUIElementPerformAction(item, kAXPressAction as CFString), "press \(title)")
 }
 
 func row(_ title: String) {
-    let item = waitFor(title) { role($0) == "AXRow" && elements($0).contains { labels($0).contains(title) } }
+    let item = wait_for(title) { role($0) == "AXRow" && elements($0).contains { labels($0).contains(title) } }
     check(AXUIElementSetAttributeValue(item, kAXSelectedAttribute as CFString, kCFBooleanTrue), "select \(title)")
 }
 
-func windowCount(_ title: String, _ count: Int) {
-    _ = waitFor("\(count) windows titled \(title)") { _ in windows().filter { labels($0).contains(title) }.count == count }
+func window_count(_ title: String, _ count: Int) {
+    _ = wait_for("\(count) windows titled \(title)") { _ in windows().filter { labels($0).contains(title) }.count == count }
 }
 
 func visible(_ title: String) {
-    _ = waitFor(title) { labels($0).contains(title) }
+    _ = wait_for(title) { labels($0).contains(title) }
 }
 
 func banner(_ text: String) {
-    let element = waitFor(text) { labels($0).contains(text) }
+    let element = wait_for(text) { labels($0).contains(text) }
     guard let rect = frame(element),
           let parent = attribute(element, kAXWindowAttribute),
           let window = frame(parent as! AXUIElement) else { fail("Banner has no frame") }

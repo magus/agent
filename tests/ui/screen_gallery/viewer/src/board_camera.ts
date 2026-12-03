@@ -1,6 +1,6 @@
 import { select } from "d3-selection"
 import { zoom, zoomIdentity, type ZoomTransform } from "d3-zoom"
-import { caption_line_height, type Board, type Card, type Rect, type ScreenState } from "./boardLayout"
+import { caption_line_height, type Board, type Card, type Rect, type ScreenState } from "./board_layout"
 import type { CaptureImages } from "./CaptureImages"
 
 type Options = {
@@ -13,7 +13,7 @@ type Options = {
 }
 type CameraMove = { timing: Animation; from: ZoomTransform; to: ZoomTransform }
 
-export function boardCamera(options: Options) {
+export function board_camera(options: Options) {
   const { canvas, toolbar, board } = options
   const ctx = canvas.getContext("2d")!
   const surface = select(canvas)
@@ -25,7 +25,7 @@ export function boardCamera(options: Options) {
   let selected = options.selected
   let framing: "capture" | "pair" = "pair"
   const changes = board.cards.filter((card) => card.capture.status !== "matched")
-  const markerByCard = new Map<Card, Rect>()
+  const marker_by_card = new Map<Card, Rect>()
   let fitted = true
   let applying_fit = false
   let move: CameraMove | null = null
@@ -36,7 +36,7 @@ export function boardCamera(options: Options) {
   function draw() {
     frame = 0
     if (!width || !height) return
-    if (move) advanceMove(move)
+    if (move) advance_move(move)
     const ratio = canvas.width / width
     const k = transform.k
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
@@ -55,13 +55,13 @@ export function boardCamera(options: Options) {
       ctx.fillStyle = h.section ? "#e6f0ff" : "#eef0f2"
       ctx.fillText(h.text, h.x, h.y)
     }
-    markerByCard.clear()
+    marker_by_card.clear()
     for (const state of board.state_list) {
-      if (isVisible(state)) drawState(state)
+      if (is_visible(state)) draw_state(state)
     }
   }
 
-  function isVisible(rect: Rect) {
+  function is_visible(rect: Rect) {
     return (
       transform.applyX(rect.x) <= width &&
       transform.applyY(rect.y) <= height &&
@@ -70,7 +70,7 @@ export function boardCamera(options: Options) {
     )
   }
 
-  function drawState(state: ScreenState) {
+  function draw_state(state: ScreenState) {
     const scale = transform.k
     const is_selected = selected?.capture.key === state.key
     const has_changes = state.card_list.some((card) => card.capture.status !== "matched")
@@ -106,11 +106,11 @@ export function boardCamera(options: Options) {
     }
 
     for (const card of state.card_list) {
-      if (isVisible(card.frame)) drawCapture(card, state)
+      if (is_visible(card.frame)) draw_capture(card, state)
     }
   }
 
-  function drawCapture(card: Card, state: ScreenState) {
+  function draw_capture(card: Card, state: ScreenState) {
     const scale = transform.k
     const source = card.capture.current ?? card.capture.reference
     const drawn = source && options.images.draw({
@@ -150,7 +150,7 @@ export function boardCamera(options: Options) {
     ctx.textBaseline = "top"
 
     if (!change_number) return
-    markerByCard.set(card, badge)
+    marker_by_card.set(card, badge)
     if (overview) {
       ctx.font = `bold ${11 / scale}px system-ui`
       const platform_number = card.platform + " · " + change_number
@@ -170,7 +170,7 @@ export function boardCamera(options: Options) {
       ctx.fill()
       ctx.fillStyle = "#292013"
       ctx.fillText(text, marker.x + 5 / scale, marker.y + 2 / scale)
-      markerByCard.set(card, marker)
+      marker_by_card.set(card, marker)
     }
   }
 
@@ -179,12 +179,12 @@ export function boardCamera(options: Options) {
     .clickDistance(4)
     .filter((event) => (event.type === "wheel" ? event.ctrlKey || event.metaKey : !event.button))
     .on("start", (event) => {
-      if (event.sourceEvent && !applying_fit) stopMove()
+      if (event.sourceEvent && !applying_fit) stop_move()
     })
     .on("zoom", (event) => {
       transform = event.transform
       if (event.sourceEvent && !applying_fit) {
-        stopMove()
+        stop_move()
         fitted = false
       }
       invalidate()
@@ -193,7 +193,7 @@ export function boardCamera(options: Options) {
   function pan(event: WheelEvent) {
     if (event.ctrlKey || event.metaKey) return
     event.preventDefault()
-    stopMove()
+    stop_move()
     fitted = false
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1
     surface.call(
@@ -208,7 +208,7 @@ export function boardCamera(options: Options) {
     const [x, y] = transform.invert([event.clientX - bounds.left, event.clientY - bounds.top])
     const contains = (rect: Rect) =>
       x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height
-    for (const [card, marker] of markerByCard) {
+    for (const [card, marker] of marker_by_card) {
       if (contains(marker)) return card
     }
     return board.cards.find(contains)
@@ -217,7 +217,7 @@ export function boardCamera(options: Options) {
     const card = hit(event)
     if (card) options.open(card)
   }
-  function updateCursor(event: MouseEvent) {
+  function update_cursor(event: MouseEvent) {
     const card = hit(event)
     if (!card) {
       canvas.style.cursor = "grab"
@@ -227,18 +227,18 @@ export function boardCamera(options: Options) {
     canvas.style.cursor = changed ? "pointer" : "zoom-in"
   }
   canvas.addEventListener("click", click)
-  canvas.addEventListener("mousemove", updateCursor)
+  canvas.addEventListener("mousemove", update_cursor)
   function fit(card: Card | null, view: "capture" | "pair" = "pair") {
     selected = card
     framing = view
     fitted = true
-    const to = fittedTransform()
-    if (move && sameTransform(move.to, to)) return
-    stopMove()
+    const to = fitted_transform()
+    if (move && same_transform(move.to, to)) return
+    stop_move()
 
     const reduced_motion = matchMedia("(prefers-reduced-motion: reduce)").matches
-    if (reduced_motion || sameTransform(transform, to)) {
-      applyFit(to)
+    if (reduced_motion || same_transform(transform, to)) {
+      apply_fit(to)
       return
     }
 
@@ -252,34 +252,34 @@ export function boardCamera(options: Options) {
     invalidate()
   }
 
-  function advanceMove(current: CameraMove) {
+  function advance_move(current: CameraMove) {
     const { timing, from, to } = current
     const progress = timing.effect!.getComputedTiming().progress ?? 0
     if (progress === 1) {
-      stopMove()
-      applyFit(to)
+      stop_move()
+      apply_fit(to)
       return
     }
 
     const x = from.x + (to.x - from.x) * progress
     const y = from.y + (to.y - from.y) * progress
     const scale = from.k + (to.k - from.k) * progress
-    applyFit(zoomIdentity.translate(x, y).scale(scale))
+    apply_fit(zoomIdentity.translate(x, y).scale(scale))
   }
 
-  function applyFit(camera: ZoomTransform) {
+  function apply_fit(camera: ZoomTransform) {
     // D3 retains the wheel or touch event while its gesture is active.
     applying_fit = true
     surface.call(behavior.transform, camera)
     applying_fit = false
   }
 
-  function stopMove() {
+  function stop_move() {
     move?.timing.cancel()
     move = null
   }
 
-  function fittedTransform() {
+  function fitted_transform() {
     let bounds: Rect = selected?.frame ?? board.bounds
     if (selected && framing === "pair") {
       const key = selected.capture.key
@@ -305,8 +305,8 @@ export function boardCamera(options: Options) {
     height = canvas.clientHeight
     canvas.width = Math.round(width * devicePixelRatio)
     canvas.height = Math.round(height * devicePixelRatio)
-    if (move) move.to = fittedTransform()
-    else if (fitted) applyFit(fittedTransform())
+    if (move) move.to = fitted_transform()
+    else if (fitted) apply_fit(fitted_transform())
     invalidate()
   })
   resize.observe(canvas)
@@ -316,18 +316,18 @@ export function boardCamera(options: Options) {
     hit,
     dispose() {
       disposed = true
-      stopMove()
+      stop_move()
       cancelAnimationFrame(frame)
       resize.disconnect()
       surface.on(".zoom", null)
       canvas.removeEventListener("wheel", pan)
       canvas.removeEventListener("click", click)
-      canvas.removeEventListener("mousemove", updateCursor)
+      canvas.removeEventListener("mousemove", update_cursor)
       options.images.removeEventListener("load", invalidate)
     },
   }
 }
 
-function sameTransform(a: ZoomTransform, b: ZoomTransform) {
+function same_transform(a: ZoomTransform, b: ZoomTransform) {
   return a.x === b.x && a.y === b.y && a.k === b.k
 }

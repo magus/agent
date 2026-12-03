@@ -4,7 +4,7 @@ import { Button } from "./ui/button"
 type Props = {
   split: number
   diff: boolean
-  showSplit: (value: number) => void
+  show_split: (value: number) => void
 }
 
 export function ComparisonLabels(props: Props) {
@@ -20,7 +20,7 @@ export function ComparisonLabels(props: Props) {
       const { scale, offsetLeft, offsetTop, width, height } = viewport!
       if (scale <= 1.01) {
         row.removeAttribute("style")
-        delete row.dataset.visibleSide
+        row.removeAttribute("data-visible-side")
         return
       }
 
@@ -43,7 +43,7 @@ export function ComparisonLabels(props: Props) {
       if (props.diff) side = "diff"
       else if (divider >= right) side = "before"
       else if (divider <= left) side = "after"
-      row.dataset.visibleSide = side
+      row.setAttribute("data-visible-side", side)
     }
 
     position()
@@ -68,7 +68,7 @@ export function ComparisonLabels(props: Props) {
         size="sm"
         data-side="before"
         aria-pressed={!props.diff && props.split === 100}
-        onClick={() => props.showSplit(100)}
+        onClick={() => props.show_split(100)}
       >
         Before
       </Button>
@@ -78,7 +78,7 @@ export function ComparisonLabels(props: Props) {
         size="sm"
         data-side="after"
         aria-pressed={!props.diff && props.split === 0}
-        onClick={() => props.showSplit(0)}
+        onClick={() => props.show_split(0)}
       >
         After
       </Button>

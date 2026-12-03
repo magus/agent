@@ -36,7 +36,7 @@ func pixels(_ url: URL) throws -> (width: Int, height: Int, bytes: [UInt8]) {
 
 typealias Pixels = (width: Int, height: Int, bytes: [UInt8])
 
-func compare(_ reference: URL, with new: Pixels, reportDifference: Bool) throws -> Bool {
+func compare(_ reference: URL, with new: Pixels, report_difference: Bool) throws -> Bool {
     guard files.fileExists(atPath: reference.path) else {
         print("Missing reference: " + name)
         return false
@@ -50,10 +50,10 @@ func compare(_ reference: URL, with new: Pixels, reportDifference: Bool) throws 
                                 bytesPerRow: width * 4, bitsPerPixel: 32)!
     let dest = diff.bitmapData!
     // Adjacent changed tiles share a marker. Keep its bounds tight to the changed pixels.
-    let tileSize = 32
-    let tileColumns = (width + tileSize - 1) / tileSize
-    let tileRows = (height + tileSize - 1) / tileSize
-    var tileBounds = Array(repeating: CGRect.null, count: tileColumns * tileRows)
+    let tile_size = 32
+    let tile_columns = (width + tile_size - 1) / tile_size
+    let tile_rows = (height + tile_size - 1) / tile_size
+    var tile_bounds = Array(repeating: CGRect.null, count: tile_columns * tile_rows)
     var count = 0
     for y in 0..<height {
         for x in 0..<width {
@@ -66,9 +66,9 @@ func compare(_ reference: URL, with new: Pixels, reportDifference: Bool) throws 
             let border = min(x, y, width - 1 - x, height - 1 - y) < 2
             // The native empty-search sidebar uses vibrancy. The same label varied by
             // eleven sRGB levels across unchanged captures of the regular app.
-            let searchSidebar = screen == "conversation" && state == "search" && x < width / 3
+            let search_sidebar = screen == "conversation" && state == "search" && x < width / 3
             // Simulator popover shadows varied by up to three levels on unchanged runs.
-            let tolerance = platform == "macos" ? (border || searchSidebar ? 12 : 4) : 3
+            let tolerance = platform == "macos" ? (border || search_sidebar ? 12 : 4) : 3
             let same = common && (0..<4).allSatisfy { channel in
                 abs(Int(old.bytes[a + channel]) - Int(new.bytes[b + channel])) <= tolerance
             }
@@ -77,9 +77,9 @@ func compare(_ reference: URL, with new: Pixels, reportDifference: Bool) throws 
                 for channel in 0..<3 { dest[target + channel] = gray }
             } else {
                 count += 1
-                if reportDifference {
-                    let tile = (y / tileSize) * tileColumns + x / tileSize
-                    tileBounds[tile] = tileBounds[tile].union(CGRect(x: x, y: y, width: 1, height: 1))
+                if report_difference {
+                    let tile = (y / tile_size) * tile_columns + x / tile_size
+                    tile_bounds[tile] = tile_bounds[tile].union(CGRect(x: x, y: y, width: 1, height: 1))
                 }
                 dest[target] = 230
                 dest[target + 1] = 0
@@ -89,22 +89,22 @@ func compare(_ reference: URL, with new: Pixels, reportDifference: Bool) throws 
         }
     }
     if count == 0 { return true }
-    if !reportDifference { return false }
+    if !report_difference { return false }
     try diff.representation(using: .png, properties: [:])!.write(to: difference, options: .atomic)
     var regions: [[Int]] = []
-    for tile in tileBounds.indices where !tileBounds[tile].isNull {
+    for tile in tile_bounds.indices where !tile_bounds[tile].isNull {
         var pending = [tile]
-        var bounds = tileBounds[tile]
-        tileBounds[tile] = .null
+        var bounds = tile_bounds[tile]
+        tile_bounds[tile] = .null
         while let next = pending.popLast() {
-            let column = next % tileColumns
-            let row = next / tileColumns
-            for r in max(0, row - 1)...min(tileRows - 1, row + 1) {
-                for c in max(0, column - 1)...min(tileColumns - 1, column + 1) {
-                    let neighbor = r * tileColumns + c
-                    guard !tileBounds[neighbor].isNull else { continue }
-                    bounds = bounds.union(tileBounds[neighbor])
-                    tileBounds[neighbor] = .null
+            let column = next % tile_columns
+            let row = next / tile_columns
+            for r in max(0, row - 1)...min(tile_rows - 1, row + 1) {
+                for c in max(0, column - 1)...min(tile_columns - 1, column + 1) {
+                    let neighbor = r * tile_columns + c
+                    guard !tile_bounds[neighbor].isNull else { continue }
+                    bounds = bounds.union(tile_bounds[neighbor])
+                    tile_bounds[neighbor] = .null
                     pending.append(neighbor)
                 }
             }
@@ -127,11 +127,11 @@ for file in [difference, metadata] where files.fileExists(atPath: file.path) {
 let capture = try pixels(current)
 if platform == "macos" && screen == "workspace" && state == "save_key" {
     // A client-generated key can wrap across two or three lines.
-    let threeLines = reference.deletingPathExtension().appendingPathComponent("three_lines.png")
-    guard files.fileExists(atPath: reference.path), files.fileExists(atPath: threeLines.path) else {
+    let three_lines = reference.deletingPathExtension().appendingPathComponent("three_lines.png")
+    guard files.fileExists(atPath: reference.path), files.fileExists(atPath: three_lines.path) else {
         print("Missing reference for the two-line or three-line key: " + name)
         exit(1)
     }
-    if try compare(threeLines, with: capture, reportDifference: false) { exit(0) }
+    if try compare(three_lines, with: capture, report_difference: false) { exit(0) }
 }
-exit(try compare(reference, with: capture, reportDifference: true) ? 0 : 1)
+exit(try compare(reference, with: capture, report_difference: true) ? 0 : 1)

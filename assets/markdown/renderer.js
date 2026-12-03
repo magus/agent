@@ -1,4 +1,4 @@
-import { imageUrlOptions } from './imageUrlOptions.js';
+import { image_url_options } from './image_url_options.js';
 import { createDomRenderer } from '@pierre/words/html';
 import { createHighlightsPlugin } from '@pierre/words/highlights';
 import { pierreDark, pierreLight } from '@pierre/highlights/themes';
@@ -33,7 +33,7 @@ window.render_message = (update) => {
     renderer.configure({
       controls,
       lineNumbers: false,
-      ...imageUrlOptions(update.image_urls ?? []),
+      ...image_url_options(update.image_urls ?? []),
       plugins: { code: update.dark ? code_by_mode.dark : code_by_mode.light },
     });
     current_dark = update.dark;

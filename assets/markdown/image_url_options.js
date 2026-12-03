@@ -1,6 +1,6 @@
 import { defaultUrlTransform } from '@pierre/words/html';
 
-export function imageUrlOptions(image_urls) {
+export function image_url_options(image_urls) {
   const urls = new Set(image_urls.filter(url => url.startsWith('https://')));
   if (!urls.size) return { disallowedElements: ['img'] };
 

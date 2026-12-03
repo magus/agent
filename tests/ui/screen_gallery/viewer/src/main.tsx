@@ -1,10 +1,10 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { createRoot } from "react-dom/client"
-import { boardLayout, type Card, type Report } from "./boardLayout"
+import { board_layout, type Card, type Report } from "./board_layout"
 import { CaptureImages } from "./CaptureImages"
-import { boardCamera } from "./boardCamera"
-import { CaptureToolbar, pickerScreen } from "./CaptureToolbar"
-import { changePosition } from "./ChangeNavigation"
+import { board_camera } from "./board_camera"
+import { CaptureToolbar, picker_screen } from "./CaptureToolbar"
+import { change_position } from "./ChangeNavigation"
 import { Comparison } from "./Comparison"
 import {
   ContextMenu,
@@ -14,36 +14,36 @@ import {
 } from "./ui/context-menu"
 declare global {
   interface Window {
-    galleryReport: Report
+    gallery_report: Report
   }
 }
 
-const portraitQuery = window.matchMedia("(orientation: portrait)")
-function subscribeToOrientation(listener: () => void) {
-  portraitQuery.addEventListener("change", listener)
-  return () => portraitQuery.removeEventListener("change", listener)
+const portrait_query = window.matchMedia("(orientation: portrait)")
+function subscribe_to_orientation(listener: () => void) {
+  portrait_query.addEventListener("change", listener)
+  return () => portrait_query.removeEventListener("change", listener)
 }
 
-const images = new CaptureImages(window.galleryReport)
+const images = new CaptureImages(window.gallery_report)
 
 function Gallery() {
-  const portrait = useSyncExternalStore(subscribeToOrientation, () => portraitQuery.matches)
-  const board = useMemo(() => boardLayout(window.galleryReport, portrait ? 0.5 : 1.65), [portrait])
-  const screen_list = useMemo(() => board.state_list.map(pickerScreen), [board])
+  const portrait = useSyncExternalStore(subscribe_to_orientation, () => portrait_query.matches)
+  const board = useMemo(() => board_layout(window.gallery_report, portrait ? 0.5 : 1.65), [portrait])
+  const screen_list = useMemo(() => board.state_list.map(picker_screen), [board])
   const changes = board.cards.filter((card) => card.capture.status !== "matched")
   const canvas = useRef<HTMLCanvasElement>(null)
   const toolbar = useRef<HTMLElement>(null)
   const fit_button = useRef<HTMLButtonElement>(null)
-  const camera = useRef<ReturnType<typeof boardCamera> | null>(null)
+  const camera = useRef<ReturnType<typeof board_camera> | null>(null)
 
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [comparisonId, setComparisonId] = useState<string | null>(null)
-  const [original, setOriginal] = useState<string | null>(null)
-  const selected = board.cards.find((card) => card.id === selectedId) ?? null
-  const comparison = changes.find((card) => card.id === comparisonId)
+  const [selected_id, set_selected_id] = useState<string | null>(null)
+  const [comparison_id, set_comparison_id] = useState<string | null>(null)
+  const [original, set_original] = useState<string | null>(null)
+  const selected = board.cards.find((card) => card.id === selected_id) ?? null
+  const comparison = changes.find((card) => card.id === comparison_id)
 
   useLayoutEffect(() => {
-    camera.current = boardCamera({
+    camera.current = board_camera({
       canvas: canvas.current!,
       toolbar: toolbar.current!,
       board,
@@ -74,7 +74,7 @@ function Gallery() {
       return
     }
 
-    const { previous, next } = changePosition(changes, comparison ?? selected)
+    const { previous, next } = change_position(changes, comparison ?? selected)
     const change = event.key === "ArrowRight" ? next : previous
     if (!change) return
     event.preventDefault()
@@ -84,25 +84,25 @@ function Gallery() {
 
   useEffect(() => {
     // Let menus and dialogs handle Escape before moving focus to the toolbar.
-    function fitOnEscape(event: KeyboardEvent) {
+    function fit_on_escape(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.isComposing) return
       focus(null)
       fit_button.current?.focus({ preventScroll: true })
     }
     window.addEventListener("keydown", navigate)
-    window.addEventListener("keyup", fitOnEscape)
+    window.addEventListener("keyup", fit_on_escape)
     return () => {
       window.removeEventListener("keydown", navigate)
-      window.removeEventListener("keyup", fitOnEscape)
+      window.removeEventListener("keyup", fit_on_escape)
     }
   }, [])
 
-  function keepFitButtonFocus(event: Event) {
+  function keep_fit_button_focus(event: Event) {
     if (document.activeElement === fit_button.current) event.preventDefault()
   }
 
   function compare(card: Card) {
-    setComparisonId(card.id)
+    set_comparison_id(card.id)
   }
 
   function inspect(card: Card) {
@@ -111,7 +111,7 @@ function Gallery() {
   }
 
   function focus(card: Card | null, framing: "pair" | "capture" = "pair") {
-    setSelectedId(card?.id ?? null)
+    set_selected_id(card?.id ?? null)
     camera.current?.fit(card, framing)
     document.title = card ? card.label + " · Screen gallery" : "Agent · Screen gallery"
   }
@@ -125,7 +125,7 @@ function Gallery() {
         focus={focus}
         fit_button={fit_button}
         toolbar={toolbar}
-        onCloseAutoFocus={keepFitButtonFocus}
+        on_close_auto_focus={keep_fit_button_focus}
       />
       <ContextMenu>
         <ContextMenuTrigger asChild>
@@ -133,7 +133,7 @@ function Gallery() {
             onContextMenu={(event) => {
               const card = camera.current?.hit(event.nativeEvent)
               const image = card?.capture.current ?? card?.capture.reference
-              setOriginal(image?.path ?? null)
+              set_original(image?.path ?? null)
               if (!image) event.preventDefault()
             }}
             ref={canvas}
@@ -149,7 +149,7 @@ function Gallery() {
           />
         </ContextMenuTrigger>
         {original && (
-          <ContextMenuContent onCloseAutoFocus={keepFitButtonFocus}>
+          <ContextMenuContent onCloseAutoFocus={keep_fit_button_focus}>
             <ContextMenuItem asChild>
               <a href={original} target="_blank" rel="noreferrer">
                 Open original image
@@ -163,7 +163,7 @@ function Gallery() {
           card={comparison}
           changes={changes}
           visit={compare}
-          close={() => setComparisonId(null)}
+          close={() => set_comparison_id(null)}
         />
       )}
     </main>

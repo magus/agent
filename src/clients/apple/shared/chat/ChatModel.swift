@@ -136,7 +136,7 @@ final class ChatModel {
                 initialization_task = nil
                 return
             }
-            let has_pending_request = UserDefaults.agentPreferences.data(forKey: "pending_workspace_request") != nil
+            let has_pending_request = UserDefaults.agent_preferences.data(forKey: "pending_workspace_request") != nil
             if !service_host.isEmpty && sheet == nil && (workspace_link_id != nil || has_pending_request) {
                 sheet = .connection
             }

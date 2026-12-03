@@ -331,7 +331,7 @@ impl Mac {
             let status = Command::new("swiftc")
                 .args([
                     "tests/apple/mac/main.swift",
-                    "tests/ui/screen_gallery/captureScreen.swift",
+                    "tests/ui/screen_gallery/capture_screen.swift",
                 ])
                 .arg("-o")
                 .arg(&output)

@@ -4,17 +4,17 @@ import { Button } from "./ui/button"
 import { ChangeNavigation } from "./ChangeNavigation"
 import { ComparisonLabels } from "./ComparisonLabels"
 import { Checkbox } from "./ui/checkbox"
-import type { Card } from "./boardLayout"
+import type { Card } from "./board_layout"
 
 type Props = { card: Card; changes: Card[]; visit: (card: Card) => void; close: () => void }
 export function Comparison(props: Props) {
   const capture = props.card.capture
   const dialog = useRef<HTMLDialogElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
-  const [scale, setScale] = useState(0)
-  const [split, setSplit] = useState(50)
-  const [diff, setDiff] = useState(false)
-  const [markers, setMarkers] = useState(true)
+  const [scale, set_scale] = useState(0)
+  const [split, set_split] = useState(50)
+  const [diff, set_diff] = useState(false)
+  const [markers, set_markers] = useState(true)
   const width = Math.max(capture.current?.width ?? 0, capture.reference?.width ?? 0, 1)
   const height = Math.max(capture.current?.height ?? 0, capture.reference?.height ?? 0, 1)
   useLayoutEffect(() => {
@@ -26,20 +26,20 @@ export function Comparison(props: Props) {
 
   useLayoutEffect(() => {
     const box = viewport.current!
-    const resize = () => setScale(Math.min(box.clientWidth / width, box.clientHeight / height))
+    const resize = () => set_scale(Math.min(box.clientWidth / width, box.clientHeight / height))
     resize()
     const observer = new ResizeObserver(resize)
     observer.observe(box)
     return () => observer.disconnect()
   }, [width, height])
-  const canCompare = !!capture.current && !!capture.reference
-  const showDiff = diff && Boolean(capture.diff)
+  const can_compare = !!capture.current && !!capture.reference
+  const show_diff = diff && Boolean(capture.diff)
   const summary = capture.summary
   const percent = summary ? (100 * summary.count) / (summary.total || width * height) : 0
   const position = `calc(${split}% + ${(16 * split) / 100 - 8}px)`
-  function showSplit(value: number) {
-    setDiff(false)
-    setSplit(value)
+  function show_split(value: number) {
+    set_diff(false)
+    set_split(value)
   }
   return (
     <dialog
@@ -60,7 +60,7 @@ export function Comparison(props: Props) {
         <div className="col-span-full row-start-2 flex items-center gap-3 text-sm sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:border-r sm:pr-4">
           {capture.diff && (
             <label className="flex items-center gap-2">
-              <Checkbox checked={diff} onCheckedChange={(value) => setDiff(value === true)} />
+              <Checkbox checked={diff} onCheckedChange={(value) => set_diff(value === true)} />
               Diff
             </label>
           )}
@@ -71,16 +71,16 @@ export function Comparison(props: Props) {
           )}
           {!!summary?.regions?.length && (
             <label className="flex items-center gap-2">
-              <Checkbox checked={markers} onCheckedChange={(value) => setMarkers(value === true)} />
+              <Checkbox checked={markers} onCheckedChange={(value) => set_markers(value === true)} />
               Markers
             </label>
           )}
-          {!canCompare && <span>{capture.current ? "Missing reference" : "Capture failed"}</span>}
+          {!can_compare && <span>{capture.current ? "Missing reference" : "Capture failed"}</span>}
         </div>
         {props.changes.length > 1 && (
           <div className="col-start-2 row-start-1 sm:col-start-3">
             <ChangeNavigation
-              inComparison
+              in_comparison
               changes={props.changes}
               selected={props.card}
               visit={props.visit}
@@ -99,7 +99,7 @@ export function Comparison(props: Props) {
       </header>
       <div ref={viewport} className="mx-4 mt-12 mb-4 grid min-h-0 flex-1 place-items-center">
         <div className="relative" style={{ width: width * scale, height: height * scale }}>
-          {canCompare && <ComparisonLabels split={split} diff={showDiff} showSplit={showSplit} />}
+          {can_compare && <ComparisonLabels split={split} diff={show_diff} show_split={show_split} />}
           {[capture.reference, capture.current].map(
             (img, i) =>
               img && (
@@ -108,9 +108,9 @@ export function Comparison(props: Props) {
                   className="absolute inset-0"
                   style={{
                     clipPath:
-                      canCompare && i === 1
+                      can_compare && i === 1
                         ? `inset(0 0 0 clamp(0%, ${position}, 100%))`
-                        : canCompare
+                        : can_compare
                           ? `inset(0 calc(100% - clamp(0%, ${position}, 100%)) 0 0)`
                           : undefined,
                   }}
@@ -140,7 +140,7 @@ export function Comparison(props: Props) {
                 }}
               />
             ))}
-          {canCompare && !showDiff && (
+          {can_compare && !show_diff && (
             <>
               <input
                 className="wipe peer"
@@ -149,7 +149,7 @@ export function Comparison(props: Props) {
                 min="0"
                 max="100"
                 value={split}
-                onChange={(e) => showSplit(Number(e.target.value))}
+                onChange={(e) => show_split(Number(e.target.value))}
                 aria-label="Before and after divider"
               />
               <div

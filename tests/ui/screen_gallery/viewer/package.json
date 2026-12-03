@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "prebuild": "esbuild src/boardLayout.test.mjs --bundle --platform=node --outfile=dist/boardLayout.test.cjs && node --test dist/boardLayout.test.cjs",
+    "prebuild": "esbuild src/board_layout.test.mjs --bundle --platform=node --outfile=dist/board_layout.test.cjs && node --test dist/board_layout.test.cjs",
     "build": "tsc --noEmit && esbuild src/main.tsx --bundle --minify --format=iife --outfile=dist/viewer.js && tailwindcss -i src/theme.css -o dist/viewer.css --minify"
   },
   "dependencies": {

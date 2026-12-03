@@ -1,7 +1,7 @@
 struct DesktopRestartDelay {
     private var delay: Duration = .seconds(2)
 
-    mutating func next(afterRunningFor runtime: Duration?) -> Duration {
+    mutating func next(after_running_for runtime: Duration?) -> Duration {
         if let runtime, runtime > .seconds(30) {
             delay = .seconds(2)
         }

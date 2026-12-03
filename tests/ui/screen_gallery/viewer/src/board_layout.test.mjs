@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { boardLayout } from "./boardLayout.ts"
+import { board_layout } from "./board_layout.ts"
 
 test("each state keeps its Mac and iPhone together, including Startup error", () => {
   const states = [
@@ -20,7 +20,7 @@ test("each state keeps its Mac and iPhone together, including Startup error", ()
   // These states have no captions, so the layout does not measure text.
   globalThis.document = { createElement: () => ({ getContext: () => ({}) }) }
   const report = { sections: [["Workspace", [["onboarding", "Set up a workspace", [states]]]]], captures }
-  const board = boardLayout(report)
+  const board = board_layout(report)
   assert.deepEqual(board.state_list.map((state) => state.label), ["First launch", "Startup error"])
   for (const state of board.state_list) {
     const [mac, iphone] = state.card_list
@@ -52,7 +52,7 @@ test("navigation reads each row across before visiting the next row", () => {
   const expected = ["First launch", "Link workspace", "Use key", "Startup error", "Save key"]
 
   for (const aspect of [1.65, 0.5]) {
-    const board = boardLayout(report, aspect)
+    const board = board_layout(report, aspect)
     assert.deepEqual(board.state_list.map((state) => state.key), expected)
     assert.deepEqual(board.cards.map((card) => card.capture.key), expected)
   }

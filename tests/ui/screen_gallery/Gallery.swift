@@ -54,11 +54,11 @@ class ScreenCapture: XCTestCase {
 
 @MainActor
 final class LaunchScreens: ScreenCapture {
-    func testOnboarding() throws {
+    func test_onboarding() throws {
         try save("onboarding", "first_launch", showing: "Create workspace")
     }
 
-    func testStartup() throws {
+    func test_startup() throws {
         try save("startup", "error", showing: "Try Again")
     }
 }
@@ -86,7 +86,7 @@ final class Gallery: ScreenCapture {
         XCTAssertTrue(message.waitForExistence(timeout: 10))
     }
 
-    func testLinkedDevices() throws { try linkedDevices() }
+    func test_linked_devices() throws { try linked_devices() }
     func settings(_ item: String) {
         let button = app.buttons["Settings"].firstMatch
         XCTAssertTrue(button.exists || button.waitForExistence(timeout: 15))
@@ -94,7 +94,7 @@ final class Gallery: ScreenCapture {
         app.buttons[item].tap()
     }
 
-    func testWorkspace() throws {
+    func test_workspace() throws {
         settings("Workspace…")
         try save("workspace", "admin_review", showing: "Approve")
         app.buttons["Replace secret key"].tap()
@@ -137,7 +137,7 @@ final class Gallery: ScreenCapture {
         XCUIDevice.shared.system.open(URL(string: "agent-workspace://link/" + id)!)
     }
 
-    func testConversation() throws {
+    func test_conversation() throws {
         try save("conversation", "saved", showing: "The notes are ready.")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         try save("conversation", "list", showing: "Example chat")
@@ -153,13 +153,13 @@ final class Gallery: ScreenCapture {
         try save("conversation", "error", showing: "Couldn’t create the conversation.")
     }
 
-    func testConversationSettings() throws {
+    func test_conversation_settings() throws {
         settings("Conversation settings…")
         try save("conversation_settings", "defaults", showing: "Save")
         app.buttons["Cancel"].tap()
     }
 
-    func testDevices() throws {
+    func test_devices() throws {
         settings("Devices…")
         try save("devices", "paired", showing: "Office Mac")
         app.buttons["Pair manually"].tap()
@@ -173,14 +173,14 @@ final class Gallery: ScreenCapture {
         try save("devices", "revoke", showing: "Revoke access")
     }
 
-    func testChatGPT() throws {
+    func test_chatgpt() throws {
         settings("ChatGPT account…")
         try save("chatgpt", "signed_out", showing: "Continue with ChatGPT")
         app.buttons["Done"].tap()
         settings("Workspace ba96300a")
         // The signed-in workspace supplies model options when it finishes connecting.
-        let selectedModel = NSPredicate(format: "label == %@ AND value == %@", "Model", "gpt-5")
-        XCTAssertTrue(app.buttons.matching(selectedModel).firstMatch.waitForExistence(timeout: 15))
+        let selected_model = NSPredicate(format: "label == %@ AND value == %@", "Model", "gpt-5")
+        XCTAssertTrue(app.buttons.matching(selected_model).firstMatch.waitForExistence(timeout: 15))
         app.terminate()
         app.launch()
         XCTAssertTrue(app.staticTexts["Second chat reply"].firstMatch.waitForExistence(timeout: 15))
@@ -190,7 +190,7 @@ final class Gallery: ScreenCapture {
         try save("chatgpt", "sign_out_confirmation", showing: "Sign this workspace out of ChatGPT?")
     }
 
-    func testConversationJSON() throws {
+    func test_conversation_json() throws {
         settings("View conversation JSON…")
         let web = app.webViews.firstMatch
         XCTAssertTrue(web.waitForExistence(timeout: 10))
@@ -203,7 +203,7 @@ final class Gallery: ScreenCapture {
 
 @MainActor
 final class MarkdownScreens: ScreenCapture {
-    func testMarkdown() throws {
+    func test_markdown() throws {
         let row = app.buttons["Example chat"].firstMatch
         if row.waitForExistence(timeout: 2) && row.isHittable { row.tap() }
         let text = app.descendants(matching: .any).matching(NSPredicate(
@@ -217,16 +217,16 @@ final class MarkdownScreens: ScreenCapture {
         let web = app.webViews.firstMatch
         XCTAssertTrue(web.waitForExistence(timeout: 10))
 
-        var reachedEnd = false
+        var reached_end = false
         for _ in 0..<8 {
             web.swipeLeft()
             let request = VNRecognizeTextRequest()
             try VNImageRequestHandler(data: web.screenshot().pngRepresentation).perform([request])
             let lines = request.results?.compactMap { $0.topCandidates(1).first?.string } ?? []
-            reachedEnd = lines.contains { $0.contains("COMPASS") }
-            if reachedEnd { break }
+            reached_end = lines.contains { $0.contains("COMPASS") }
+            if reached_end { break }
         }
-        XCTAssertTrue(reachedEnd, "The last word should be visible")
+        XCTAssertTrue(reached_end, "The last word should be visible")
 
         // The last word can appear before the scroll view reaches its right edge.
         web.swipeLeft()

@@ -8,13 +8,13 @@ fn gallery() -> io::Result<()> {
     let selected = std::env::var("AGENT_GALLERY_SCREEN").ok();
     let method = match selected.as_deref() {
         None => None,
-        Some("linked_devices") => Some("testLinkedDevices"),
-        Some("workspace") => Some("testWorkspace"),
-        Some("conversation") => Some("testConversation"),
-        Some("conversation_settings") => Some("testConversationSettings"),
-        Some("devices") => Some("testDevices"),
-        Some("chatgpt") => Some("testChatGPT"),
-        Some("conversation_json") => Some("testConversationJSON"),
+        Some("linked_devices") => Some("test_linked_devices"),
+        Some("workspace") => Some("test_workspace"),
+        Some("conversation") => Some("test_conversation"),
+        Some("conversation_settings") => Some("test_conversation_settings"),
+        Some("devices") => Some("test_devices"),
+        Some("chatgpt") => Some("test_chatgpt"),
+        Some("conversation_json") => Some("test_conversation_json"),
         Some("onboarding" | "startup" | "markdown") => None,
         Some("desktop_permissions") => return Ok(()),
         Some(other) => return Err(io::Error::other(format!("Unknown gallery screen: {other}"))),
@@ -68,13 +68,13 @@ fn gallery() -> io::Result<()> {
         fs::copy(fresh.join("service.json"), home.join("service.json"))?;
         fs::remove_file(&selection)?;
         simulator.launch();
-        captured &= simulator.check("LaunchScreens", Some("testOnboarding"));
+        captured &= simulator.check("LaunchScreens", Some("test_onboarding"));
         simulator.stop();
     }
     if selected.is_none() || selected.as_deref() == Some("startup") {
         fs::write(selection, "invalid selection")?;
         simulator.launch();
-        captured &= simulator.check("LaunchScreens", Some("testStartup"));
+        captured &= simulator.check("LaunchScreens", Some("test_startup"));
     }
 
     let docs = simulator

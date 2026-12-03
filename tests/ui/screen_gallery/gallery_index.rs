@@ -58,7 +58,7 @@ pub(super) fn record(platform: &str, screen: &str, state: &str, status: Status) 
     );
     let report = serde_json::json!({"sections": flows::SECTIONS, "captures": *captures});
     let temporary = output.join("report.js.tmp");
-    fs::write(&temporary, format!("window.galleryReport = {report};"))?;
+    fs::write(&temporary, format!("window.gallery_report = {report};"))?;
     fs::rename(temporary, output.join("report.js"))
 }
 

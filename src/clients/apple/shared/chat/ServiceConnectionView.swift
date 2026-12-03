@@ -13,7 +13,7 @@ struct ServiceConnectionView: View {
     @State private var using_key = false
     @State private var request_id = ""
     @State private var request_expires_at: Double?
-    @AppStorage("pending_workspace_request", store: .agentPreferences) private var pending_request: Data?
+    @AppStorage("pending_workspace_request", store: .agent_preferences) private var pending_request: Data?
     @State private var request_by_id: [String: AccessRequest] = [:]
     @State private var recovery = ""
     @State private var saved_connection = ""
@@ -33,7 +33,7 @@ struct ServiceConnectionView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     if !saved_connection.isEmpty {
                         note("Keep this key private. Anyone with it can grant Admin access to your workspace.")
-                        savedValue("Secret key", recovery)
+                        saved_value("Secret key", recovery)
                         primary("I saved my key") {
                             try await model.connect(to: saved_connection)
                             model.sheet = nil
@@ -149,7 +149,7 @@ struct ServiceConnectionView: View {
             Label("Linked for Tool access", systemImage: "checkmark.circle")
         }
         if let active {
-            savedValue("Workspace ID", active)
+            saved_value("Workspace ID", active)
             VStack(alignment: .leading, spacing: 12) {
                 if let url = WorkspaceLink.url(for: active) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -182,7 +182,7 @@ struct ServiceConnectionView: View {
                 if needs_recovery {
                     input("Secret key", prompt: "Enter your saved key", text: $recovery, secure: true)
                 }
-                Button("Retry removal") { run { try await leave(connection, clearOffline: false) } }
+                Button("Retry removal") { run { try await leave(connection, clear_offline: false) } }
             }
         }
         ForEach(model.service_list.filter { $0.id != model.service_host }) { item in
@@ -309,9 +309,9 @@ struct ServiceConnectionView: View {
                         Text(id == model.local_device_id ? "This device" : device_name(id))
                             .font(.headline)
                         access_row("Access", grant: access)
-                        if let lastContact = last_contact_by_device[id] {
+                        if let last_contact = last_contact_by_device[id] {
                             LabeledContent("Last contact") {
-                                Text(Date(timeIntervalSince1970: lastContact), style: .relative)
+                                Text(Date(timeIntervalSince1970: last_contact), style: .relative)
                             }
                         }
                         DisclosureGroup("Device ID") {
@@ -357,7 +357,7 @@ struct ServiceConnectionView: View {
                     Button("Cancel") { pending_removal = nil }
                     Button("Remove access", role: .destructive) { run {
                         if removal.id == model.local_device_id && removal.grant.admin {
-                            try await leave(model.service_host, clearOffline: false)
+                            try await leave(model.service_host, clear_offline: false)
                         } else {
                             _ = try await action(["workspace_action":"remove_access","workspace_id":workspace,
                                                   "device_id":removal.id,"access":removal.grant.value,"recovery_key":recovery])
@@ -368,7 +368,7 @@ struct ServiceConnectionView: View {
                 }
                 if can_clear_offline {
                     Button("Clear local chats and retry when online", role: .destructive) { run {
-                        try await leave(model.service_host, clearOffline: true)
+                        try await leave(model.service_host, clear_offline: true)
                         pending_removal = nil
                     } }
                 }
@@ -538,7 +538,7 @@ struct ServiceConnectionView: View {
         }
     }
 
-    private func savedValue(_ title: String, _ value: String) -> some View {
+    private func saved_value(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.subheadline.weight(.medium))
             HStack(alignment: .top) {
@@ -621,14 +621,14 @@ struct ServiceConnectionView: View {
     private func action(_ request: [String:Any]) async throws -> Reply {
         try await client.request(["action":"workspace","request":request], as: Reply.self)
     }
-    private func leave(_ connection: String, clearOffline: Bool) async throws {
+    private func leave(_ connection: String, clear_offline: Bool) async throws {
         struct LeaveReply: Decodable { var offline: Bool? }
         can_clear_offline = false
         do {
             let reply = try await client.request([
                 "action": "leave_workspace",
                 "connection": connection,
-                "clear_offline": clearOffline,
+                "clear_offline": clear_offline,
                 "recovery_key": recovery,
             ], as: LeaveReply.self)
             if reply.offline == true {

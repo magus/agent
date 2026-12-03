@@ -12,35 +12,35 @@ AXUIElementSetMessagingTimeout(app, 2)
 AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
 press("Link workspace")
 press("Use a secret key")
-let field = waitFor("Secret key") { element in
+let field = wait_for("Secret key") { element in
     role(element) == "AXTextField" && labels(element).contains("Secret key")
 }
 check(AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue), "focus secret key")
 check(AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, secret as CFString), "enter secret key")
 check(AXUIElementPerformAction(field, kAXConfirmAction as CFString), "confirm secret key")
 press("Link device")
-_ = waitFor("Empty chat selected") { element in
-    isRow(element, titled: "Empty chat") && attribute(element, kAXSelectedAttribute) as? Bool == true
+_ = wait_for("Empty chat selected") { element in
+    is_row(element, titled: "Empty chat") && attribute(element, kAXSelectedAttribute) as? Bool == true
 }
-let row = waitFor("Picnic plans in the conversation list") { isRow($0, titled: "Picnic plans") }
+let row = wait_for("Picnic plans in the conversation list") { is_row($0, titled: "Picnic plans") }
 check(AXUIElementSetAttributeValue(row, kAXSelectedAttribute as CFString, kCFBooleanTrue), "select Picnic plans")
-_ = waitFor("Picnic plans selected") { element in
-    isRow(element, titled: "Picnic plans") && attribute(element, kAXSelectedAttribute) as? Bool == true
+_ = wait_for("Picnic plans selected") { element in
+    is_row(element, titled: "Picnic plans") && attribute(element, kAXSelectedAttribute) as? Bool == true
 }
-let expectedReply = "Pack the blue blanket and two cups."
-_ = waitFor(expectedReply) { labels($0).contains(expectedReply) }
+let expected_reply = "Pack the blue blanket and two cups."
+_ = wait_for(expected_reply) { labels($0).contains(expected_reply) }
 print("Opened Picnic plans and read the saved reply.")
 
-func isRow(_ element: AXUIElement, titled title: String) -> Bool {
+func is_row(_ element: AXUIElement, titled title: String) -> Bool {
     role(element) == "AXRow" && elements(element).contains { labels($0).contains(title) }
 }
 
 func press(_ title: String) {
-    let button = waitFor("enabled button " + title) { role($0) == "AXButton" && labels($0).contains(title) && attribute($0, kAXEnabledAttribute) as? Bool == true }
+    let button = wait_for("enabled button " + title) { role($0) == "AXButton" && labels($0).contains(title) && attribute($0, kAXEnabledAttribute) as? Bool == true }
     check(AXUIElementPerformAction(button, kAXPressAction as CFString), "press \(title)")
 }
 
-func waitFor(_ description: String, matching: (AXUIElement) -> Bool) -> AXUIElement {
+func wait_for(_ description: String, matching: (AXUIElement) -> Bool) -> AXUIElement {
     let deadline = Date().addingTimeInterval(15)
     var visible = [String]()
     repeat {

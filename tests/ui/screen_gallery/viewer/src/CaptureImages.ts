@@ -1,4 +1,4 @@
-import type { Rect, Report } from "./boardLayout"
+import type { Rect, Report } from "./board_layout"
 
 type DrawOptions = {
   context: CanvasRenderingContext2D

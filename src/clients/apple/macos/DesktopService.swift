@@ -57,7 +57,7 @@ final class DesktopService {
     // for example when another copy of Agent already serves the desktop.
     private func schedule_restart(runtime: Duration? = nil) {
         guard desired_running else { return }
-        let delay = restart_delay.next(afterRunningFor: runtime)
+        let delay = restart_delay.next(after_running_for: runtime)
         restart_task?.cancel()
         restart_task = Task { [weak self] in
             do { try await Task.sleep(for: delay) }

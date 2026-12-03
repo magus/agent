@@ -177,16 +177,16 @@ private final class WordsCoordinator: NSObject, WKScriptMessageHandler, WKNaviga
         render()
     }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        guard webView === view else { return }
+    func webView(_ web_view: WKWebView, didFinish navigation: WKNavigation!) {
+        guard web_view === view else { return }
         ready = true
         render()
     }
 
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        guard webView === view else { return }
+    func webViewWebContentProcessDidTerminate(_ web_view: WKWebView) {
+        guard web_view === view else { return }
         ready = false
-        webView.reload()
+        web_view.reload()
     }
 
     private func render() {
@@ -207,7 +207,7 @@ private final class WordsCoordinator: NSObject, WKScriptMessageHandler, WKNaviga
         }
     }
 
-    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+    func userContentController(_ user_content_controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.webView === view, message.frameInfo.isMainFrame, let value = message.body as? Double,
               value.isFinite, value > 0, value < 10_000_000 else { return }
         let next_height = max(1, CGFloat(value))
@@ -215,15 +215,15 @@ private final class WordsCoordinator: NSObject, WKScriptMessageHandler, WKNaviga
     }
 
     func webView(
-        _ webView: WKWebView,
-        decidePolicyFor navigationAction: WKNavigationAction,
-        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+        _ web_view: WKWebView,
+        decidePolicyFor navigation_action: WKNavigationAction,
+        decisionHandler decision_handler: @escaping (WKNavigationActionPolicy) -> Void
     ) {
-        guard let url = navigationAction.request.url else {
-            decisionHandler(.cancel)
+        guard let url = navigation_action.request.url else {
+            decision_handler(.cancel)
             return
         }
-        if navigationAction.navigationType == .linkActivated {
+        if navigation_action.navigationType == .linkActivated {
             if ["https", "http", "mailto"].contains(url.scheme?.lowercased() ?? "") {
                 #if os(macOS)
                 NSWorkspace.shared.open(url)
@@ -231,10 +231,10 @@ private final class WordsCoordinator: NSObject, WKScriptMessageHandler, WKNaviga
                 UIApplication.shared.open(url)
                 #endif
             }
-            decisionHandler(.cancel)
+            decision_handler(.cancel)
             return
         }
-        decisionHandler(url.isFileURL ? .allow : .cancel)
+        decision_handler(url.isFileURL ? .allow : .cancel)
     }
 }
 

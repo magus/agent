@@ -4,7 +4,7 @@ import { Command } from "cmdk"
 import { Check, ChevronDown, Scan, Search } from "lucide-react"
 import { ChangeNavigation } from "./ChangeNavigation"
 import { Button } from "./ui/button"
-import type { Card, ScreenState } from "./boardLayout"
+import type { Card, ScreenState } from "./board_layout"
 
 type Props = {
   screen_list: PickerScreen[]
@@ -14,24 +14,24 @@ type Props = {
   focus: (card: Card | null) => void
   fit_button: RefObject<HTMLButtonElement | null>
   toolbar: RefObject<HTMLElement | null>
-  onCloseAutoFocus: (event: Event) => void
+  on_close_auto_focus: (event: Event) => void
 }
 
 export function CaptureToolbar(props: Props) {
-  const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState("")
+  const [open, set_open] = useState(false)
+  const [query, set_query] = useState("")
   const { screen_list } = props
   const selected_key = props.selected?.capture.key
   const groups = new Map<string, PickerScreen[]>()
-  for (const screen of filterScreens(screen_list, query)) {
+  for (const screen of filter_screens(screen_list, query)) {
     const group = screen.focus_card.group
     if (!groups.has(group)) groups.set(group, [])
     groups.get(group)!.push(screen)
   }
 
-  function changeOpen(value: boolean) {
-    setOpen(value)
-    if (!value) setQuery("")
+  function change_open(value: boolean) {
+    set_open(value)
+    if (!value) set_query("")
   }
   return (
     <header
@@ -56,7 +56,7 @@ export function CaptureToolbar(props: Props) {
           visit={props.focus}
         />
       </div>
-      <Popover.Root open={open} onOpenChange={changeOpen}>
+      <Popover.Root open={open} onOpenChange={change_open}>
         <Popover.Trigger asChild>
           <Button
             variant="ghost"
@@ -75,8 +75,8 @@ export function CaptureToolbar(props: Props) {
                 !event.altKey
               ) {
                 event.preventDefault()
-                setQuery(event.key)
-                setOpen(true)
+                set_query(event.key)
+                set_open(true)
               }
             }}
           >
@@ -104,7 +104,7 @@ export function CaptureToolbar(props: Props) {
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Content
-            onCloseAutoFocus={props.onCloseAutoFocus}
+            onCloseAutoFocus={props.on_close_auto_focus}
             align="end"
             sideOffset={8}
             collisionPadding={8}
@@ -120,7 +120,7 @@ export function CaptureToolbar(props: Props) {
                 <Command.Input
                   autoFocus
                   value={query}
-                  onValueChange={setQuery}
+                  onValueChange={set_query}
                   aria-label="Filter screens"
                   placeholder="Filter screens"
                   className="h-11 w-full bg-transparent text-sm outline-none"
@@ -142,7 +142,7 @@ export function CaptureToolbar(props: Props) {
                         value={screen.focus_card.capture.key}
                         onSelect={() => {
                           props.focus(screen.focus_card)
-                          changeOpen(false)
+                          change_open(false)
                         }}
                         className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-sm data-[selected=true]:bg-accent"
                       >
@@ -179,13 +179,13 @@ export function CaptureToolbar(props: Props) {
 
 type PickerScreen = { focus_card: Card; platform_list: string[]; change_list: Card[] }
 
-export function pickerScreen(state: ScreenState): PickerScreen {
+export function picker_screen(state: ScreenState): PickerScreen {
   const change_list = state.card_list.filter((card) => card.capture.status !== "matched")
   const platform_list = state.card_list.map((card) => card.platform)
   return { focus_card: change_list[0] ?? state.card_list[0], platform_list, change_list }
 }
 
-function filterScreens(screen_list: PickerScreen[], query: string) {
+function filter_screens(screen_list: PickerScreen[], query: string) {
   if (!query.trim()) return screen_list
   const words = query.trim().toLowerCase().split(/\s+/)
   const results = screen_list.filter((screen) => {
