@@ -55,6 +55,13 @@ func capture_screen() async throws {
             check(AXUIElementSetAttributeValue(bar, kAXValueAttribute as CFString, 1 as CFNumber),
                   "scroll JSON to the end")
             expected_image_text = title
+        case "compose":
+            let editor = wait_for("Message Agent") { role($0) == "AXTextArea" && labels($0).contains("Message Agent") }
+            check(AXUIElementSetAttributeValue(editor, kAXValueAttribute as CFString, title as CFString), "enter draft")
+            _ = wait_for("enabled Send button") {
+                role($0) == "AXButton" && labels($0).contains("Send") && attribute($0, kAXEnabledAttribute) as? Bool == true
+            }
+            expected_image_text = title
         case "search":
             menu("Find…")
             let field = wait_for("focused search") { role($0) == "AXTextField" && labels($0).contains("Search titles") }

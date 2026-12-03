@@ -39,10 +39,10 @@ fn capture_window(
     let home = mac_ui::Home::new()?;
     mock_service::start_with_workspace(
         &home.0,
-        if screen == "markdown" {
-            markdown::message
-        } else {
-            conversation::saved
+        match screen {
+            "composer" => conversation::empty,
+            "markdown" => markdown::message,
+            _ => conversation::saved,
         },
         conversation::respond,
         Some(fixture),

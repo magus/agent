@@ -117,7 +117,7 @@ impl AgentLoop {
         sender: Target,
         message_id: String,
         prompt: String,
-        settings: crate::protocol::ModelSettings,
+        mut settings: crate::protocol::ModelSettings,
     ) -> io::Result<()> {
         uuid::Uuid::parse_str(&message_id).map_err(io::Error::other)?;
         let _execution = self.execution.lock().unwrap();
@@ -129,8 +129,8 @@ impl AgentLoop {
         {
             return Ok(());
         }
-        if prompt.trim().is_empty() || settings.model.is_empty() {
-            return Err(io::Error::other("Choose a model, then enter a prompt."));
+        if prompt.trim().is_empty() {
+            return Err(io::Error::other("Enter a prompt."));
         }
         if self.running.swap(true, Ordering::SeqCst) {
             return Err(io::Error::other("A task is already running."));
@@ -142,8 +142,13 @@ impl AgentLoop {
                     "Retrieve pending tool results before sending another prompt.",
                 ));
             }
-            conversation.model = settings.model.clone();
-            conversation.reasoning_effort = settings.reasoning_effort.clone();
+            if !settings.model.is_empty() {
+                conversation.model = settings.model.clone();
+                conversation.reasoning_effort = settings.reasoning_effort.clone();
+            } else {
+                settings.model = conversation.model.clone();
+                settings.reasoning_effort = conversation.reasoning_effort.clone();
+            }
             conversation.status = "Running".into();
             conversation.add_user_message(sender, message_id, &prompt);
             Ok(())
@@ -198,9 +203,7 @@ impl AgentLoop {
         self.stopped.store(false, Ordering::SeqCst);
         let agent = self.clone();
         std::thread::spawn(move || {
-            let result = agent.run(settings, |request, operation, preview| {
-                agent.request_response(request, operation, preview)
-            });
+            let result = agent.respond_to_prompt(settings);
             agent.finish_response(result);
             let _ = agent.change(|conversation| {
                 conversation.finish_unsubmitted_calls();
@@ -208,6 +211,29 @@ impl AgentLoop {
             });
             agent.running.store(false, Ordering::SeqCst);
         });
+    }
+
+    fn respond_to_prompt(&self, mut settings: crate::protocol::ModelSettings) -> io::Result<()> {
+        if settings.model.is_empty() {
+            self.check_stopped()?;
+            let model = self
+                .client
+                .model_list()?
+                .into_iter()
+                .next()
+                .ok_or_else(|| io::Error::other("ChatGPT returned no available models."))?;
+            settings.model = model;
+            self.change(|conversation| {
+                if conversation.model.is_empty() {
+                    conversation.model = settings.model.clone();
+                }
+                Ok(())
+            })?;
+        }
+
+        self.run(settings, |request, operation, preview| {
+            self.request_response(request, operation, preview)
+        })
     }
 
     pub fn stop(self: &Arc<Self>) {

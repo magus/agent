@@ -56,6 +56,7 @@ Rerun the screen to check that it matches the new reference.
 | Workspace | Admin review, manual link and incoming invite, secret-key entry, wait, denial, approval, opening an existing link, replacing and saving a key |
 | Onboarding and startup | First launch with no workspace, initialization failure with retry |
 | Conversation | Saved messages, list or sidebar, search, create error, tool results, answer choices, full-size screenshot |
+| Composer | Unsent text and enabled Send button with no command devices |
 | Conversation settings | Model, reasoning effort, default devices |
 | Devices | Paired peer, rename, revoke confirmation, manual pairing |
 | ChatGPT | Signed out, signed in, sign-out confirmation |

@@ -4,6 +4,10 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 use std::io;
 
+pub(super) fn empty(_: &Target) -> ConversationView {
+    ConversationView::default()
+}
+
 pub(super) fn saved(_: &Target) -> ConversationView {
     ConversationView {
         entry_list: vec![

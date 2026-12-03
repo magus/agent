@@ -331,8 +331,10 @@ impl ChatClient {
                     entry.message_id = Some(message_id.clone());
                     entry.sender = Some(self.devices.local_device());
                     cached.conversation.entry_list.push(entry);
-                    cached.conversation.model = settings.model;
-                    cached.conversation.reasoning_effort = settings.reasoning_effort;
+                    if !settings.model.is_empty() {
+                        cached.conversation.model = settings.model;
+                        cached.conversation.reasoning_effort = settings.reasoning_effort;
+                    }
                     cached.conversation.status = "Running".into();
                     cached.running = true;
                     self.revision.fetch_add(1, Ordering::Relaxed);

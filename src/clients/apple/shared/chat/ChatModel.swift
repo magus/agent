@@ -95,7 +95,7 @@ final class ChatModel {
 
     var can_send: Bool {
         selecting_conversation_id == nil && !sending && !running && !conversation.has_pending_tools
-            && pending == nil && !selected_model.isEmpty
+            && pending == nil
             && !conversation.id.isEmpty && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 

@@ -7,17 +7,15 @@
   - iPhone `workspace/denied`: the gray drag handle above “Link workspace” sometimes disappears.
   - Mac `chatgpt/sign_out_confirmation`: the Cancel button’s focus ring sometimes disappears.
 
-- Fix Send staying gray in a new iPhone conversation. The screen said Agent could answer
-  without a device set up to run commands, but typing `hello test` left Send disabled.
-  Reproduce this and check which condition in `ChatModel.can_send` keeps the button disabled.
-  Add an iPhone UI test that opens a new conversation with no command devices, types a message,
-  checks that Send becomes enabled, taps it, and verifies the service receives the message.
 - Check the iPhone Settings menu immediately after switching workspaces. In two simulator
   runs, tapping **ChatGPT account…** left the menu open. Opening the same account after
   relaunch worked. Check whether a person can reproduce the missed tap.
+
 - On a Mac where Agent has never requested desktop access, confirm Request Access lists Agent
   in each macOS privacy pane.
+
 - Verify extending text selection with touch handles on iPhone.
+
 - On iPhone, make **Request access** visible when a workspace invite opens.
   With a fast service reply, the link form sometimes stays in the compact sheet.
   [Local screenshot](.scratch/2026-11-29-19-27-screen-gallery/compact-invite-full.png).

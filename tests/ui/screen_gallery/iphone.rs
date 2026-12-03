@@ -15,12 +15,11 @@ fn gallery() -> io::Result<()> {
         Some("devices") => Some("test_devices"),
         Some("chatgpt") => Some("test_chatgpt"),
         Some("conversation_json") => Some("test_conversation_json"),
-        Some("onboarding" | "startup" | "markdown") => None,
+        Some("onboarding" | "startup" | "markdown" | "composer") => None,
         Some("desktop_permissions") => return Ok(()),
         Some(other) => return Err(io::Error::other(format!("Unknown gallery screen: {other}"))),
     };
-    let simulator =
-        super::super::simulator::Simulator::new("com.apple.CoreSimulator.SimRuntime.iOS-26-5");
+    let simulator = super::super::simulator::Simulator::new("Gallery");
     simulator.set_gallery_appearance();
     let home = simulator.home("com.iamnoah.agent");
     mock_service::start_with_workspace(
@@ -34,27 +33,38 @@ fn gallery() -> io::Result<()> {
     let mut captured = true;
     let scoped_launch = matches!(
         selected.as_deref(),
-        Some("onboarding" | "startup" | "markdown")
+        Some("onboarding" | "startup" | "markdown" | "composer")
     );
     if !scoped_launch {
         captured = simulator.check("Gallery", method);
         simulator.stop();
     }
-    if selected.is_none() || selected.as_deref() == Some("markdown") {
-        let markdown = home.join("markdown");
+    let fixtures = [
+        (
+            "markdown",
+            "MarkdownScreens",
+            super::markdown::message as fn(&Target) -> _,
+        ),
+        ("composer", "ComposerScreens", super::conversation::empty),
+    ];
+    for (screen, class, view) in fixtures {
+        if selected.as_deref().is_some_and(|name| name != screen) {
+            continue;
+        }
+        let fixture_home = home.join(screen);
         mock_service::start_with_workspace(
-            &markdown,
-            super::markdown::message,
+            &fixture_home,
+            view,
             super::conversation::respond,
             Some(workspace::fixture(reply)),
         )?;
-        fs::copy(markdown.join("service.json"), home.join("service.json"))?;
+        fs::copy(fixture_home.join("service.json"), home.join("service.json"))?;
         fs::copy(
-            markdown.join("Library/Application Support/Agent/client/selection.json"),
+            fixture_home.join("Library/Application Support/Agent/client/selection.json"),
             &selection,
         )?;
         simulator.launch();
-        captured &= simulator.check("MarkdownScreens", None);
+        captured &= simulator.check(class, None);
         simulator.stop();
     }
     if selected.is_none() || selected.as_deref() == Some("onboarding") {

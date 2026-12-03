@@ -101,6 +101,15 @@ pub(super) const SECTIONS: &[(&str, &[Flow])] = &[
                 ],
             ),
             (
+                "composer",
+                "Write a message",
+                &[&[(
+                    "composer/draft",
+                    "Message draft",
+                    "Send is available with no command devices.",
+                )]],
+            ),
+            (
                 "markdown",
                 "Read formatted Markdown",
                 &[

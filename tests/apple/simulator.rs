@@ -6,27 +6,30 @@ fn simctl() -> Command {
     command
 }
 
-pub(super) struct Simulator(String);
+pub(super) struct Simulator {
+    id: String,
+    suite: &'static str,
+}
 
 impl Drop for Simulator {
     fn drop(&mut self) {
-        let result = simctl().args(["delete", &self.0]).status();
+        let result = simctl().args(["delete", &self.id]).status();
         if !result.is_ok_and(|status| status.success()) {
-            eprintln!("Could not delete test simulator {}", self.0);
+            eprintln!("Could not delete test simulator {}", self.id);
             assert!(std::thread::panicking(), "Simulator cleanup failed");
         }
     }
 }
 
 impl Simulator {
-    pub(super) fn new(runtime: &str) -> Self {
+    pub(super) fn new(suite: &'static str) -> Self {
         let output = simctl()
             .args([
                 "create",
                 "Agent UI tests",
                 "com.apple.CoreSimulator.SimDeviceType.iPhone-17e",
             ])
-            .arg(runtime)
+            .arg("com.apple.CoreSimulator.SimRuntime.iOS-26-5")
             .output()
             .unwrap();
         assert!(
@@ -34,8 +37,11 @@ impl Simulator {
             "Could not create simulator: {}",
             String::from_utf8_lossy(&output.stderr)
         );
-        let simulator = Simulator(String::from_utf8(output.stdout).unwrap().trim().to_owned());
-        let id = simulator.0.as_str();
+        let simulator = Simulator {
+            id: String::from_utf8(output.stdout).unwrap().trim().to_owned(),
+            suite,
+        };
+        let id = simulator.id.as_str();
         let boot = simctl().args(["boot", id]).status().unwrap();
         assert!(boot.success(), "Simulator boot failed");
 
@@ -57,7 +63,7 @@ impl Simulator {
     }
 
     pub(super) fn set_gallery_appearance(&self) {
-        let id = self.0.as_str();
+        let id = self.id.as_str();
         for args in [
             vec![
                 "status_bar",
@@ -77,7 +83,7 @@ impl Simulator {
     }
 
     pub(super) fn home(&self, app_id: &str) -> std::path::PathBuf {
-        let id = self.0.as_str();
+        let id = self.id.as_str();
         let container = simctl()
             .args(["get_app_container", id, app_id, "data"])
             .output()
@@ -90,7 +96,7 @@ impl Simulator {
     pub(super) fn stop(&self) {
         assert!(
             simctl()
-                .args(["terminate", &self.0, "com.iamnoah.agent"])
+                .args(["terminate", &self.id, "com.iamnoah.agent"])
                 .status()
                 .unwrap()
                 .success()
@@ -98,7 +104,7 @@ impl Simulator {
     }
 
     pub(super) fn launch(&self) {
-        let id = self.0.as_str();
+        let id = self.id.as_str();
         let app_id = "com.iamnoah.agent";
         let home = self.home(app_id);
         let status = simctl()
@@ -113,7 +119,7 @@ impl Simulator {
     }
 
     pub(super) fn check(&self, class: &str, method: Option<&str>) -> bool {
-        let destination = format!("id={}", self.0);
+        let destination = format!("id={}", self.id);
         let only = format!(
             "-only-testing:UITests/{class}{}",
             method.map(|m| format!("/{m}")).unwrap_or_default()
@@ -134,7 +140,7 @@ impl Simulator {
                 "-parallel-testing-enabled",
                 "NO",
                 "-derivedDataPath",
-                ".build/xctest-Gallery",
+                &format!(".build/xctest-{}", self.suite),
                 &only,
             ])
             .status()

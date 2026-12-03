@@ -23,6 +23,10 @@ screen!(conversation {
     search => ["search", "No matching title", "contains", "Check the spelling"],
 });
 
+screen!(composer {
+    draft => ["visible", "Agent can answer, but no devices are set up to run commands.", "compose", "hello test"],
+});
+
 screen!(workspace {
     admin_review => ["menu", "Workspace…", "visible", "Approve"],
     replace_key => ["menu", "Workspace…", "press", "Replace secret key", "visible", "The old key will stop working. Linked devices keep their access."],

@@ -43,3 +43,7 @@ mod simulator;
 #[cfg(test)]
 #[path = "../../../tests/ui/screen_gallery/mod.rs"]
 mod screen_gallery;
+
+#[cfg(test)]
+#[path = "../../../tests/ui/send_message/send_message.rs"]
+mod send_message;

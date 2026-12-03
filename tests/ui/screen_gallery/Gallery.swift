@@ -53,6 +53,23 @@ class ScreenCapture: XCTestCase {
 }
 
 @MainActor
+final class ComposerScreens: ScreenCapture {
+    func test_draft() throws {
+        let summary = app.staticTexts["Agent can answer, but no devices are set up to run commands."]
+        if !summary.waitForExistence(timeout: 5) {
+            app.buttons["Example chat"].firstMatch.tap()
+        }
+        XCTAssertTrue(summary.waitForExistence(timeout: 10))
+        let composer = app.textFields.firstMatch
+        composer.tap()
+        composer.typeText("hello test")
+        XCTAssertEqual(composer.value as? String, "hello test")
+        XCTAssertTrue(app.buttons["Send"].isEnabled)
+        try save("composer", "draft", showing: "hello test")
+    }
+}
+
+@MainActor
 final class LaunchScreens: ScreenCapture {
     func test_onboarding() throws {
         try save("onboarding", "first_launch", showing: "Create workspace")
