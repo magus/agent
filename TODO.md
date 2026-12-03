@@ -1,5 +1,8 @@
 # TODO
 
+- UI tests take screen focus while you run them. Extremely disturbing to anyone using the machine concurrently.
+  We must find a way to run our tests WITHOUT taking the focus of the main screen the user is using.
+
 - Make the full test suite reliable. Run `cargo test --workspace` repeatedly on the same
   revision with normal parallelism. Record each intermittent failure, including failures that
   pass on rerun. Find and fix each cause. Verify four consecutive full-suite passes without retries.
