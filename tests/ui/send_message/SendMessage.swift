@@ -7,7 +7,7 @@ final class SendMessage: XCTestCase {
         let app = XCUIApplication(bundleIdentifier: "com.iamnoah.agent")
         app.activate()
 
-        let new_conversation = app.buttons["New conversation"].firstMatch
+        let new_conversation = app.buttons["create_first_conversation"]
         XCTAssertTrue(new_conversation.waitForExistence(timeout: 15))
         new_conversation.tap()
 
@@ -19,7 +19,12 @@ final class SendMessage: XCTestCase {
         let composer = app.textFields.firstMatch
         composer.tap()
         composer.typeText("hello test")
-        XCTAssertEqual(composer.value as? String, "hello test")
+        let draft = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", "hello test"),
+            object: composer
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [draft], timeout: 10), .completed,
+                       "Composer contains " + String(describing: composer.value))
         XCTAssertTrue(send.isEnabled)
         send.tap()
 

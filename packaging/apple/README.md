@@ -33,7 +33,7 @@ line breaks, code indentation, and horizontal scrolling in the native apps.
 ## Chat regression checks
 
 Run `cargo test --lib service::mac_ui` for the Mac UI scenarios or
-`AGENT_GALLERY_SCREEN=markdown cargo test --lib screen_gallery` for the Mac and iPhone
+`AGENT_GALLERY_SCREEN=read_formatted_markdown cargo test --lib screen_gallery` for the Mac and iPhone
 simulator Markdown captures. Both run in
 `cargo test --workspace`. See the [test instructions](../../README.md#tests) for prerequisites.
 

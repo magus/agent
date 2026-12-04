@@ -303,6 +303,7 @@ struct ChatView: View {
             VStack(spacing: 10) {
                 Text("No conversations yet").font(.headline)
                 Button("New conversation") { Task { await model.create() } }
+                    .accessibilityIdentifier("create_first_conversation")
             }
         } else if !model.conversation.id.isEmpty, model.conversation.entry_list.isEmpty,
                   model.pending_entry == nil, !model.sending, !model.running {

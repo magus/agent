@@ -62,7 +62,9 @@ struct DevicesView: View {
                         ShareLink("Share invitation", item: invitation)
                     }
                 }
-
+                #if os(macOS)
+                .accessibilityAction { showing_manual.toggle() }
+                #endif
             }
             .formStyle(.grouped)
             .error_toast(model.error)

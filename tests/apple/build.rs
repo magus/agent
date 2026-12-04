@@ -5,15 +5,47 @@ use std::time::Instant;
 
 pub(super) fn mac_app() -> &'static Path {
     static APP: OnceLock<Result<PathBuf, String>> = OnceLock::new();
-    APP.get_or_init(|| build("macos")).as_deref().unwrap()
+    APP.get_or_init(|| app("macos", "AGENT_TEST_MAC_APP"))
+        .as_deref()
+        .unwrap()
 }
 
 pub(super) fn simulator_app() -> &'static Path {
     static APP: OnceLock<Result<PathBuf, String>> = OnceLock::new();
-    APP.get_or_init(|| build("simulator")).as_deref().unwrap()
+    APP.get_or_init(|| app("simulator", "AGENT_TEST_SIMULATOR_APP"))
+        .as_deref()
+        .unwrap()
 }
 
-fn build(platform: &str) -> Result<PathBuf, String> {
+pub(super) fn require_tests_desktop() {
+    static SESSION: OnceLock<bool> = OnceLock::new();
+    let isolated = SESSION.get_or_init(|| {
+        Command::new("swift")
+            .arg("tests/ui/worker/require_background_desktop.swift")
+            .status()
+            .is_ok_and(|status| status.success())
+    });
+    assert!(*isolated, "Run UI tests with tests/ui/worker/run.sh");
+}
+
+fn app(platform: &str, bundle_variable: &str) -> Result<PathBuf, String> {
+    require_tests_desktop();
+    if let Some(path) = std::env::var_os(bundle_variable) {
+        let bundle = PathBuf::from(path);
+        let executable = if platform == "macos" {
+            "Contents/MacOS/agent"
+        } else {
+            "agent"
+        };
+        if !bundle.is_absolute() || !bundle.join(executable).is_file() {
+            return Err(format!(
+                "Expected a built Agent.app at {}",
+                bundle.display()
+            ));
+        }
+        return Ok(bundle);
+    }
+
     let start = Instant::now();
     let status = Command::new("python3")
         .args(["packaging/apple/build.py", platform])

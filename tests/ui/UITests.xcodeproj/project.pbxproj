@@ -7,15 +7,41 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		CA2C83EBC84138A6507D18D6 /* LinkedDevices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 195862CC36C9B8BFF9BEF8CA /* LinkedDevices.swift */; };
-		CA2C83EBC84138A6507D18D7 /* Gallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 195862CC36C9B8BFF9BEF8CB /* Gallery.swift */; };
+		CA2C83EBC84138A650000000 /* Gallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 195862CC36C9B8BFF9000000 /* Gallery.swift */; };
+		CA2C83EBC84138A650000001 /* ScreenCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 195862CC36C9B8BFF9000001 /* ScreenCapture.swift */; };
+		CA2C83EBC84138A650000002 /* sign_out.swift in Sources */ = {isa = PBXBuildFile; fileRef = 195862CC36C9B8BFF9000002 /* sign_out.swift */; };
+		CA2C83EBC84138A650000003 /* browse_conversations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 195862CC36C9B8BFF9000003 /* browse_conversations.swift */; };
+		CA2C83EBC84138A650000004 /* conversation_defaults.swift in Sources */ = {isa = PBXBuildFile; fileRef = 195862CC36C9B8BFF9000004 /* conversation_defaults.swift */; };
+		CA2C83EBC84138A650000005 /* conversation_json.swift in Sources */ = {isa = PBXBuildFile; fileRef = 195862CC36C9B8BFF9000005 /* conversation_json.swift */; };
+		CA2C83EBC84138A650000006 /* inspect_a_tool_result.swift in Sources */ = {isa = PBXBuildFile; fileRef = 195862CC36C9B8BFF9000006 /* inspect_a_tool_result.swift */; };
+		CA2C83EBC84138A650000007 /* read_formatted_markdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 195862CC36C9B8BFF9000007 /* read_formatted_markdown.swift */; };
+		CA2C83EBC84138A650000008 /* write_a_message.swift in Sources */ = {isa = PBXBuildFile; fileRef = 195862CC36C9B8BFF9000008 /* write_a_message.swift */; };
+		CA2C83EBC84138A650000009 /* paired_devices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 195862CC36C9B8BFF9000009 /* paired_devices.swift */; };
+		CA2C83EBC84138A65000000A /* linked_devices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 195862CC36C9B8BFF900000A /* linked_devices.swift */; };
+		CA2C83EBC84138A65000000B /* replace_a_secret_key.swift in Sources */ = {isa = PBXBuildFile; fileRef = 195862CC36C9B8BFF900000B /* replace_a_secret_key.swift */; };
+		CA2C83EBC84138A65000000C /* request_access.swift in Sources */ = {isa = PBXBuildFile; fileRef = 195862CC36C9B8BFF900000C /* request_access.swift */; };
+		CA2C83EBC84138A65000000D /* review_a_request.swift in Sources */ = {isa = PBXBuildFile; fileRef = 195862CC36C9B8BFF900000D /* review_a_request.swift */; };
+		CA2C83EBC84138A65000000E /* set_up_a_workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 195862CC36C9B8BFF900000E /* set_up_a_workspace.swift */; };
 		CA2C83EBC84138A6507D18D8 /* SendMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 195862CC36C9B8BFF9BEF8CC /* SendMessage.swift */; };
 		FA0F48CF8A48D06338809823 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 45506157A61C3005DAA36BC6 /* Foundation.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		195862CC36C9B8BFF9BEF8CA /* LinkedDevices.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = screen_gallery/linked_devices/LinkedDevices.swift; sourceTree = "<group>"; };
-		195862CC36C9B8BFF9BEF8CB /* Gallery.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = screen_gallery/Gallery.swift; sourceTree = "<group>"; };
+		195862CC36C9B8BFF9000000 /* Gallery.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = screen_gallery/core/capture/Gallery.swift; sourceTree = "<group>"; };
+		195862CC36C9B8BFF9000001 /* ScreenCapture.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = screen_gallery/core/capture/ScreenCapture.swift; sourceTree = "<group>"; };
+		195862CC36C9B8BFF9000002 /* sign_out.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = screen_gallery/screens/chatgpt/sign_out/sign_out.swift; sourceTree = "<group>"; };
+		195862CC36C9B8BFF9000003 /* browse_conversations.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = screen_gallery/screens/conversations/browse_conversations/browse_conversations.swift; sourceTree = "<group>"; };
+		195862CC36C9B8BFF9000004 /* conversation_defaults.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = screen_gallery/screens/conversations/conversation_defaults/conversation_defaults.swift; sourceTree = "<group>"; };
+		195862CC36C9B8BFF9000005 /* conversation_json.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = screen_gallery/screens/conversations/conversation_json/conversation_json.swift; sourceTree = "<group>"; };
+		195862CC36C9B8BFF9000006 /* inspect_a_tool_result.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = screen_gallery/screens/conversations/inspect_a_tool_result/inspect_a_tool_result.swift; sourceTree = "<group>"; };
+		195862CC36C9B8BFF9000007 /* read_formatted_markdown.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = screen_gallery/screens/conversations/read_formatted_markdown/read_formatted_markdown.swift; sourceTree = "<group>"; };
+		195862CC36C9B8BFF9000008 /* write_a_message.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = screen_gallery/screens/conversations/write_a_message/write_a_message.swift; sourceTree = "<group>"; };
+		195862CC36C9B8BFF9000009 /* paired_devices.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = screen_gallery/screens/devices/paired_devices/paired_devices.swift; sourceTree = "<group>"; };
+		195862CC36C9B8BFF900000A /* linked_devices.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = screen_gallery/screens/workspace/linked_devices/linked_devices.swift; sourceTree = "<group>"; };
+		195862CC36C9B8BFF900000B /* replace_a_secret_key.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = screen_gallery/screens/workspace/replace_a_secret_key/replace_a_secret_key.swift; sourceTree = "<group>"; };
+		195862CC36C9B8BFF900000C /* request_access.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = screen_gallery/screens/workspace/request_access/request_access.swift; sourceTree = "<group>"; };
+		195862CC36C9B8BFF900000D /* review_a_request.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = screen_gallery/screens/workspace/review_a_request/review_a_request.swift; sourceTree = "<group>"; };
+		195862CC36C9B8BFF900000E /* set_up_a_workspace.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = screen_gallery/screens/workspace/set_up_a_workspace/set_up_a_workspace.swift; sourceTree = "<group>"; };
 		195862CC36C9B8BFF9BEF8CC /* SendMessage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = send_message/SendMessage.swift; sourceTree = "<group>"; };
 		45506157A61C3005DAA36BC6 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		6FFBAA27AA3B7A8A94EA2762 /* UITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = UITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -46,8 +72,21 @@
 			children = (
 				E4DABEC0CE7763339636BE2B /* Products */,
 				04365E8829E8F202402999D4 /* Frameworks */,
-				195862CC36C9B8BFF9BEF8CA /* LinkedDevices.swift */,
-				195862CC36C9B8BFF9BEF8CB /* Gallery.swift */,
+				195862CC36C9B8BFF9000000 /* Gallery.swift */,
+				195862CC36C9B8BFF9000001 /* ScreenCapture.swift */,
+				195862CC36C9B8BFF9000002 /* sign_out.swift */,
+				195862CC36C9B8BFF9000003 /* browse_conversations.swift */,
+				195862CC36C9B8BFF9000004 /* conversation_defaults.swift */,
+				195862CC36C9B8BFF9000005 /* conversation_json.swift */,
+				195862CC36C9B8BFF9000006 /* inspect_a_tool_result.swift */,
+				195862CC36C9B8BFF9000007 /* read_formatted_markdown.swift */,
+				195862CC36C9B8BFF9000008 /* write_a_message.swift */,
+				195862CC36C9B8BFF9000009 /* paired_devices.swift */,
+				195862CC36C9B8BFF900000A /* linked_devices.swift */,
+				195862CC36C9B8BFF900000B /* replace_a_secret_key.swift */,
+				195862CC36C9B8BFF900000C /* request_access.swift */,
+				195862CC36C9B8BFF900000D /* review_a_request.swift */,
+				195862CC36C9B8BFF900000E /* set_up_a_workspace.swift */,
 				195862CC36C9B8BFF9BEF8CC /* SendMessage.swift */,
 			);
 			sourceTree = "<group>";
@@ -132,8 +171,21 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				CA2C83EBC84138A6507D18D6 /* LinkedDevices.swift in Sources */,
-				CA2C83EBC84138A6507D18D7 /* Gallery.swift in Sources */,
+				CA2C83EBC84138A650000000 /* Gallery.swift in Sources */,
+				CA2C83EBC84138A650000001 /* ScreenCapture.swift in Sources */,
+				CA2C83EBC84138A650000002 /* sign_out.swift in Sources */,
+				CA2C83EBC84138A650000003 /* browse_conversations.swift in Sources */,
+				CA2C83EBC84138A650000004 /* conversation_defaults.swift in Sources */,
+				CA2C83EBC84138A650000005 /* conversation_json.swift in Sources */,
+				CA2C83EBC84138A650000006 /* inspect_a_tool_result.swift in Sources */,
+				CA2C83EBC84138A650000007 /* read_formatted_markdown.swift in Sources */,
+				CA2C83EBC84138A650000008 /* write_a_message.swift in Sources */,
+				CA2C83EBC84138A650000009 /* paired_devices.swift in Sources */,
+				CA2C83EBC84138A65000000A /* linked_devices.swift in Sources */,
+				CA2C83EBC84138A65000000B /* replace_a_secret_key.swift in Sources */,
+				CA2C83EBC84138A65000000C /* request_access.swift in Sources */,
+				CA2C83EBC84138A65000000D /* review_a_request.swift in Sources */,
+				CA2C83EBC84138A65000000E /* set_up_a_workspace.swift in Sources */,
 				CA2C83EBC84138A6507D18D8 /* SendMessage.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

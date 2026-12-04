@@ -1,15 +1,10 @@
 # Screen gallery
 
-Run from the repository root on the Mac used to record the references. Cargo uses npm to build
-the local viewer. The terminal needs Accessibility and Screen & System Audio Recording access
-to capture the Mac app.
+Run the suite with `tests/ui/worker/run.sh` from your usual login. Open the gallery path
+printed by the worker. It captures the Mac app and iPhone simulator in the off-console `tests`
+login. Terminal in that account needs Accessibility and Screen & System Audio Recording access.
 
-```sh
-cargo test --lib screen_gallery
-open target/screen-gallery/index.html
-```
-
-To review one screen on both platforms, set its directory name as the filter.
+From a shell in the off-console tests session, set the flow directory name to run one group.
 
 ```sh
 AGENT_GALLERY_SCREEN=linked_devices cargo test --lib screen_gallery
@@ -18,7 +13,7 @@ AGENT_GALLERY_SCREEN=linked_devices cargo test --lib screen_gallery
 The report opens from disk with all captures in view. Read each flow from left to right.
 Each state has one titled frame. Platform badges identify the Mac and iPhone captures stacked
 inside it. Variations appear below the main flow. To add a state, give it a short title and
-place it in a column in `flows.rs`. Add a note if the starting state or action needs explanation.
+place it in a column in `screen_gallery.rs`. Add a note if the starting state or action needs explanation.
 
 Each screen appears once in the picker. Search by title, flow, platform, or note. Matching changes
 appear first. Choosing a state fits its whole frame and marks its title bar in blue.
@@ -39,11 +34,11 @@ previous change and keep your comparison settings. Choose **Close** to return to
 zoom on the board. A missing reference fails the test and leaves the new capture available.
 
 To accept a change, copy the exact image you reviewed to its matching reference path.
-For a new screen, create its directory under `references/<platform>/` first. For example:
+Each state has a directory under `screens/<section>/<flow>/`. For example:
 
 ```sh
-cp target/screen-gallery/macos/linked_devices/mixed_access.png \
-   tests/ui/screen_gallery/references/macos/linked_devices/mixed_access.png
+cp target/screen-gallery/workspace/linked_devices/device_access/macos.png \
+   tests/ui/screen_gallery/screens/workspace/linked_devices/device_access/macos.png
 ```
 
 Rerun the screen to check that it matches the new reference.
@@ -64,10 +59,14 @@ Rerun the screen to check that it matches the new reference.
 | Conversation JSON | Saved conversation, empty OpenAI events |
 | Desktop permissions (Mac) | Accessibility and screen recording status, capture action |
 
-Mac scenarios live in `screens.rs` and `linked_devices/`. Simulator scenarios use the same
-service fixtures and run through XCTest in `Gallery.swift` and `linked_devices/`. Add captures
-to the relevant screen. Give each state a stable name and wait for the control or message that
-distinguishes it. Removing a scenario also means removing its reference from `references/`.
+Each flow directory contains the Rust steps for Mac and the Swift steps for iPhone when those
+platforms have coverage. Its state directories contain the reviewed `macos.png`, `iphone.png`,
+and any appearance variants such as `macos.srgb.png`. Add the state to `screen_gallery.rs`
+using its directory path. A fixture used by one flow lives beside that flow’s steps.
+
+Shared drivers live in `core/capture/` and pixel comparison lives in `core/compare/`.
+The suite builds the viewer once after the batch. For a direct Cargo run, build the viewer in the same checkout with
+`bash tests/ui/screen_gallery/viewer/build.sh target/screen-gallery` once the report exists.
 
 Each Mac launch uses the regular signed app, a private home, and English in dark appearance.
 Each simulator run creates an iPhone 17e on iOS 26.5, sets dark appearance and a fixed status
@@ -83,10 +82,19 @@ that size in the capture title or note.
 The comparator allows four sRGB levels per channel on Mac. It allows twelve at the outer two
 pixels and in the native empty-search sidebar, where the same glyph differed by eleven levels
 between captures. On the simulator, unchanged popover shadows varied by up to three levels per
-channel, which is the simulator tolerance. Both platforms require the same image dimensions.
-The iPhone invite fixture holds the status response for one second through initial sheet
-presentation. See the [iPhone invite TODO](../../../TODO.md) to reproduce the issue with a fast reply.
-The generated test secret is redacted within its text bounds. A Mac key can wrap onto two or
-three lines. The save-key test accepts either reviewed layout and compares the entire window.
+channel, which is the simulator tolerance. A full iPhone capture can include the system home
+indicator. On the 1170 × 2532 iPhone capture, comparison ignores the 417 × 15 pixel rectangle
+at (377, 2493) where iOS draws that bar. The gallery still shows the complete image. Both platforms require the same image dimensions.
+Invite tests use the fixture’s normal response time. Only an already-linked workspace offers a
+compact sheet. The full-height link form has no drag handle.
+A Mac confirmation capture records whether Agent is frontmost and uses the matching reference.
+The background reference shows the native dialog without the active Cancel focus ring.
+The generated test secret is redacted within its text bounds. It can wrap onto two or three
+lines on Mac and three or four lines on iPhone. The capture measures the text height to select
+the reference. The report shows the same reference used for the full-image comparison.
 The countdown fixtures show the instant a request reaches zero, before the requesting app
 receives its next status update.
+
+The off-console test desktop renders in sRGB. When a screen has a reviewed sRGB reference,
+the driver selects it from the captured image profile and window activation state. Other
+screens use the usual reference. This keeps the same pixel tolerance on both displays.

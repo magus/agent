@@ -48,7 +48,7 @@ fn send_without_command_devices() -> io::Result<()> {
     }));
 
     simulator.launch();
-    assert!(simulator.check("SendMessage", None));
+    assert!(simulator.check(&["SendMessage"]));
 
     let record_list = store.conversation_list();
     let [record] = record_list.as_slice() else {

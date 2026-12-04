@@ -106,7 +106,8 @@ struct ServiceConnectionView: View {
         }
         .sheet(item: $pending_removal) { removal in confirm_removal(removal) }
         #if os(iOS)
-        .presentationDetents(mode == .linked || mode == .checking ? [.height(260), .large] : [.large])
+        .presentationDetents(mode == .linked ? [.height(260), .large] : [.large])
+        .presentationDragIndicator(mode == .linked ? .visible : .hidden)
         #endif
         .interactiveDismissDisabled(!saved_connection.isEmpty || busy)
         #if os(macOS)
