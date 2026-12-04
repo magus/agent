@@ -1,6 +1,6 @@
-use super::ServiceStore;
-use super::chat::Conversation;
-use super::migrate_workspace::{Workspace, WorkspaceRegistry};
+use crate::service::ServiceStore;
+use crate::service::chat::Conversation;
+use crate::service::migrate_workspace::{Workspace, WorkspaceRegistry};
 
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -23,8 +23,8 @@ fn saved_conversation() -> io::Result<()> {
     let secret = Uuid::new_v4().to_string();
     let picnic_id = seed_workspace(&service_dir, &secret)?;
 
-    let executable = super::test_build::mac_app().join("Contents/MacOS/agent");
-    let _desktop = super::desktop_lock::exclusive_desktop();
+    let executable = crate::service::test_build::mac_app().join("Contents/MacOS/agent");
+    let _desktop = crate::service::desktop_lock::exclusive_desktop();
     let start = Instant::now();
     let endpoint = home.join("service.json");
     let launch = || {

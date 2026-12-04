@@ -32,11 +32,13 @@ fn long_history() -> io::Result<()> {
 
 #[test]
 fn simultaneous_conversations() -> io::Result<()> {
-    let _desktop = shared_desktop();
+    let _desktop = exclusive_desktop();
     let first = Mac::with_reply("First Mac reply")?;
+    first.check(&["read", "First Mac reply"])?;
+
     let second = Mac::with_reply("Second Mac reply")?;
-    first.check(&["isolated", "First Mac reply", "Second Mac reply"])?;
     second.check(&["isolated", "Second Mac reply", "First Mac reply"])?;
     first.check(&["isolated", "First Mac reply", "Second Mac reply"])?;
+    second.check(&["isolated", "Second Mac reply", "First Mac reply"])?;
     Ok(())
 }

@@ -1,5 +1,7 @@
 # TODO
 
+## fix
+
 - Check the iPhone Settings menu immediately after switching workspaces. In two simulator
   runs, tapping **ChatGPT account…** left the menu open. Opening the same account after
   relaunch worked. Check whether a person can reproduce the missed tap.

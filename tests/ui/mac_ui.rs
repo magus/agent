@@ -15,3 +15,6 @@ mod switch_workspace;
 
 #[path = "tool_results/tool_results.rs"]
 mod tool_results;
+
+#[path = "saved_conversation/saved_conversation.rs"]
+mod saved_conversation;

@@ -1,14 +1,9 @@
 # Screen gallery
 
-Run the suite with `tests/ui/worker/run.sh` from your usual login. Open the gallery path
-printed by the worker. It captures the Mac app and iPhone simulator in the off-console `tests`
-login. Terminal in that account needs Accessibility and Screen & System Audio Recording access.
-
-From a shell in the off-console tests session, set the flow directory name to run one group.
-
-```sh
-AGENT_GALLERY_SCREEN=linked_devices cargo test --lib screen_gallery
-```
+Run `tests/run.sh` from your usual login and open the gallery path it prints.
+The background `tests` login captures the Mac windows. Your usual login captures iPhone
+simulators. The launcher combines both reports. See the [test setup](../../../docs/tests/tests.md)
+for permissions and the command to run a single iPhone flow.
 
 The report opens from disk with all captures in view. Read each flow from left to right.
 Each state has one titled frame. Platform badges identify the Mac and iPhone captures stacked

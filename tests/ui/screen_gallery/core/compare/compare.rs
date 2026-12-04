@@ -1,5 +1,5 @@
 use super::gallery_index;
-use std::{io, path::Path, process::Command};
+use std::{io, process::Command};
 
 pub(super) fn compare(
     platform: &str,
@@ -9,7 +9,7 @@ pub(super) fn compare(
 ) -> io::Result<()> {
     use std::sync::OnceLock;
     static COMPARATOR: OnceLock<std::path::PathBuf> = OnceLock::new();
-    let output = Path::new("target/screen-gallery");
+    let output = gallery_index::output_dir();
     let binary = COMPARATOR.get_or_init(|| {
         let path = output.join("compare");
         let result = Command::new("swiftc")

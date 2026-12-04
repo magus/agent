@@ -92,69 +92,14 @@ other's implementation.
 
 ## Tests
 
-### Set up the test desktop on a new Mac
-
-1. **In your usual login**, install the [Apple build prerequisites](packaging/apple/README.md),
-   including your Developer ID Application signing identity, Node.js/npm, Rust, Python, Xcode,
-   and the iOS 26.5 simulator runtime. The suite uses an iPhone 17e.
-2. Open **System Settings → Users & Groups → Add User**. Choose **Standard**. Set the account
-   name to exactly `tests` and give it a password.
-3. Sign into `tests` and finish macOS onboarding. **While signed into this account**, open
-   **System Settings → Privacy & Security**. Enable **Terminal** in both **Accessibility** and
-   **Screen & System Audio Recording**. If Terminal is missing, use **+** to add
-   `/System/Applications/Utilities/Terminal.app`. Quit and reopen Terminal if macOS asks.
-4. Use Fast User Switching to return to your usual account **while keeping `tests` logged in**.
-   If the switcher is missing, search System Settings for **Fast User Switching** and add it to
-   the menu bar. [Apple’s user switching instructions](https://support.apple.com/guide/mac-help/mchlp2439/mac)
-
-### Run the suite from your usual login
-
-From the repository root, run:
+From the repository root, run the full suite in your usual macOS login:
 
 ```sh
-tests/ui/worker/run.sh
+tests/run.sh
 ```
 
-Your account builds or reuses the signed apps. On the first run, the script starts a Terminal
-worker on the `tests` desktop. If `sudo` prompts, enter **your administrator password**.
-The worker copies the source and signed apps into its own cache and runs
-`cargo test --workspace`. The checkout, Rust toolchain, Cargo registry cache and Node installation
-must be readable by `tests`. Keep the signing identity in your usual account.
-
-Your terminal prints the run directory, progress, and final result. Leave the worker’s Terminal
-window open in `tests`. It waits between runs and stays available after failures. Later runs
-reuse it without a password. Switching to the `tests` desktop during a run stops the batch.
-
-- **After a restart or logout**, sign into `tests`, switch back to your own account, and run the
-  same command. The account and its privacy grants persist.
-- **If the worker window was closed**, run the same command. Starting another worker may prompt
-  for your administrator password again.
-- **If Accessibility or window capture fails**, check Terminal’s two privacy grants in the
-  `tests` account, switch back to your own account, and run the command again.
-- **To verify four consecutive passes**, use `tests/ui/worker/run.sh 4`. The first failure
-  stops the batch.
-
-Mac UI tests launch isolated app instances against loopback services. Tests that use keyboard
-focus take turns. The iPhone gallery runs workspace and conversation flows on separate
-disposable simulators. The send-message integration test has its own simulator and service.
-The saved-conversation integration test starts its own real service and reads a saved reply.
-
-Review the Mac and iPhone [screen gallery](tests/ui/screen_gallery/README.md) after a UI change.
-
-To run one scenario directly, use an off-console Terminal in the `tests` login:
-
-```sh
-cargo test --lib service::mac_ui::startup::startup_error -- --exact
-AGENT_GALLERY_SCREEN=read_formatted_markdown cargo test --lib screen_gallery
-cargo test --lib service::saved_conversation_test::saved_conversation -- --exact
-```
-
-Run formatting and Clippy separately:
-
-```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-```
+Mac UI tests run on the background `tests` desktop. For first-time setup, focused Cargo tests,
+and gallery results, see the [test guide](docs/tests/tests.md).
 
 ## packaging
 

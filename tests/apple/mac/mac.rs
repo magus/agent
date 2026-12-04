@@ -83,7 +83,10 @@ impl Mac {
     pub(super) fn check(&self, args: &[&str]) -> io::Result<()> {
         static DRIVER: OnceLock<PathBuf> = OnceLock::new();
         let driver = DRIVER.get_or_init(|| {
-            let output = test_build::mac_app().parent().unwrap().join("ui_driver");
+            let directory = std::env::var_os("AGENT_GALLERY_DIR")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| test_build::mac_app().parent().unwrap().to_owned());
+            let output = directory.join("ui_driver");
             let status = Command::new("swiftc")
                 .args([
                     "tests/ui/startup/startup.swift",

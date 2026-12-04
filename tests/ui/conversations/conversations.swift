@@ -4,6 +4,11 @@ import ApplicationServices
 @MainActor
 extension UIDriver {
     static func isolated(visible_reply: String, hidden_reply: String) {
+        // Read each chat as a user would, with its window in front of the other instance.
+        _ = wait_for("conversation window") { role($0) == "AXWindow" }
+        let result = AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+        check(result, "bring the conversation app forward")
+
         visible(visible_reply)
         guard !windows().flatMap(elements).flatMap(labels).contains(hidden_reply) else {
             fail("A conversation from the other app instance appeared")

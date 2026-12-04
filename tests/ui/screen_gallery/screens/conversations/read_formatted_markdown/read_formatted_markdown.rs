@@ -1,13 +1,5 @@
 use super::{mac_capture, workspace};
-use crate::protocol::{ConversationView, Entry, Target};
 use std::io;
-
-pub(super) fn message(_: &Target) -> ConversationView {
-    ConversationView {
-        entry_list: vec![Entry::text("Agent", include_str!("message.md").trim_end())],
-        ..Default::default()
-    }
-}
 
 #[test]
 fn formatted_reply() -> io::Result<()> {

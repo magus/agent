@@ -81,3 +81,14 @@ fn entry(id: &str, tool: Value, finished: bool) -> Entry {
     });
     entry
 }
+
+pub(super) fn markdown(_: &Target) -> ConversationView {
+    ConversationView {
+        entry_list: vec![Entry::text(
+            "Agent",
+            include_str!("../../screens/conversations/read_formatted_markdown/message.md")
+                .trim_end(),
+        )],
+        ..Default::default()
+    }
+}

@@ -6,7 +6,8 @@ let screen = arguments[2]
 let state = arguments[3]
 let name = "\(screen)/\(state)/\(platform).png"
 let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-let output = root.appendingPathComponent("target/screen-gallery")
+let output_path = ProcessInfo.processInfo.environment["AGENT_GALLERY_DIR"] ?? "target/screen-gallery"
+let output = URL(fileURLWithPath: output_path, relativeTo: root)
 let references = root.appendingPathComponent("tests/ui/screen_gallery/screens")
 let current = output.appendingPathComponent(name)
 let reference_name = arguments.count == 5 ? "\(screen)/\(state)/\(platform).\(arguments[4]).png" : name

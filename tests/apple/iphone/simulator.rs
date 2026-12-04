@@ -31,7 +31,10 @@ impl Drop for Simulator {
 impl Simulator {
     pub(super) fn new(suite: &'static str) -> Self {
         static TEMPLATE: OnceLock<String> = OnceLock::new();
-        super::test_build::require_tests_desktop();
+        if std::env::var("AGENT_TEST_LOCAL_SIMULATOR").as_deref() != Ok("1") {
+            super::test_build::require_tests_desktop();
+        }
+
         let start = Instant::now();
         let template = TEMPLATE.get_or_init(booted_template);
         let id = simctl_output(&["clone", template, "Agent UI tests"]);

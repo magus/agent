@@ -4,6 +4,7 @@ use std::sync::OnceLock;
 use std::time::Instant;
 
 pub(super) fn mac_app() -> &'static Path {
+    require_tests_desktop();
     static APP: OnceLock<Result<PathBuf, String>> = OnceLock::new();
     APP.get_or_init(|| app("macos", "AGENT_TEST_MAC_APP"))
         .as_deref()
@@ -25,11 +26,10 @@ pub(super) fn require_tests_desktop() {
             .status()
             .is_ok_and(|status| status.success())
     });
-    assert!(*isolated, "Run UI tests with tests/ui/worker/run.sh");
+    assert!(*isolated, "Run UI tests with tests/run.sh");
 }
 
 fn app(platform: &str, bundle_variable: &str) -> Result<PathBuf, String> {
-    require_tests_desktop();
     if let Some(path) = std::env::var_os(bundle_variable) {
         let bundle = PathBuf::from(path);
         let executable = if platform == "macos" {

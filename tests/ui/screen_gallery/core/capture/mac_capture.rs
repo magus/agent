@@ -1,7 +1,4 @@
-use super::{
-    compare, conversation, desktop_lock, gallery_index, mac, mock_workspace_service,
-    read_formatted_markdown as markdown,
-};
+use super::{compare, conversation, desktop_lock, gallery_index, mac, mock_workspace_service};
 use std::{fs, io, path::Path};
 
 pub(super) fn mac_capture(
@@ -43,7 +40,7 @@ fn capture_window(
         &home.0,
         match screen {
             "conversations/write_a_message" => conversation::empty,
-            "conversations/read_formatted_markdown" => markdown::message,
+            "conversations/read_formatted_markdown" => conversation::markdown,
             _ => conversation::saved,
         },
         conversation::respond,
@@ -66,7 +63,7 @@ fn capture_window(
 
     let screenshot = home.0.join(format!("{state}.png"));
     let mac = mac::Mac::launch(home)?;
-    let capture_dir = Path::new("target/screen-gallery").join(screen).join(state);
+    let capture_dir = gallery_index::output_dir().join(screen).join(state);
     fs::create_dir_all(&capture_dir)?;
     let image = capture_dir.join("macos.png");
     let ready = match state {

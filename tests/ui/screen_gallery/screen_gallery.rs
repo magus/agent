@@ -1,47 +1,20 @@
 use super::{desktop_lock, mac, mock_workspace_service};
 use compare::compare;
 use mac_capture::mac_capture;
+mod mac_ui;
 
-#[path = "screens/conversations/browse_conversations/browse_conversations.rs"]
-mod browse_conversations;
 #[path = "core/compare/compare.rs"]
 mod compare;
 #[path = "core/capture/conversation.rs"]
 mod conversation;
-#[path = "screens/conversations/conversation_defaults/conversation_defaults.rs"]
-mod conversation_defaults;
-#[path = "screens/conversations/conversation_json/conversation_json.rs"]
-mod conversation_json;
-#[path = "screens/devices/desktop_permissions/desktop_permissions.rs"]
-mod desktop_permissions;
 #[path = "viewer/gallery_index.rs"]
 mod gallery_index;
-#[path = "screens/conversations/inspect_a_tool_result/inspect_a_tool_result.rs"]
-mod inspect_a_tool_result;
 #[path = "core/capture/iphone.rs"]
 mod iphone;
-#[path = "screens/workspace/linked_devices/linked_devices.rs"]
-mod linked_devices;
 #[path = "core/capture/mac_capture.rs"]
 mod mac_capture;
-#[path = "screens/devices/paired_devices/paired_devices.rs"]
-mod paired_devices;
-#[path = "screens/conversations/read_formatted_markdown/read_formatted_markdown.rs"]
-mod read_formatted_markdown;
-#[path = "screens/workspace/replace_a_secret_key/replace_a_secret_key.rs"]
-mod replace_a_secret_key;
-#[path = "screens/workspace/request_access/request_access.rs"]
-mod request_access;
-#[path = "screens/workspace/review_a_request/review_a_request.rs"]
-mod review_a_request;
-#[path = "screens/workspace/set_up_a_workspace/set_up_a_workspace.rs"]
-mod set_up_a_workspace;
-#[path = "screens/chatgpt/sign_out/sign_out.rs"]
-mod sign_out;
 #[path = "core/capture/workspace.rs"]
 mod workspace;
-#[path = "screens/conversations/write_a_message/write_a_message.rs"]
-mod write_a_message;
 
 // Read each flow left to right. The first state is primary. Alternatives follow it in the same column.
 type Column = &'static [(&'static str, &'static str, &'static str)];

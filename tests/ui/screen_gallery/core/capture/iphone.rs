@@ -80,7 +80,7 @@ fn gallery(group: Gallery) -> io::Result<()> {
         (
             "read_formatted_markdown",
             "markdown",
-            super::read_formatted_markdown::message as fn(&Target) -> _,
+            super::conversation::markdown as fn(&Target) -> _,
         ),
         ("write_a_message", "composer", super::conversation::empty),
     ] {
@@ -176,7 +176,7 @@ fn capture_keys(docs: &Path) -> io::Result<BTreeSet<String>> {
 fn compare_capture(docs: &Path, screen: &str, state: &str) -> io::Result<()> {
     let key = Path::new(screen).join(state);
     let file = docs.join(&key).with_extension("png");
-    let dest = Path::new("target/screen-gallery").join(key);
+    let dest = gallery_index::output_dir().join(key);
     fs::create_dir_all(&dest)?;
     fs::copy(&file, dest.join("iphone.png"))?;
 

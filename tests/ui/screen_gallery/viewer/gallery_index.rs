@@ -2,7 +2,7 @@ use serde::Serialize;
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{self, Read};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use super::SECTIONS;
@@ -15,6 +15,12 @@ pub(super) enum Status {
     MissingCapture,
 }
 
+pub(super) fn output_dir() -> PathBuf {
+    std::env::var_os("AGENT_GALLERY_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("target/screen-gallery"))
+}
+
 pub(super) fn record(
     platform: &str,
     screen: &str,
@@ -23,8 +29,8 @@ pub(super) fn record(
     variant: Option<&str>,
 ) -> io::Result<()> {
     static CAPTURES: Mutex<BTreeMap<String, Capture>> = Mutex::new(BTreeMap::new());
-    let output = Path::new("target/screen-gallery");
-    fs::create_dir_all(output)?;
+    let output = output_dir();
+    fs::create_dir_all(&output)?;
     let key = format!("{screen}/{state}");
     let id = format!("{platform}/{key}");
     let reference_id = variant.map_or_else(
@@ -37,12 +43,12 @@ pub(super) fn record(
     let reference_path = format!("{key}/{reference_id}.reference.png");
     let current = match status {
         Status::MissingCapture => None,
-        _ => image(output, format!("{key}/{platform}.png"))?,
+        _ => image(&output, format!("{key}/{platform}.png"))?,
     };
     let reference = if reference_file.is_file() {
         fs::create_dir_all(output.join(&key))?;
         fs::copy(reference_file, output.join(&reference_path))?;
-        image(output, reference_path)?
+        image(&output, reference_path)?
     } else {
         None
     };

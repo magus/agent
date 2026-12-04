@@ -17,10 +17,6 @@ pub(crate) use run::run;
 pub(crate) use service_store::ServiceStore;
 
 #[cfg(test)]
-#[path = "../../../tests/ui/saved_conversation/saved_conversation.rs"]
-mod saved_conversation_test;
-
-#[cfg(test)]
 #[path = "../../../tests/apple/build.rs"]
 mod test_build;
 
