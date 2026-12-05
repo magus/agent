@@ -3,6 +3,10 @@
 An Admin pairs clients directly with a workspace and chooses which devices each client can use.
 A standalone CLI can call those devices without the Agent app, a model account, or a conversation.
 
+[Open the full screen gallery][gallery] · [Try the review build](try-it.md)
+
+[gallery]: ../../../.scratch/2026-12-04-03-55-workspace-clients/review/final-gallery/index.html
+
 ## First milestone
 
 On Mac or iPhone, an Admin can open a workspace, choose the devices a client can use, and approve
@@ -10,59 +14,74 @@ its pairing request. The milestone is complete when the paired CLI can call an a
 loses access when the Admin deletes the client. Defer model sign-in and conversation UI. Reuse
 working services and preserve user data while replacing the app UI.
 
-## First time in Agent
+## Proposed screen map
 
-Start the design review here. These are proposed screen states, not final app copy.
+**12 unique screens.** Eleven are shared by Mac and iPhone. Desktop permissions is Mac-only.
+Count each app destination once, including a dedicated picker or form presented as a sheet.
+Each row below names one screen. Dialogs, system share sheets, and changes within a screen
+are described in its row. The names are working titles.
 
-| Moment                        | What the person sees                                                                                                                                                                        |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Open Agent with no workspaces | Two choices: create a workspace or link this device to one. Skip a separate welcome screen.                                                                                                 |
-| Create a workspace            | Show the issued secret key and explain why to save it. Once the person confirms they saved it, open their workspace.                                                                        |
-| Follow an invite instead      | Open the request for that workspace directly. After submission, show that this device is waiting for an Admin and let the person cancel. Offer secret-key recovery within the linking flow. |
-| Arrive as an Admin            | Show the workspace name and two rows: Devices and Clients. Keep pairing instructions inside Clients.                                                                                        |
+| #   | Screen              | Purpose and contents                                                                                                                        | Where it leads                                                                                            |
+| --- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 1   | First launch        | Get this device into a workspace. Show Create and Join.                                                                                     | Create → 2. Join → 3. Retry here if startup fails.                                                        |
+| 2   | Save key            | Show the workspace secret, why to keep it private, and a way to confirm it was saved.                                                       | Confirm → 4.                                                                                              |
+| 3   | Join workspace      | Accept an invite or saved key. Identify the workspace and requested roles. Show pending, denied, expired, and already-linked outcomes here. | Admin granted → 4. A Tool-only Mac sees its connection confirmed here. Cancel returns to the entry point. |
+| 4   | Workspace           | Identify the current workspace. Give Devices and Clients the main entries.                                                                  | Switch → 5. Settings → 6. Devices → 7. Clients → 10.                                                      |
+| 5   | Workspace picker    | List recognizable workspace names and mark the current one.                                                                                 | Select → 4. Add → 1. Cancel → 4.                                                                          |
+| 6   | Workspace settings  | Identify the workspace and let its Admin replace the secret key. Explain the effect before confirming.                                      | Replace → 2. Close → 4.                                                                                   |
+| 7   | Devices             | See device names and connection status. Share an invite or decide an incoming access request in place.                                      | Select → 8. Opening the invite on the other device → 3.                                                   |
+| 8   | Device details      | Inspect roles, rename the device, or confirm removal of access. Explain the consequence for the last Admin.                                 | Done → 7. A blocked desktop action on Mac can open 9.                                                     |
+| 9   | Desktop permissions | On Mac, identify the permission a desktop action needs.                                                                                     | Open System Settings, return, and retry.                                                                  |
+| 10  | Clients             | See client names, pairing status, and last use. An empty list offers creation.                                                              | Create → 11. Select → 12.                                                                                 |
+| 11  | New client          | Enter a name and select allowed devices. With no eligible device, offer an invite.                                                          | Create → 12. Cancel → 10. Resume the form after connecting a device.                                      |
+| 12  | Client details      | Copy the pairing command. When a caller appears, check its ID, code, devices, and access. After approval, show the paired client.           | Denial or expiry restores the command here. Confirm deletion → 10.                                        |
 
-**First review:** show a fresh launch on Mac and iPhone, then follow the create path through
-saving the key to the workspace. Review the invite path separately.
+The diagram uses the same numbers and names. A fresh install starts at 1, an invite at 3,
+and a returning Admin at 4. Arrows show forward choices and switches. The table includes exits.
 
-## Everyday use
+```mermaid
+flowchart TD
+    S1["1 · First launch"] -->|Create| S2["2 · Save key"]
+    S1 -->|Join| S3["3 · Join workspace"]
+    S2 -->|Saved| S4["4 · Workspace"]
+    S3 -->|Admin granted| S4
+    S4 --> S5["5 · Workspace picker"]
+    S5 -->|Select| S4
+    S5 -->|Add| S1
+    S4 --> S6["6 · Workspace settings"]
+    S6 -->|Replace key| S2
+    S4 --> S7["7 · Devices"]
+    S7 --> S8["8 · Device details"]
+    S7 -.->|Invite opened on other device| S3
+    S8 -->|Mac| S9["9 · Desktop permissions"]
+    S4 --> S10["10 · Clients"]
+    S10 --> S11["11 · New client"]
+    S11 -.->|Invite opened on other device| S3
+    S11 -->|Create| S12["12 · Client details"]
+    S10 -->|Select| S12
+    S12 -->|Delete| S10
+```
 
-| I want to…                | Proposed path                                                                                                                                                                                                                  |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Return to my workspace    | Open the last workspace I used. Select its name to switch. Try a picker on iPhone and a list beside the workspace on Mac.                                                                                                      |
-| Check or connect a device | Open Devices. Show names and connection status. Offer connection here. Open a device for rename and access settings.                                                                                                           |
-| Pair my first client      | Open Clients. In the empty list, offer one create action. Enter a unique name and choose devices on one form. If none are eligible, offer a way to connect one and return.                                                     |
-| Finish pairing            | In client details, copy the command and run it in the CLI. When the request arrives, show the caller ID, selected devices, and matching code together for approval or denial. After denial or expiry, offer the command again. |
-| Check or end access       | Open Clients for pairing status and last use. Open a paired client for its full ID and device selection. Put deletion in its menu and explain its effect at confirmation.                                                      |
-
-The return destination is a proposal to try. Review it with one workspace and with two before
-settling navigation. Show each working change with its exact copy and ask for sign-off.
+**Decisions to test in the map.** Adding a second workspace reuses the first-launch choices;
+backing out must preserve the original workspace. Sending an invite and opening it happen on
+different devices. Creating a client on a fresh iPhone workspace can lead to an empty device
+list because iPhone has Admin access only. Check that someone can add a Mac and resume the form.
+The workspace names in the current build look like IDs; the picker needs names people can
+recognize if switching is going to work.
 
 ## Screen captures
 
-Build the [screen gallery](../../../tests/ui/screen_gallery/README.md) alongside the app.
-Start with one flow on Mac and iPhone:
-
-| Flow               | Captures in order                   |
-| ------------------ | ----------------------------------- |
-| Create a workspace | First launch → Save key → Workspace |
-
-Use a sample key. Show both platforms under each title. These are proposed gallery titles.
-Leave the description empty when the title and image explain the state.
-
-As each flow works, walk it from its normal entry point. Capture every distinct screen in order.
-Reuse a capture when two paths reach the same state. Include a variation when it changes what
-someone sees or can do, such as waiting for approval, retrying an expired request, or confirming
-deletion. Verify CLI results in the flow test. Capture the app when its state changes.
-
-For each batch, compare the existing gallery entries with the rebuilt flow. Keep the ones that
-still fit, rename unclear titles, and retire entries when their screens leave the app. Generate
-the captures, open the gallery, and check the sequence and wording against the running app.
-Show the batch for sign-off before accepting the reviewed images as references.
+Start the [gallery](../../../tests/ui/screen_gallery/README.md) at first launch. Show Mac and
+iPhone together. Capture the key, the workspace, and the invite decisions. In Devices, capture
+the list, access changes, and confirmation. In Clients, capture the empty list, form, pairing
+command, approval, expiry, paired details, and deletion. Reuse the same frame when paths meet.
+Verify calls and rejection in the CLI tests. Keep candidate images pending requester sign-off.
 
 ## Visual references
 
 The [local screenshots and recordings](../../../.scratch/2026-12-04-03-27-workspace-client-references/)
-show these ideas for the first milestone:
+are layout references. Once we agree on a screen’s purpose, contents, and exits, compare it
+with a reference that solves the same problem:
 
 - **Devices.** ChatGPT shows the device name and connection status in one row, with secondary
   actions in a menu on that row.
