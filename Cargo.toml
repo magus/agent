@@ -40,3 +40,6 @@ syn = { version = "2", features = ["full"] }
 
 [profile.release]
 strip = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+clap = { version = "4", features = ["derive"] }

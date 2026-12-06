@@ -1,21 +1,20 @@
+use crate::Cli;
+use clap::CommandFactory;
 use std::io;
 
-pub(crate) fn run(argument_list: &[String]) -> io::Result<()> {
-    match argument_list {
-        [] => {}
-        [flag] if flag == "-h" || flag == "--help" => {}
-        _ => {
-            return Err(io::Error::other(
-                "Unsupported arguments. Use agent client --help.",
-            ));
-        }
-    }
+#[derive(clap::Args)]
+pub(crate) struct Client {}
 
-    let usage = crate::core::dedent(
-        "
-        Usage: agent client --help
-        ",
-    );
-    println!("{usage}");
-    Ok(())
+impl Client {
+    pub(crate) fn run(self) -> io::Result<()> {
+        let mut cli = Cli::command();
+
+        cli.build();
+
+        let client = cli
+            .find_subcommand_mut("client")
+            .expect("registered client command");
+
+        client.print_help()
+    }
 }

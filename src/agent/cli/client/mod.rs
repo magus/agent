@@ -1,3 +1,3 @@
 mod run;
 
-pub(crate) use run::run;
+pub(crate) use run::Client;

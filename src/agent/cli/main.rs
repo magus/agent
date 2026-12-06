@@ -1,9 +1,23 @@
 mod client;
-#[path = "../core/mod.rs"]
-mod core;
 mod service;
 
+use clap::{Parser, Subcommand};
 use std::io;
+
+#[derive(Parser)]
+#[command(name = "agent", bin_name = "agent", disable_help_subcommand = true)]
+struct Cli {
+    #[command(subcommand)]
+    command: Option<Command>,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Run and manage the workspace service
+    Service(service::Service),
+    /// Workspace client commands
+    Client(client::Client),
+}
 
 fn main() {
     if let Err(error) = run() {
@@ -13,27 +27,54 @@ fn main() {
 }
 
 fn run() -> io::Result<()> {
-    let argument_list: Vec<_> = std::env::args().skip(1).collect();
-
-    match argument_list.as_slice() {
-        [cmd, rest @ ..] if cmd == "service" => service::run(rest),
-        [cmd, rest @ ..] if cmd == "client" => client::run(rest),
-        [flag] if flag == "-h" || flag == "--help" => {
-            let usage = core::dedent(
-                "
-                Usage: agent <command>
-
-                Commands:
-                  service    Run and manage the workspace service
-                  client     Workspace client commands
-                ",
-            );
-            println!("{usage}");
-            Ok(())
-        }
-        [] => Err(io::Error::other(
+    match Cli::parse().command {
+        Some(Command::Service(service)) => service.run(),
+        Some(Command::Client(client)) => client.run(),
+        None => Err(io::Error::other(
             "Open Agent.app to use the native interface.",
         )),
-        _ => Err(io::Error::other("Unsupported arguments; use --help")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::CommandFactory;
+
+    #[test]
+    fn validates_command_definitions() {
+        Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn accepts_service_commands() {
+        for args in [
+            vec!["agent", "service"],
+            vec!["agent", "service", "install"],
+            vec!["agent", "service", "device", "request.json"],
+        ] {
+            assert!(matches!(
+                Cli::try_parse_from(args).unwrap().command,
+                Some(Command::Service(_))
+            ));
+        }
+    }
+
+    #[test]
+    fn rejects_missing_and_extra_arguments() {
+        use clap::error::ErrorKind;
+
+        let missing = Cli::try_parse_from(["agent", "service", "device"])
+            .err()
+            .unwrap();
+        assert_eq!(missing.kind(), ErrorKind::MissingRequiredArgument);
+
+        for args in [
+            vec!["agent", "client", "pair"],
+            vec!["agent", "service", "install", "extra"],
+            vec!["agent", "service", "device", "request.json", "extra"],
+        ] {
+            assert!(Cli::try_parse_from(args).is_err());
+        }
     }
 }

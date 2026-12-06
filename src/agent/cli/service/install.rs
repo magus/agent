@@ -1,8 +1,10 @@
 use std::io;
 
-pub(super) fn install(argument_list: &[String]) -> io::Result<()> {
-    match argument_list {
-        [] => agent_client::service::install(),
-        _ => Err(super::run::unsupported_arguments()),
+#[derive(clap::Args)]
+pub(super) struct Install {}
+
+impl Install {
+    pub(super) fn run(self) -> io::Result<()> {
+        agent_client::service::install()
     }
 }

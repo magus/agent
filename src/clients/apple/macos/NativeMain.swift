@@ -5,26 +5,15 @@ import Darwin
 @main
 struct NativeMain {
     static func main() {
-        let argument_list = Array(CommandLine.arguments.dropFirst())
-        let command = argument_list.first
-        let cli_command_list = ["service", "client", "--help", "-h"]
-        if let command, cli_command_list.contains(command) {
-            run_command(argument_list)
-        }
-        if !argument_list.isEmpty {
-            fputs("Unsupported arguments; use --help\n", stderr)
-            exit(2)
+        if CommandLine.argc > 1 {
+            run_command()
         }
         AgentApp.main()
     }
 
-    private static func run_command(_ argument_list: [String]) -> Never {
+    private static func run_command() -> Never {
         let executable = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/agent_service")
-        var pointer_list = ([executable.path] + argument_list).map { strdup($0) }
-        pointer_list.append(nil)
-        pointer_list.withUnsafeMutableBufferPointer { buffer in
-            _ = execv(executable.path, buffer.baseAddress!)
-        }
+        execv(executable.path, CommandLine.unsafeArgv)
         fputs("Could not start Agent command: \(String(cString: strerror(errno)))\n", stderr)
         exit(1)
     }

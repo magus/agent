@@ -6,7 +6,7 @@ use std::path::Path;
 use std::time::Duration;
 use std::{fs, io};
 
-pub(crate) fn run_client_at(path: &str, runtime_dir: &Path) -> io::Result<()> {
+pub(crate) fn run_client_at(path: &Path, runtime_dir: &Path) -> io::Result<()> {
     let request: LocalRequest = serde_json::from_slice(&fs::read(path)?)?;
     let response = send(&request, runtime_dir)?;
     println!("{}", serde_json::to_string_pretty(&response)?);
@@ -48,9 +48,9 @@ mod tests {
         let service = crate::devices::device_with_kind("Mac", true);
         super::super::start_admin(service, &root).unwrap();
 
-        run_client_at(path.to_str().unwrap(), &root).unwrap();
+        run_client_at(&path, &root).unwrap();
         assert_eq!(fs::read(destination).unwrap(), b"CLI test");
-        assert!(run_client_at(path.to_str().unwrap(), &root).is_err());
+        assert!(run_client_at(&path, &root).is_err());
         fs::remove_file(super::super::admin_socket_path::admin_socket_path(&root).unwrap())
             .unwrap();
         fs::remove_dir_all(directory).unwrap();
