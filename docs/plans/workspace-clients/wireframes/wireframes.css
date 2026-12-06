@@ -492,6 +492,10 @@ button.access-badge:active { transform: scale(.98); }
 }
 .device-entry .connection { grid-area: connection; justify-self: center; translate: 0 2px; }
 .device-identity { display: contents; }
+.member-device {
+  grid-template-areas: "connection name access" ". status access";
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+}
 .device-title, .pane .device-identity input {
   grid-area: name;
   align-self: end;

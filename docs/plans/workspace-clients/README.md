@@ -27,7 +27,7 @@ are described in its row. The names are working titles.
 | 1   | Welcome            | Show the Agent icon and name above Create workspace → 2 and Join workspace → 3. If startup fails, show “Service unavailable” and Retry.                                                                                               |
 | 2   | Save key           | Confirm the key is saved to create the workspace.                                                                                                                                                                                     |
 | 3   | Join workspace     | Paste an invite and review its access. Request access → 5. A saved key links directly.                                                                                                                                                |
-| 4   | Workspace          | Tap the workspace name and chevron → 5. Settings → 6. Devices → 7. Clients → 9. A Tool-only device sees its connection.                                                                                                               |
+| 4   | Workspace          | Tap the workspace name to switch → 5. Admins can open Settings → 6, Devices → 7, and Clients → 9. Other members see their device name, connection status, and Tool badge when granted.                                                |
 | 5   | Workspaces         | List memberships and pending requests. An approved request becomes a normal entry. Select → 4. The toolbar + opens Add workspace as an iPhone sheet or Mac dialog. Create → 2. Join → 3. Opens as a sheet when a workspace is active. |
 | 6   | Workspace settings | Edit the name inline. Replace the secret key → 4. Close → 4.                                                                                                                                                                          |
 | 7   | Devices            | Review incoming requests first. Below, edit device names and access in place. Invite → 3 on the recipient.                                                                                                                            |
@@ -62,7 +62,7 @@ Removing the last Admin requires the saved secret key. If it is unavailable, the
 from the removal warning. Removing Admin access remains a separate decision.
 
 The diagram uses the same numbers and names. A fresh install starts at 1, an invite at 3,
-and a returning Admin at 4. Arrows show forward choices and switches. The table includes exits.
+and a returning member at 4. Arrows show forward choices and switches. The table includes exits.
 
 ```mermaid
 flowchart TD
@@ -76,15 +76,15 @@ flowchart TD
     Add -->|Create| S2
     Add -->|Join| S3
     Add -->|Cancel| S5
-    S4 --> S6["6 · Workspace settings"]
+    S4 -->|Admin| S6["6 · Workspace settings"]
     S6 -->|Replace secret key| Replace([Replace key])
     Replace -->|Confirm| S4
-    S4 --> S7["7 · Devices"]
+    S4 -->|Admin| S7["7 · Devices"]
     S7 -.->|Recipient opens invite| S3
     S7 -.->|Admin decides request| S5
     S7 -->|Replace missing key before last Admin removal| Replace
     MacMenu((Mac app menu)) -->|Agent → Settings| S8["8 · Settings"]
-    S4 --> S9["9 · Clients"]
+    S4 -->|Admin| S9["9 · Clients"]
     S9 --> S10["10 · New client"]
     S10 -->|Create| S11["11 · Client details"]
     S9 -->|Select| S11

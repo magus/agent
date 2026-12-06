@@ -395,8 +395,19 @@ function workspace_choice(key, grant) {
     (active ? '<span class="workspace-marker" aria-hidden="true">✓</span>' : '') + '</button>';
 }
 
+function workspace_role() {
+  const role = state.membership[state.workspace];
+  return role === "tool" && state.platform === "iPhone" ? "none" : role;
+}
+
 function workspace_body() {
-  if (["none", "tool"].includes(state.membership[state.workspace])) return row("Connected") + access_badges(false, state.membership[state.workspace] === "tool");
+  const role = workspace_role();
+  if (role === "none" || role === "tool") {
+    const local = enrolled_devices().find(device => device.id === viewing_device_id());
+    const same_platform = local && (local.platform || "Mac") === state.platform;
+    const device = same_platform ? local : {device: state.platform === "Mac" ? "Studio Mac" : "iPhone"};
+    return device_row({...device, admin: false, tool: role === "tool"}, {read_only: true});
+  }
   return btn("Devices", () => go(7)) + btn("Clients", () => go(10)) + btn("Settings", () => go(6));
 }
 
@@ -490,7 +501,7 @@ function commit_device_edit() {
   view.querySelector('[data-row="' + draft.id + '"] .icon-button')?.focus();
 }
 
-function device_row(device) {
+function device_row(device, options = {}) {
   const pending = device.status === "pending";
   const connection = pending ? "pending" : (device.offline ? "offline" : "connected");
   let status = device.offline ? "Offline" : "Connected";
@@ -498,9 +509,9 @@ function device_row(device) {
     const relative = new Intl.RelativeTimeFormat("en").format(-device.minutes_since_contact, "minute");
     status += " · last seen " + relative;
   }
-  if (device.id === viewing_device_id()) status = "This device";
+  if (!options.read_only && device.id === viewing_device_id()) status = "This device";
 
-  const editing = state.device_edit?.id === device.id;
+  const editing = !options.read_only && state.device_edit?.id === device.id;
   const values = editing ? state.device_edit : device;
   const name = editing ? '<input data-field="device-name" aria-label="Device name" enterkeyhint="done" value="' +
     esc(values.device) + '">' : '<span class="device-title">' + esc(device.device) + '</span>';
@@ -519,6 +530,10 @@ function device_row(device) {
       '<button class="approve-request" data-action="' + approve + '">Approve</button></div>';
   }
   const identity = '<div class="device-identity">' + indicator + name + subtitle + '</div>';
+  if (options.read_only) {
+    const badges = access_badges(device.admin, device.tool);
+    return '<article class="device-entry member-device">' + identity + badges + '</article>';
+  }
   const toggle = role => {
     const key = role.toLowerCase();
     values[key] = !values[key];
@@ -558,7 +573,7 @@ function devices_body() {
   const pending = request?.status === "pending";
   const devices = enrolled_devices().sort(compare_devices);
   const incoming = pending ? device_row(request) : "";
-  const enrolled = devices.length ? devices.map(device_row).join("") : row("No devices");
+  const enrolled = devices.length ? devices.map(device => device_row(device)).join("") : row("No devices");
   return '<div class="device-list">' + incoming + enrolled + '</div>';
 }
 
@@ -793,12 +808,24 @@ function preview_device_list(preset) {
   };
 }
 
+function preview_workspace(role) {
+  preview_device_list("devices");
+  state.membership[state.workspace] = role;
+  if (state.platform === "Mac") {
+    state.deviceAdmin = role === "admin";
+    state.deviceTool = role !== "none";
+  } else {
+    additional_device("phone").admin = role === "admin";
+  }
+}
+
 function current_preset() {
   switch (state.id) {
     case 1: return state.idleError ? "Startup error" : screenTitle();
     case 3:
       if (state.keyMode) return "Secret key";
       return join_grant() ? "Opened invite" : "Invite link";
+    case 4: return {admin: "Admin", tool: "Tool only", none: "Neither role"}[workspace_role()];
     case 5: {
       if (state.dialog === "Add workspace") return state.dialog;
       const application = state.application;
@@ -837,6 +864,11 @@ function screen_presets() {
         ["Opened invite", "opened-invite", () => preview_join("opened")],
         ["Secret key", "secret-key", () => preview_join("key")],
       ];
+      break;
+    case 4:
+      list = [["Admin", "", () => preview_workspace("admin")]];
+      if (state.platform === "Mac") list.push(["Tool only", "tool-only", () => preview_workspace("tool")]);
+      list.push(["Neither role", "neither", () => preview_workspace("none")]);
       break;
     case 5:
       list = [
