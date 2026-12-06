@@ -44,8 +44,7 @@ AGENT_TEST_LOCAL_SIMULATOR=1 cargo test --lib TEST_NAME -- --exact
 ## Lint
 
 ```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
+tests/lint/run.sh
 ```
 
 ## Test desktop setup

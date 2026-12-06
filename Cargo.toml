@@ -35,5 +35,8 @@ ureq = { version = "3.5", features = ["json"] }
 url = "2.5"
 uuid = { version = "1", features = ["v4"] }
 
+[dev-dependencies]
+syn = { version = "2", features = ["full"] }
+
 [profile.release]
 strip = true
