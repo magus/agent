@@ -6,7 +6,7 @@ publish = false
 
 [[bin]]
 name = "agent"
-path = "src/agent/main.rs"
+path = "src/agent/cli/main.rs"
 
 [lib]
 name = "agent_client"

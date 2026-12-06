@@ -11,7 +11,7 @@ loopback endpoints and checks each destination independently.
 - [x] Preserve file mode, including the executable bit, and support directories.
 - [x] Keep a free-space reserve on the destination (5 GB by default).
 - [x] Show each transfer in the conversation and history like a shell call.
-- [x] Add a development CLI command next to `--device` / `--service-device`.
+- [x] Support file copies through the service device command.
 - [x] Add a model tool that uses the same operation.
 - [x] Verify a transfer larger than 64 MiB, an executable, and a directory, in every direction
       (upload, download, device to device), without SSH.
@@ -94,12 +94,10 @@ size, file count, SHA-256, and outcome, including refusals and failures.
 
 ### Two ways in
 
-- A CLI command for development work, beside the existing `--device` and `--service-device`
-  request commands, so routine transfers don't need scratch scripts or SSH.
-- A model tool that calls the same operation, available wherever the shell tool is.
+- On the service host, run `agent service device request.json` with `"operation": "copy"` and
+  the source and destination fields.
+- The model tool calls the same operation using device IDs.
 
-Save the API example above as `copy.json`. Run `agent --copy copy.json` through the Mac app
-executable. The CLI accepts a paired device ID or unique name. The model tool takes device IDs.
 Older peers must be updated before they can send or receive a copy.
 
 ## Proposed workspace files

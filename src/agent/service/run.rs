@@ -5,7 +5,7 @@ use std::io;
 use std::os::unix::fs::PermissionsExt;
 use std::sync::Arc;
 
-pub(crate) fn run() -> io::Result<()> {
+pub fn run() -> io::Result<()> {
     let directory = crate::platform::runtime_dir()?.join("service");
     fs::create_dir_all(&directory)?;
     fs::set_permissions(&directory, fs::Permissions::from_mode(0o700))?;

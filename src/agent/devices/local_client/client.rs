@@ -6,36 +6,10 @@ use std::path::Path;
 use std::time::Duration;
 use std::{fs, io};
 
-pub(crate) fn run_client(path: &str) -> io::Result<()> {
-    run_client_at(path, &crate::platform::runtime_dir()?)
-}
-
 pub(crate) fn run_client_at(path: &str, runtime_dir: &Path) -> io::Result<()> {
     let request: LocalRequest = serde_json::from_slice(&fs::read(path)?)?;
-    run_request(request, runtime_dir)
-}
-
-pub(crate) fn run_copy(path: &str) -> io::Result<()> {
-    run_copy_at(path, &crate::platform::runtime_dir()?)
-}
-
-fn run_copy_at(path: &str, runtime_dir: &Path) -> io::Result<()> {
-    let copy = serde_json::from_slice(&fs::read(path)?)?;
-    run_request(LocalRequest::Copy(copy), runtime_dir)
-}
-
-fn run_request(request: LocalRequest, runtime_dir: &Path) -> io::Result<()> {
     let response = send(&request, runtime_dir)?;
     println!("{}", serde_json::to_string_pretty(&response)?);
-    result(response)?;
-    Ok(())
-}
-
-pub(super) fn exchange(request: &LocalRequest, runtime_dir: &Path) -> io::Result<Value> {
-    result(send(request, runtime_dir)?)
-}
-
-fn result(mut response: Value) -> io::Result<Value> {
     if response["ok"] != true {
         return Err(io::Error::other(
             response["error"]
@@ -43,7 +17,7 @@ fn result(mut response: Value) -> io::Result<Value> {
                 .unwrap_or("Device command failed"),
         ));
     }
-    Ok(response["result"].take())
+    Ok(())
 }
 
 fn send(request: &LocalRequest, runtime_dir: &Path) -> io::Result<Value> {
@@ -68,16 +42,15 @@ mod tests {
         let source = root.join("source");
         let destination = root.join("destination");
         fs::write(&source, b"CLI test").unwrap();
-        let request =
-            serde_json::json!({"source":{"path":source},"destination":{"path":destination}});
+        let request = serde_json::json!({"operation":"copy","source":{"path":source},"destination":{"path":destination}});
         let path = root.join("copy.json");
         fs::write(&path, serde_json::to_vec(&request).unwrap()).unwrap();
         let service = crate::devices::device_with_kind("Mac", true);
         super::super::start_admin(service, &root).unwrap();
 
-        run_copy_at(path.to_str().unwrap(), &root).unwrap();
+        run_client_at(path.to_str().unwrap(), &root).unwrap();
         assert_eq!(fs::read(destination).unwrap(), b"CLI test");
-        assert!(run_copy_at(path.to_str().unwrap(), &root).is_err());
+        assert!(run_client_at(path.to_str().unwrap(), &root).is_err());
         fs::remove_file(super::super::admin_socket_path::admin_socket_path(&root).unwrap())
             .unwrap();
         fs::remove_dir_all(directory).unwrap();

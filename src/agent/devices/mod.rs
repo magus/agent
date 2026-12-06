@@ -21,7 +21,7 @@ pub(crate) use device_store::{Device, DeviceStore};
 #[cfg(not(target_os = "ios"))]
 pub(crate) use file_transfer::CopyRequest;
 #[cfg(not(target_os = "ios"))]
-pub(crate) use local_client::{run_capture, run_client, run_client_at, run_copy, start_admin};
+pub(crate) use local_client::{run_client_at, start_admin};
 pub(crate) use tool_connection::ToolConnection;
 #[cfg(not(target_os = "ios"))]
 pub(crate) use wait_for_job::wait_for_job;

@@ -1,7 +1,7 @@
 use super::central_service::CentralService;
 use super::chatgpt::ChatGptClient;
-use super::migrate_workspace::{DeviceAccess, Workspace, WorkspaceRegistry};
 use super::service_store::{ServiceStore, save_json};
+use super::workspace_registry::{DeviceAccess, Workspace, WorkspaceRegistry};
 use crate::devices::{DeviceService, ToolConnection};
 use crate::protocol::Target;
 use serde::Deserialize;

@@ -44,24 +44,11 @@ certificates are not replaced when a new device appears at the same address.
 
 ## Client
 
-List a paired Mac's windows, then capture the desktop or a window by ID. The CLI waits for the
-job, copies the JPEG to the caller over the paired connection, and prints the local path, dimensions,
-and lock state. Choose a new output path for each file.
+On the service host, send a device request as JSON.
 
 ```sh
-agent windows --device "mac-mini"
-agent capture --device "mac-mini" --output desktop.jpg
-agent capture --device "mac-mini" --window-id 2191 --output settings.jpg
+agent service device request.json
 ```
-
-For low-level device commands, save a request as JSON and run it through the installed app.
-
-```sh
-dist/Agent.app/Contents/MacOS/agent --device request.json
-```
-
-Copy files with `agent --copy copy.json`. The request names a device and path for each end.
-See the [file transfer format and example](../../../docs/plans/file-transfer/README.md).
 
 List devices with `{"operation":"list"}`. Use a unique device name or its full identity as `host`.
 Check the target and its supported tools with this request.

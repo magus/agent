@@ -3,7 +3,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::process::{Command, Stdio};
 
-pub(crate) fn install() -> io::Result<()> {
+pub fn install() -> io::Result<()> {
     let executable = std::env::current_exe()?;
     let home = std::env::var_os("HOME").ok_or_else(|| io::Error::other("HOME is missing"))?;
     let directory = std::path::PathBuf::from(home).join("Library/LaunchAgents");
@@ -14,7 +14,7 @@ pub(crate) fn install() -> io::Result<()> {
 
     let configuration = json!({
         "Label":"com.iamnoah.agent.service",
-        "ProgramArguments":[executable, "--service"],
+        "ProgramArguments":[executable, "service"],
         "RunAtLoad":true,
         "KeepAlive":true,
         "ThrottleInterval":10,

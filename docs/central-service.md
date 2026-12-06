@@ -108,7 +108,7 @@ Implementation is tracked in the [delivery log](../logs/2026-11-09-15-37-central
 Install the signed app at a stable path on the service host, then run its installer.
 
 ```sh
-~/Applications/Agent.app/Contents/MacOS/agent --service-install
+~/Applications/Agent.app/Contents/MacOS/agent service install
 ```
 
 This installs `~/Library/LaunchAgents/com.iamnoah.agent.service.plist`. The service starts at login,
@@ -134,7 +134,7 @@ request approval. An admin reviews the request in Workspace. Admins manage exist
 Linked devices. The [workspace access model](workspaces/README.md#access)
 describes which grants apply. The target also needs local approval for the tools it provides.
 
-For manual service-to-target pairing, run `agent --service-device request.json` on the service
+For manual service-to-target pairing, run `agent service device request.json` on the service
 host. Use `{"operation":"find_device","host":"DEVICE_HOSTNAME"}`, then
 `{"operation":"request_access","id":"DEVICE_ID"}`. Approve the service in Devices on the target.
 
