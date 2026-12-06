@@ -1,7 +1,8 @@
 # macOS packaging
 
-Run from the repository root. Requires macOS 15+, Xcode, Node.js/npm, Rust/Cargo,
-and a usable Developer ID Application certificate in Keychain.
+Complete [docs/setup](../../docs/setup/README.md).
+
+Run from the repository root on macOS 15+ with Node.js and npm installed.
 
 ```sh
 ./packaging/macos/app.sh

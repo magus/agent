@@ -1,7 +1,6 @@
 # Native Apple builds
 
-Build scripts use Python 3. Install Node.js and npm for the bundled Words message renderer. Builds use the pinned dependencies
-in `assets/markdown/package-lock.json`; the installed app does not need Node.js or network assets.
+[docs/setup](../../docs/setup/README.md)
 
 ## Mac
 
@@ -16,10 +15,6 @@ Sign, notarize, and staple using the existing `apple-notary` Keychain profile
 packaging/apple/build.py macos --notarize
 ```
 
-The bundle contains the native interface, `agent_service`, and `desktop_service`. It keeps
-`com.iamnoah.agent` and the existing Developer ID identity. The service commands remain available
-through `Agent.app/Contents/MacOS/agent --help`.
-
 ## Renderer tests
 
 ```sh
@@ -27,14 +22,11 @@ npm --prefix assets/markdown ci --ignore-scripts
 cargo test --test markdown
 ```
 
-These check formatting, unsafe content, and incremental parsing. The Markdown gallery captures
-line breaks, code indentation, and horizontal scrolling in the native apps.
+These check formatting, unsafe content, and incremental parsing.
 
-## Chat regression checks
+## Screen captures
 
-Run `tests/run.sh` from your usual login. The Mac interaction and gallery tests
-run in the background desktop. The iPhone simulator gallery and Markdown tests run locally.
-See the [test instructions](../../docs/tests/tests.md) for setup and focused runs.
+[docs/tests/tests.md](../../docs/tests/tests.md)
 
 ## iPhone Simulator
 
@@ -47,8 +39,7 @@ xcrun simctl install booted .build/native/simulator/Agent.app
 xcrun simctl launch booted com.iamnoah.agent
 ```
 
-Use Xcode's Device Hub to open and interact with the simulated iPhone. Link the client to a workspace
-with Admin access to open its chats.
+Use Xcode's Device Hub to open and interact with the simulated iPhone.
 
 ## iPhone
 
@@ -65,7 +56,6 @@ xcrun devicectl device process launch --device <device-id> com.iamnoah.agent
 The build selects a matching installed profile. Connect and unlock the phone, and enable Developer
 Mode before installation. Simulator checks do not establish physical-device behavior.
 
-Remaining native UI checks are listed in [TODO.md](../../TODO.md).
 `packaging/macos/app.sh` builds the same native app and places it in `dist/Agent.app`.
 
 ## App icon

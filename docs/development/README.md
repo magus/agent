@@ -1,0 +1,100 @@
+# development
+
+Complete the setup in [docs/setup](../setup/README.md).
+
+Run the commands from the repository root.
+
+## macOS
+
+1. Build Agent
+
+   ```sh
+   packaging/macos/app.sh
+   ```
+
+2. Open Agent
+
+   ```sh
+   open dist/Agent.app
+   ```
+
+## iPhone
+
+### simulator
+
+1. In Xcode, choose **Xcode → Open Developer Tool → Device Hub**
+
+2. Select an iPhone simulator and click **Start**
+
+   If the simulator is missing, install an iOS runtime in Xcode, then add an iPhone in [Device Hub](https://developer.apple.com/documentation/xcode/managing-your-simulated-and-physical-devices-in-device-hub).
+
+3. Install the Rust target for the simulator
+
+   ```sh
+   rustup target add aarch64-apple-ios-sim
+   ```
+
+4. Build Agent for the simulator
+
+   ```sh
+   packaging/apple/build.py simulator
+   ```
+
+5. Find the identifier beside your running iPhone simulator
+
+   ```sh
+   xcrun simctl list devices booted
+   ```
+
+6. Install and launch Agent
+
+   Replace `SIMULATOR_ID` in both commands with the identifier from step 5.
+
+   ```sh
+   xcrun simctl install SIMULATOR_ID .build/native/simulator/Agent.app
+   xcrun simctl launch SIMULATOR_ID com.iamnoah.agent
+   ```
+
+   Agent opens in Device Hub.
+
+### physical
+
+1. Connect your iPhone to your Mac and unlock it
+
+2. In Xcode, choose **Xcode → Open Developer Tool → Device Hub** and pair the iPhone
+
+   Enable **Developer Mode** on the phone when prompted.
+
+3. Install a provisioning profile on your Mac that includes your iPhone and covers
+   `com.iamnoah.agent`
+
+   Install the matching signing certificate in Keychain.
+
+4. Install the Rust target for iPhone
+
+   ```sh
+   rustup target add aarch64-apple-ios
+   ```
+
+5. Build Agent for the phone
+
+   ```sh
+   packaging/apple/build.py iphone
+   ```
+
+6. Find your iPhone’s identifier in the paired device list
+
+   ```sh
+   xcrun devicectl list devices
+   ```
+
+7. Install and launch Agent
+
+   Replace `DEVICE_ID` in both commands with the identifier from step 6.
+
+   ```sh
+   xcrun devicectl device install app --device DEVICE_ID .build/native/iphone/Agent.app
+   xcrun devicectl device process launch --device DEVICE_ID com.iamnoah.agent
+   ```
+
+   Agent opens on your iPhone.

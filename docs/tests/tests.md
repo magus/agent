@@ -1,91 +1,89 @@
 # Tests
 
-## Set up the test desktop on a new Mac
+## Full suite
 
-1. **In your usual login**, install the [Apple build prerequisites](../../packaging/apple/README.md),
-   including your Developer ID Application signing identity, Node.js/npm, Rust, Python, Xcode,
-   and the iOS 26.5 simulator runtime. The suite uses an iPhone 17e.
-2. Open **System Settings → Users & Groups → Add User**. Choose **Standard**. Set the account
-   name to exactly `tests` and give it a password.
-3. Sign into `tests` and finish macOS onboarding. **While signed into this account**, open
-   **System Settings → Privacy & Security**. Enable **Terminal** in both **Accessibility** and
-   **Screen & System Audio Recording**. If Terminal is missing, use **+** to add
-   `/System/Applications/Utilities/Terminal.app`. Quit and reopen Terminal if macOS asks.
-4. Use Fast User Switching to return to your usual account **while keeping `tests` logged in**.
-   If the switcher is missing, search System Settings for **Fast User Switching** and add it to
-   the menu bar. [Apple’s user switching instructions](https://support.apple.com/guide/mac-help/mchlp2439/mac)
-
-## Run the suite from your usual login
-
-From the repository root, run:
+Run from the repository root in your usual macOS login. On a new Mac, follow
+[test desktop setup](#test-desktop-setup) first.
 
 ```sh
 tests/run.sh
 ```
 
-Your first run starts a Terminal worker in the background `tests` login. If `sudo` prompts,
-enter **your administrator password**. Leave that Terminal window open. Later runs reuse the
-worker without a password, including after a test failure. After a restart or logout, sign into
-`tests`, switch back to your usual account, and run the same command.
+To check four consecutive runs, use `tests/run.sh 4`. It stops at the first failure.
 
-Your usual account builds both signed apps and the Rust test executable. The worker reads that
-executable, the Mac app, and fixtures from the checkout. Give the `tests` account read access
-to the checkout and build products. The signing identity stays in your usual account.
+## Screen captures
 
-From the repository root, the launcher calls `cargo test --workspace --no-run` to build the test
-executables. It then starts two groups at the same time:
-
-- The worker runs the compiled library test executable with the filter `::mac_ui::`.
-- Your login runs `cargo test --workspace --no-fail-fast -- --skip ::mac_ui::`.
-
-A plain `cargo test --workspace` starts the tests in the calling login. It has no step that
-sends Mac UI tests to the worker. Those tests check the desktop and fail in your usual login.
-
-Tests with `::mac_ui::` in their Rust module
-path run on the background desktop. This includes interaction tests, saved conversation, and
-Mac gallery captures. Put new tests that open Mac windows in one of these modules. The Mac app
-launcher also checks the desktop before starting the app. All other tests, including the
-disposable iPhone simulators, run under your usual login.
-
-The command prints the batch directory, timings, and the combined gallery path. Each run has
-`local.log` and `mac.log`. The first line of `mac.log` points to the worker's live stdout
-and stderr files. The suite fails if either group fails. Run `tests/run.sh 4` to
-check four consecutive passes. The batch stops at the first failed run.
-
-If a Mac test cannot click or capture a window, check Terminal's Accessibility and Screen
-Recording grants under `tests`. Switch back to your own desktop before running tests.
-Switching to the test desktop during a worker command cancels it.
-
-## Send a command to the running worker
-
-From your usual login, pass the executable followed by its arguments:
-
-```sh
-python3 tests/ui/worker/command_worker.py /usr/bin/id -un
-python3 tests/ui/worker/command_worker.py /usr/bin/printf '%s\n' 'two words'
-```
-
-The job runs as `tests`, in the submitting shell's working directory. The client returns the
-job's stdout, stderr, and exit status. Ctrl-C cancels the job. The worker accepts connections
-from the account that owns the local queue. Each command gets the worker's environment. Pass
-`/usr/bin/env NAME=value executable ...` to supply a variable for that job.
+[tests/ui/screen_gallery](../../tests/ui/screen_gallery/README.md)
 
 ## Focused tests
 
-For a focused local simulator test, select its flow by directory name:
+**Rust library test**
 
 ```sh
-AGENT_TEST_LOCAL_SIMULATOR=1 AGENT_GALLERY_SCREEN=write_a_message \
-  cargo test --lib service::screen_gallery::iphone::gallery_conversations -- --exact
+cargo test --lib -- --list
 ```
 
-Review the Mac and iPhone [screen gallery](../../tests/ui/screen_gallery/README.md) after a UI change.
+Replace `TEST_NAME` with the full name of a non-UI test from the list.
 
-## Formatting and Clippy
+```sh
+cargo test --lib TEST_NAME -- --exact
+```
 
-Run formatting and Clippy separately:
+**iPhone simulator test**
+
+```sh
+cargo test --lib service::screen_gallery::iphone:: -- --list
+```
+
+Replace `TEST_NAME` with the full name of an iPhone test from the list.
+
+```sh
+AGENT_TEST_LOCAL_SIMULATOR=1 cargo test --lib TEST_NAME -- --exact
+```
+
+## Lint
 
 ```sh
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 ```
+
+## Test desktop setup
+
+1. **In your usual login**, complete [docs/setup](../setup/README.md).
+
+2. Open **System Settings → Users & Groups → Add User**. Choose **Standard**. Set the account
+   name to exactly `tests` and give it a password.
+
+3. Sign into `tests` and finish macOS onboarding. **While signed into this account**, open
+   **System Settings → Privacy & Security**. Enable **Terminal** in both **Accessibility** and
+   **Screen & System Audio Recording**. If Terminal is missing, use **+** to add
+   `/System/Applications/Utilities/Terminal.app`. Quit and reopen Terminal if macOS asks.
+
+4. Use Fast User Switching to return to your usual account **while keeping `tests` logged in**.
+   If the switcher is missing, search System Settings for **Fast User Switching** and add it to
+   the menu bar. [Apple’s user switching instructions](https://support.apple.com/guide/mac-help/mchlp2439/mac)
+
+On the first run, enter your administrator password if `sudo` prompts. Leave the worker’s
+Terminal window open. After a restart or logout, sign into `tests` and switch back to your
+usual account before running the suite.
+
+## Test runner
+
+Your usual account builds and signs the apps. It runs the Rust and iPhone simulator tests.
+The background `tests` account needs read access to the checkout and build products.
+
+The worker runs Mac UI tests on the background desktop. Put tests that open Mac windows in a
+Rust module with `::mac_ui::` in its path so the runner sends them to the worker.
+Switching to the test desktop during a run cancels the worker command.
+
+For a failure, open `mac.log` or `local.log` in the run directory printed by the suite.
+The first line of `mac.log` points to the worker’s live output.
+
+To check the worker from your usual login, run
+
+```sh
+python3 tests/ui/worker/command_worker.py /usr/bin/id -un
+```
+
+It should print `tests`.
