@@ -27,7 +27,7 @@ session began, whether SSH worked before it, and what happens on an ordinary col
 
 | Component         | What starts it today                               | What it provides                                                                       |
 | ----------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `agent_service`   | A per-user launch agent with `RunAtLoad`           | Chat history, account access, model requests, and routing tools to authorized devices. |
+| `agent service`   | A per-user launch agent with `RunAtLoad`           | Chat history, account access, model requests, and routing tools to authorized devices. |
 | Agent.app         | Opening the installed Mac app                      | The Mac UI and the paired device connection that accepts tool requests.                |
 | `desktop_service` | Agent.app starts and supervises its bundled helper | Screenshots, clicks, and typing in the user's graphical session.                       |
 

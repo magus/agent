@@ -1,5 +1,6 @@
 import SwiftUI
 
+@main
 struct AgentApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 

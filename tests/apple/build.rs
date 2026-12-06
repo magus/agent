@@ -33,7 +33,7 @@ fn app(platform: &str, bundle_variable: &str) -> Result<PathBuf, String> {
     if let Some(path) = std::env::var_os(bundle_variable) {
         let bundle = PathBuf::from(path);
         let executable = if platform == "macos" {
-            "Contents/MacOS/agent"
+            "Contents/MacOS/AgentApp"
         } else {
             "agent"
         };

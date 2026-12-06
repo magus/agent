@@ -297,10 +297,11 @@ def compile_app(
             "-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__entitlements",
             "-Xlinker", str(entitlements),
         ])
-    command.extend(["-o", str(executable_dir / "agent")])
+    executable_name = "AgentApp" if platform == "macos" else "agent"
+    command.extend(["-o", str(executable_dir / executable_name)])
     subprocess.run(command, check=True, env=build_env, cwd=compile_root)
     if platform == "macos":
-        shutil.copy2(compile_root / service, executable_dir / "agent_service")
+        shutil.copy2(compile_root / service, executable_dir / "agent")
         subprocess.run(
             ["swiftc", "-O", "-target", swift_target, "-module-cache-path", str(module_cache),
              *map(str, helper_source_list), "-o", str(executable_dir / "desktop_service")],
@@ -322,7 +323,7 @@ def sign_mac(app_dir, *, executable_dir, identity):
     command = ["codesign", "--force", "--options", "runtime", "--timestamp", "--sign", identity]
     for filename, identifier in [
         ("desktop_service", "com.iamnoah.agent.desktop_service"),
-        ("agent_service", "com.iamnoah.agent"),
+        ("agent", "com.iamnoah.agent"),
     ]:
         subprocess.run(command + ["--identifier", identifier, str(executable_dir / filename)], check=True)
     subprocess.run(command + [str(app_dir)], check=True)

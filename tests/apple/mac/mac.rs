@@ -28,7 +28,7 @@ pub(super) struct Mac {
 
 impl Mac {
     pub(super) fn launch(home: &Home) -> io::Result<Self> {
-        let executable = test_build::mac_app().join("Contents/MacOS/agent");
+        let executable = test_build::mac_app().join("Contents/MacOS/AgentApp");
         let process = Command::new("/usr/bin/sandbox-exec")
             .args(["-f", "tests/apple/mac/loopback.sb"])
             .arg(executable)

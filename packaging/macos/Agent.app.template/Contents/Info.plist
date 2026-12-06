@@ -8,7 +8,7 @@
         <key>CFBundleURLSchemes</key><array><string>agent</string></array>
     </dict></array>
     <key>CFBundleName</key><string>Agent</string>
-    <key>CFBundleExecutable</key><string>agent</string>
+    <key>CFBundleExecutable</key><string>AgentApp</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
     <key>LSUIElement</key><true/>
