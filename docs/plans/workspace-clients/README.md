@@ -3,9 +3,7 @@
 An Admin pairs clients directly with a workspace and chooses which devices each client can use.
 A standalone CLI can call those devices without the Agent app, a model account, or a conversation.
 
-[Open the full screen gallery][gallery] · [Try the review build](try-it.md)
-
-[gallery]: ../../../.scratch/2026-12-04-03-55-workspace-clients/review/final-gallery/index.html
+[Open the clickable wireframes](wireframes/index.html)
 
 ## First milestone
 
@@ -16,56 +14,84 @@ working services and preserve user data while replacing the app UI.
 
 ## Proposed screen map
 
-**12 unique screens.** Eleven are shared by Mac and iPhone. Desktop permissions is Mac-only.
+Use the state picker to review each outcome independently. Copy the URL to share that preview. Clicking through a flow shows its
+next screen. The requester and Admin previews use separate examples.
+
+**11 unique screens.** Ten are shared by Mac and iPhone. The app’s Settings screen is Mac-only.
 Count each app destination once, including a dedicated picker or form presented as a sheet.
 Each row below names one screen. Dialogs, system share sheets, and changes within a screen
 are described in its row. The names are working titles.
 
-| #   | Screen              | Purpose and contents                                                                                                                        | Where it leads                                                                                            |
-| --- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| 1   | First launch        | Get this device into a workspace. Show Create and Join.                                                                                     | Create → 2. Join → 3. Retry here if startup fails.                                                        |
-| 2   | Save key            | Show the workspace secret, why to keep it private, and a way to confirm it was saved.                                                       | Confirm → 4.                                                                                              |
-| 3   | Join workspace      | Accept an invite or saved key. Identify the workspace and requested roles. Show pending, denied, expired, and already-linked outcomes here. | Admin granted → 4. A Tool-only Mac sees its connection confirmed here. Cancel returns to the entry point. |
-| 4   | Workspace           | Identify the current workspace. Give Devices and Clients the main entries.                                                                  | Switch → 5. Settings → 6. Devices → 7. Clients → 10.                                                      |
-| 5   | Workspace picker    | List recognizable workspace names and mark the current one.                                                                                 | Select → 4. Add → 1. Cancel → 4.                                                                          |
-| 6   | Workspace settings  | Identify the workspace and let its Admin replace the secret key. Explain the effect before confirming.                                      | Replace → 2. Close → 4.                                                                                   |
-| 7   | Devices             | See device names and connection status. Share an invite or decide an incoming access request in place.                                      | Select → 8. Opening the invite on the other device → 3.                                                   |
-| 8   | Device details      | Inspect roles, rename the device, or confirm removal of access. Explain the consequence for the last Admin.                                 | Done → 7. A blocked desktop action on Mac can open 9.                                                     |
-| 9   | Desktop permissions | On Mac, identify the permission a desktop action needs.                                                                                     | Open System Settings, return, and retry.                                                                  |
-| 10  | Clients             | See client names, pairing status, and last use. An empty list offers creation.                                                              | Create → 11. Select → 12.                                                                                 |
-| 11  | New client          | Enter a name and select allowed devices. With no eligible device, offer an invite.                                                          | Create → 12. Cancel → 10. Resume the form after connecting a device.                                      |
-| 12  | Client details      | Copy the pairing command. When a caller appears, check its ID, code, devices, and access. After approval, show the paired client.           | Denial or expiry restores the command here. Confirm deletion → 10.                                        |
+| #   | Destination        | Contents and exits                                                                                                                                                                                                                    |
+| --- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Welcome            | Show the Agent icon and name above Create workspace → 2 and Join workspace → 3. If startup fails, show “Service unavailable” and Retry.                                                                                               |
+| 2   | Save key           | Confirm the key is saved to create the workspace.                                                                                                                                                                                     |
+| 3   | Join workspace     | Paste an invite and review its access. Request access → 5. A saved key links directly.                                                                                                                                                |
+| 4   | Workspace          | Tap the workspace name and chevron → 5. Settings → 6. Devices → 7. Clients → 9. A Tool-only device sees its connection.                                                                                                               |
+| 5   | Workspaces         | List memberships and pending requests. An approved request becomes a normal entry. Select → 4. The toolbar + opens Add workspace as an iPhone sheet or Mac dialog. Create → 2. Join → 3. Opens as a sheet when a workspace is active. |
+| 6   | Workspace settings | Edit the name inline. Replace the secret key → 4. Close → 4.                                                                                                                                                                          |
+| 7   | Devices            | Review incoming requests first. Below, edit device names and access in place. Invite → 3 on the recipient.                                                                                                                            |
+| 8   | Settings           | Open from the Mac menu bar via Agent → Settings. Close to return to the previous view. Includes Open at login and Computer Use permissions.                                                                                           |
+| 9   | Clients            | List clients and their pairing status or last seen time. New → 10. Select → 11.                                                                                                                                                       |
+| 10  | New client         | Name the client. Select any devices it can use, or leave the selection empty. Create → 11.                                                                                                                                            |
+| 11  | Client details     | Sheet over Clients. Copy the command or review pairing. Confirm deletion only for a paired CLI. Close or delete → 9.                                                                                                                  |
+
+**New workspace creation.** Choosing **Create workspace** opens **Save key** with a proposed secret key.
+Place a copy icon beside the key. Explain that anyone with the key can grant Admin access and
+that it restores access after the last Admin device is lost. Create the workspace only when the person selects **I saved my key**. Leaving before confirmation
+creates no workspace.
+
+**App URLs.** Use `agent://` as the URL scheme throughout Agent. It matches the app’s display
+name and leaves room for features outside workspaces. A workspace invite uses
+`agent://workspace/invite/<guid>`.
+
+Admin and Tool are independent toggles. Keep each explanation below its toggle in every state.
+Keep the invite link on one line with the copy icon at its trailing edge, as on Save key.
+Each link identifies one invite. The service must store its workspace and
+roles, derive access from that record at enrollment, and reject recipient-supplied grants.
+Changing the selection produces a separate link. On receipt, show the granted roles as read-only
+badges. An invite that grants Tool must be opened on a Mac. The recipient still requests access
+and an Admin approves the device. The secret-key recovery path is independent of invites.
+
+The replacement dialog shows the proposed key with a copy icon. Replace key activates it
+and returns to Workspace. Cancel keeps the current key valid. Linked devices keep their access.
+
+Removing the last Admin requires the saved secret key. If it is unavailable, the Admin can replace it
+from the removal warning. Removing Admin access remains a separate decision.
 
 The diagram uses the same numbers and names. A fresh install starts at 1, an invite at 3,
 and a returning Admin at 4. Arrows show forward choices and switches. The table includes exits.
 
 ```mermaid
 flowchart TD
-    S1["1 · First launch"] -->|Create| S2["2 · Save key"]
+    S1["1 · Welcome"] -->|Create| S2["2 · Save key"]
     S1 -->|Join| S3["3 · Join workspace"]
     S2 -->|Saved| S4["4 · Workspace"]
-    S3 -->|Admin granted| S4
-    S4 --> S5["5 · Workspace picker"]
-    S5 -->|Select| S4
-    S5 -->|Add| S1
+    S3 -->|Request submitted| S5["5 · Workspaces"]
+    S4 --> S5
+    S5 -->|Select workspace| S4
+    S5 -->|Add| Add([Add workspace])
+    Add -->|Create| S2
+    Add -->|Join| S3
+    Add -->|Cancel| S5
     S4 --> S6["6 · Workspace settings"]
-    S6 -->|Replace key| S2
+    S6 -->|Replace secret key| Replace([Replace key])
+    Replace -->|Confirm| S4
     S4 --> S7["7 · Devices"]
-    S7 --> S8["8 · Device details"]
-    S7 -.->|Invite opened on other device| S3
-    S8 -->|Mac| S9["9 · Desktop permissions"]
-    S4 --> S10["10 · Clients"]
-    S10 --> S11["11 · New client"]
-    S11 -.->|Invite opened on other device| S3
-    S11 -->|Create| S12["12 · Client details"]
-    S10 -->|Select| S12
-    S12 -->|Delete| S10
+    S7 -.->|Recipient opens invite| S3
+    S7 -.->|Admin decides request| S5
+    S7 -->|Replace missing key before last Admin removal| Replace
+    MacMenu((Mac app menu)) -->|Agent → Settings| S8["8 · Settings"]
+    S4 --> S9["9 · Clients"]
+    S9 --> S10["10 · New client"]
+    S10 -->|Create| S11["11 · Client details"]
+    S9 -->|Select| S11
+    S11 -->|Delete| S9
 ```
 
 **Decisions to test in the map.** Adding a second workspace reuses the first-launch choices;
 backing out must preserve the original workspace. Sending an invite and opening it happen on
-different devices. Creating a client on a fresh iPhone workspace can lead to an empty device
-list because iPhone has Admin access only. Check that someone can add a Mac and resume the form.
+different devices. On a fresh workspace with no eligible devices, the client form needs only a name.
 The workspace names in the current build look like IDs; the picker needs names people can
 recognize if switching is going to work.
 
@@ -76,6 +102,35 @@ iPhone together. Capture the key, the workspace, and the invite decisions. In De
 the list, access changes, and confirmation. In Clients, capture the empty list, form, pairing
 command, approval, expiry, paired details, and deletion. Reuse the same frame when paths meet.
 Verify calls and rejection in the CLI tests. Keep candidate images pending requester sign-off.
+
+Sheets dismiss with a downward swipe, the grabber, a click outside, or Escape. Dismissing New client
+preserves its name and device selection when reopened in the current workspace.
+
+Add workspace replaces the switcher over the active workspace. Cancel reopens the switcher.
+Before joining a first workspace, the parent is the requester’s Workspaces screen.
+
+The requester’s workspace row shows Pending and the time until expiry beneath the name. A trailing
+× cancels the request in the same position as the active workspace’s checkmark. Approval makes
+the row selectable. Denial and expiry remove the pending row. Admins see incoming requests above enrolled devices in Workspace →
+Devices. Show Pending and an Approve link directly below the device name. Show the remaining
+approval time beneath them, for example “Expires in 7 minutes”. Use the service’s `expires_at`
+deadline on both sides. The ten-minute window starts when the request is created. Reopening a
+view keeps the same deadline. The trailing × denies the request. Requests and enrolled devices show their granted badges together at the
+right edge. Approval moves the device into the list. Denied or expired requests disappear
+from the Admin’s list. List connected devices alphabetically by name, then offline devices by
+most recent contact.
+
+The connection icon aligns with the device name. Below it, show “This device”, “Connected”,
+or “Offline” followed by the time since last contact.
+Show a badge for each granted role. Leave the space empty when neither role is granted. The trailing pencil edits the device name and roles together.
+The checkmark saves both after any required removal confirmation. Leaving the row discards the
+draft. Workspace names still use their own inline editor.
+
+Each state picker marks its default and current state. The default Devices preview shows four devices
+together, one per Admin and Tool combination. Two devices are offline with different last-seen times. A connection icon
+precedes each name. “This device” identifies the viewing Mac or iPhone. In Last Admin, that device
+is the sole Admin. Removing its Admin access returns to the workspace with management hidden. Incoming request and Empty list have
+their own previews.
 
 ## Visual references
 
@@ -100,12 +155,16 @@ Approve a workspace device with the access its platform supports. An Admin can l
 Admin or Tool independently. iPhone supports Admin only. Pairing a client does not enroll
 the caller as a device.
 
-The client list shows the name, shortened ID, and last use for paired clients. Sort used clients
-by most recent use. Distinguish an unused client from an entry still awaiting pairing.
+“Unpaired” means the entry has no active request or paired CLI. “Pairing” means a CLI is
+waiting for approval. Denial or expiry returns it to Unpaired. “Last seen” starts when pairing succeeds and updates on each accepted CLI call.
+Show live pairing requests first. Open a request to compare the terminal code, Client ID, and
+allowed devices before approving. Use the same Client ID label after approval. List one allowed device
+per row, in the same order as the creation form. Show the pairing command with its copy control inline.
+The client list shows the name and last seen time for paired clients. Sort them by most recent contact.
 
 The workspace service stores the entry GUID, name, and selected device GUIDs. Approval binds
-the entry to one caller public key. The service records the last accepted operation time per
-entry, including calls to state. These records survive restarts. Deleting an entry ends its
+the entry to one caller public key. Record the time of successful pairing, then update it on each accepted operation, including
+calls to state. These records survive restarts. Deleting an entry ends its
 pending requests and approval. An Admin can immediately reuse the name for a new entry, which
 gets its own GUID and requires pairing.
 
@@ -162,6 +221,9 @@ Check both endpoints for file copy. An Admin adding a new device to a workspace 
 existing selections. Defer changes to conversation controls.
 
 ## Build and verify
+
+The earlier native form and service both require a device selection. When implementing the reviewed
+form, allow an empty selection in both places. Keep the Tool access check for every selected device.
 
 1. Test in disposable workspaces. Verify the first flow on Mac and iPhone without a model account.
 2. Check the empty client list, create the first entry, and verify the populated list. Pair from a machine with only the CLI. Test expiry, single use,

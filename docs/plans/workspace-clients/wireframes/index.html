@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Screens</title>
+  <link rel="stylesheet" href="wireframes.css">
+  <script defer src="invites.js"></script>
+  <script defer src="clients.js"></script>
+  <script defer src="wireframes.js"></script>
+</head>
+<body>
+  <div class="viewer">
+    <header>
+      <a class="back-to-map" hidden>‹ Map</a>
+      <div class="platform-switch" role="group" aria-label="Preview platform">
+        <button id="mac">Mac</button>
+        <button id="phone">iPhone</button>
+      </div>
+      <div class="screen-selector">
+        <span class="screen-choice"><select id="screen-picker" aria-label="Jump to screen"></select></span>
+      </div>
+      <a class="screen-reference" target="_blank" rel="noopener" hidden>View reference ↗</a>
+    </header>
+    <main id="view"></main>
+  </div>
+</body>
+</html>
