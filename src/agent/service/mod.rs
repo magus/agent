@@ -21,20 +21,8 @@ pub(crate) use service_store::ServiceStore;
 mod test_build;
 
 #[cfg(test)]
-#[path = "../../../tests/apple/mac/desktop_lock.rs"]
-mod desktop_lock;
-
-#[cfg(test)]
 #[path = "../../../tests/apple/mac/mac.rs"]
 mod mac;
-
-#[cfg(test)]
-#[path = "../../../tests/ui/mac_ui.rs"]
-mod mac_ui;
-
-#[cfg(test)]
-#[path = "../../../tests/mocks/mock_workspace_service.rs"]
-mod mock_workspace_service;
 
 #[cfg(test)]
 #[path = "../../../tests/apple/iphone/simulator.rs"]
@@ -43,7 +31,3 @@ mod simulator;
 #[cfg(test)]
 #[path = "../../../tests/ui/screen_gallery/screen_gallery.rs"]
 mod screen_gallery;
-
-#[cfg(test)]
-#[path = "../../../tests/ui/send_message/send_message.rs"]
-mod send_message;

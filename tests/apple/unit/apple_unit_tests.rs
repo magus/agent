@@ -8,23 +8,6 @@ fn desktop_restart_delay() {
     ]);
 }
 
-#[test]
-fn chat_drafts() {
-    check(&[
-        "src/clients/apple/shared/bridge/AgentPreferences.swift",
-        "src/clients/apple/shared/chat/ChatDrafts.swift",
-        "tests/apple/unit/chat_drafts.swift",
-    ]);
-}
-
-#[test]
-fn workspace_errors() {
-    check(&[
-        "src/clients/apple/shared/chat/WorkspaceErrors.swift",
-        "tests/apple/unit/workspace_errors.swift",
-    ]);
-}
-
 fn check(sources: &[&str]) {
     let executable = std::env::temp_dir().join(format!("agent-check-{}", uuid::Uuid::new_v4()));
     let compile = Command::new("swiftc")

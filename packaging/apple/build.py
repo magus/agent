@@ -111,12 +111,10 @@ def build(args, *, repo_dir, output_dir):
             template=template,
             package_id=package_id,
         )
-        resource_dir = app_dir / ("Contents/Resources" if platform == "macos" else "")
         icon_dir = stage / "Agent.icon"
         with build_inputs.build_lock(repo_dir / ".build/native/shared"):
             render_icon.render_icon()
             shutil.copytree("assets/Agent.icon", icon_dir)
-            prepare_renderer(resource_dir / "markdown")
 
         # Use stable relative names for files copied into the temporary bundle.
         resource_list = [path for path in stage.rglob("*") if path.is_file()]
@@ -265,70 +263,10 @@ def verified_cdhash(app_dir):
     return match.group(1), None
 
 
-def prepare_renderer(resource_dir):
-    source_dir = pathlib.Path("assets/markdown")
-    output_dir = pathlib.Path(".build/markdown")
-    output_dir.mkdir(parents=True, exist_ok=True)
-    stamp = output_dir / "renderer.sha256"
-    renderer = output_dir / "renderer.js"
-    package_dir = source_dir / "node_modules/@pierre"
-    resource_by_name = {
-        "Words-LICENSE.md": package_dir / "words/LICENSE.md",
-        "Words-NOTICE.md": package_dir / "words/NOTICE.md",
-        "Highlights-NOTICE.md": package_dir / "highlights/NOTICE.md",
-        "renderer.js": renderer,
-    }
-    output_list = list(resource_by_name.values())
-    settings = [output(["node", "--version"]), output(["npm", "--version"]), build_inputs.fingerprint([__file__])]
-
-    # Keep the package layout used by its npm build script.
-    with tempfile.TemporaryDirectory(dir=output_dir) as stage:
-        stage = pathlib.Path(stage).resolve()
-        package = stage / source_dir
-        shutil.copytree(
-            source_dir,
-            package,
-            ignore=shutil.ignore_patterns("node_modules", "fixtures", "*.test.*", "index.html", "style.css", ".DS_Store"),
-        )
-        source_list = [path for path in package.rglob("*") if path.is_file()]
-        key = build_inputs.fingerprint(source_list, settings=settings, root=package)
-        outputs_exist = all(path.is_file() for path in output_list)
-        reusable = outputs_exist and build_inputs.matches(stamp, key + build_inputs.fingerprint(output_list))
-        if not reusable:
-            subprocess.run(
-                ["npm", "--prefix", str(package), "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
-                check=True,
-            )
-            subprocess.run(["npm", "--prefix", str(package), "run", "build"], check=True)
-            generated = stage / output_dir / "renderer.js"
-            generated.replace(renderer)
-            # Keep the locked dependencies available to the standalone renderer tests.
-            installed = source_dir / "node_modules"
-            if installed.is_dir():
-                installed.rename(stage / "previous-node-modules")
-            (package / "node_modules").rename(installed)
-            stamp.write_text(key + build_inputs.fingerprint(output_list))
-            print("Built shared Markdown renderer", flush=True)
-
-    resource_dir.mkdir(parents=True)
-    resource_by_name.update({
-        "index.html": source_dir / "index.html", "style.css": source_dir / "style.css",
-    })
-    for name, source in resource_by_name.items():
-        shutil.copy2(source, resource_dir / name)
-
-
 def swift_sources(*, platform):
     source_dir = pathlib.Path("src/clients/apple")
-    source_list = []
-    for feature in ["bridge", "chat", "chatgpt", "devices"]:
-        source_list.extend(sorted((source_dir / "shared" / feature).glob("*.swift")))
-    if platform == "macos":
-        source_list.extend(sorted((source_dir / "macos").glob("*.swift")))
-    else:
-        source_list.extend(sorted((source_dir / "ios").glob("*.swift")))
-
-    return source_list
+    target = "macos" if platform == "macos" else "ios"
+    return [source_dir / "shared/AppBackground.swift", *sorted((source_dir / target).glob("*.swift"))]
 
 
 def compile_app(

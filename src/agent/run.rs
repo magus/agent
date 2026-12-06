@@ -40,7 +40,7 @@ pub fn run() -> io::Result<()> {
 
     if args == Args::Help {
         println!(
-            "Usage: Agent windows --device NAME_OR_ID\n       Agent capture --device NAME_OR_ID [--window-id ID] --output PATH\n       Agent [--setup | --chatgpt | --devices | --device REQUEST.json | --copy REQUEST.json | --service | --service-install | --service-device REQUEST.json]"
+            "Usage: Agent windows --device NAME_OR_ID\n       Agent capture --device NAME_OR_ID [--window-id ID] --output PATH\n       Agent [--device REQUEST.json | --copy REQUEST.json | --service | --service-install | --service-device REQUEST.json]"
         );
         return Ok(());
     }

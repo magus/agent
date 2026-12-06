@@ -16,45 +16,42 @@ struct UIDriver {
         AXUIElementSetMessagingTimeout(app, 2)
         AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
 
-        let scenario = CommandLine.arguments[2]
-        switch scenario {
-        case "gallery":
+        _ = wait_for("Agent window") { role($0) == "AXWindow" }
+        switch CommandLine.arguments[2] {
+        case "inspect":
+            assert_splash()
+        case "legacy-link":
+            let event = NSAppleEventDescriptor(
+                eventClass: AEEventClass(kInternetEventClass),
+                eventID: AEEventID(kAEGetURL),
+                targetDescriptor: NSAppleEventDescriptor(processIdentifier: pid),
+                returnID: AEReturnID(kAutoGenerateReturnID),
+                transactionID: AETransactionID(kAnyTransactionID)
+            )
+            event.setParam(NSAppleEventDescriptor(string: "agent-workspace://link/old"), forKeyword: AEKeyword(keyDirectObject))
+            _ = try event.sendEvent(options: [.noReply], timeout: 5)
+            try await Task.sleep(for: .milliseconds(500))
+            assert_splash()
             try await capture_screen()
-        case "isolated":
-            isolated(visible_reply: CommandLine.arguments[3], hidden_reply: CommandLine.arguments[4])
-        case "read":
-            _ = wait_for(CommandLine.arguments[3]) { labels($0).contains(CommandLine.arguments[3]) }
-        case "press_read":
-            let button = wait_for(CommandLine.arguments[3]) { labels($0).contains(CommandLine.arguments[3]) }
-            check(AXUIElementPerformAction(button, kAXPressAction as CFString), "press button")
-            _ = wait_for(CommandLine.arguments[4]) { labels($0).contains(CommandLine.arguments[4]) }
-        case "long_history":
-            try await long_history()
-        case "find":
-            find()
-        case "rename_peer":
-            rename_peer()
-        case "connection_error":
-            connection_error(workspace: CommandLine.arguments[3])
-        case "switch_service":
-            switch_service(workspace: CommandLine.arguments[3])
-        case "stop":
-            stop()
-        case "select":
-            row(CommandLine.arguments[3])
-        case "switch_workspace":
-            menu("Workspace…")
-            press(CommandLine.arguments[3])
-        case "workspace_closed":
-            workspace_closed(reply: CommandLine.arguments[3])
-        case "read_without_error":
-            read_without_error(reply: CommandLine.arguments[3])
-        case "chat_error":
-            chat_error(message: CommandLine.arguments[3])
-        case "startup_error":
-            startup_error()
         default:
-            fail("Unknown scenario: \(scenario)")
+            fail("Unknown shell check")
+        }
+        guard NSRunningApplication(processIdentifier: pid)?.terminate() == true else {
+            fail("Could not quit Agent")
+        }
+    }
+}
+
+func assert_splash() {
+    guard windows().count == 1, let window = windows().first else { fail("Expected one window") }
+    guard attribute(window, kAXTitleAttribute) as? String == "Agent" else { fail("Unexpected window title") }
+    let chrome = ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"]
+    for element in elements(window) {
+        switch role(element) {
+        case "AXWindow", "AXGroup": continue
+        case "AXButton" where chrome.contains(attribute(element, kAXSubroleAttribute) as? String ?? ""): continue
+        case "AXStaticText" where labels(element).contains("Agent"): continue
+        default: fail("Unexpected shell element: " + String(describing: role(element)) + " " + labels(element).joined(separator: ", "))
         }
     }
 }
@@ -105,43 +102,6 @@ func check(_ result: AXError, _ action: String) {
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data((message + "\n").utf8))
     exit(1)
-}
-
-func menu(_ title: String) {
-    guard let bar = attribute(app, kAXMenuBarAttribute) else { fail("No menu bar") }
-    let list = elements(bar as! AXUIElement)
-    guard let item = list.first(where: { role($0) == "AXMenuItem" && labels($0).contains(title) }) else {
-        fail("Missing menu item \(title). Menu contains \(list.flatMap(labels))")
-    }
-    check(AXUIElementPerformAction(item, kAXPressAction as CFString), "choose \(title)")
-}
-
-func press(_ title: String) {
-    let item = wait_for(title) { labels($0).contains(title) && role($0) == "AXButton" }
-    check(AXUIElementPerformAction(item, kAXPressAction as CFString), "press \(title)")
-}
-
-func row(_ title: String) {
-    let item = wait_for(title) { role($0) == "AXRow" && elements($0).contains { labels($0).contains(title) } }
-    check(AXUIElementSetAttributeValue(item, kAXSelectedAttribute as CFString, kCFBooleanTrue), "select \(title)")
-}
-
-func window_count(_ title: String, _ count: Int) {
-    _ = wait_for("\(count) windows titled \(title)") { _ in windows().filter { labels($0).contains(title) }.count == count }
-}
-
-func visible(_ title: String) {
-    _ = wait_for(title) { labels($0).contains(title) }
-}
-
-func banner(_ text: String) {
-    let element = wait_for(text) { labels($0).contains(text) }
-    guard let rect = frame(element),
-          let parent = attribute(element, kAXWindowAttribute),
-          let window = frame(parent as! AXUIElement) else { fail("Banner has no frame") }
-    guard rect.minY >= window.minY && rect.minY < window.midY && rect.height > 24 else {
-        fail("Expected a wrapped banner near the top of the window. Got \(rect) in \(window)")
-    }
 }
 
 func frame(_ item: AXUIElement) -> CGRect? {

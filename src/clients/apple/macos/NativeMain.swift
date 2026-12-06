@@ -11,7 +11,7 @@ struct NativeMain {
         if let command, service_command_list.contains(command) {
             run_command(argument_list)
         }
-        if !argument_list.isEmpty && (argument_list.count != 1 || !["--setup", "--devices", "--chatgpt"].contains(command!)) {
+        if !argument_list.isEmpty {
             fputs("Unsupported arguments; use --help\n", stderr)
             exit(2)
         }

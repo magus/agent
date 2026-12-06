@@ -41,15 +41,6 @@ fn device_with_identity(
     test_device_in(directory, name, execution_device, identity)
 }
 
-pub(crate) fn loopback_workspace_service(directory: PathBuf) -> Arc<DeviceService> {
-    test_device_in(
-        directory,
-        "Test service",
-        false,
-        Identity::generate().unwrap(),
-    )
-}
-
 fn test_device_in(
     directory: PathBuf,
     name: &str,

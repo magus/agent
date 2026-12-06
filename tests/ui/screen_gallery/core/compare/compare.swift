@@ -69,11 +69,8 @@ func compare(_ reference: URL, with new: Pixels) throws -> Bool {
             // WindowServer can round the same translucent Mac surface differently between captures.
             // The outer two pixels include the antialiased window border.
             let border = min(x, y, width - 1 - x, height - 1 - y) < 2
-            // The native empty-search sidebar uses vibrancy. The same label varied by
-            // eleven sRGB levels across unchanged captures of the regular app.
-            let search_sidebar = screen == "conversations/browse_conversations" && state == "empty_search" && x < width / 3
             // Simulator popover shadows varied by up to three levels on unchanged runs.
-            let tolerance = platform == "macos" ? (border || search_sidebar ? 12 : 4) : 3
+            let tolerance = platform == "macos" ? (border ? 12 : 4) : 3
             let home_indicator = ignore_home_indicator && (2493..<2508).contains(y) && (377..<794).contains(x)
             let same = home_indicator || common && (0..<4).allSatisfy { channel in
                 abs(Int(old.bytes[a + channel]) - Int(new.bytes[b + channel])) <= tolerance

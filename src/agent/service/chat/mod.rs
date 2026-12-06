@@ -10,6 +10,3 @@ mod tool_schema;
 pub(super) use agent_loop::AgentLoop;
 
 mod model_request;
-
-#[cfg(test)]
-pub(super) use conversation::Conversation;
