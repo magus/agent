@@ -803,11 +803,16 @@ mod tests {
 
     #[test]
     fn tool_argument_fragments_are_not_published_as_response_text() {
-        let body = concat!(
-            "data: {\"type\":\"response.function_call_arguments.delta\",\"delta\":\"partial arguments\"}\n\n",
-            "data: {\"type\":\"response.completed\",\n",
-            "data: \"response\":{\"status\":\"completed\",\"output\":[]}}\n\n",
+        let mut body = crate::core::dedent(
+            r#"
+            data: {"type":"response.function_call_arguments.delta","delta":"partial arguments"}
+
+            data: {"type":"response.completed",
+            data: "response":{"status":"completed","output":[]}}
+            "#,
         );
+        body.push_str("\n\n");
+
         let response = read_response(body.as_bytes(), |_, _| {
             panic!("Tool arguments must not appear as assistant text")
         })
@@ -818,10 +823,15 @@ mod tests {
 
     #[test]
     fn text_callback_can_stop_reading_before_completion() {
-        let body = concat!(
-            "data: {\"type\":\"response.output_text.delta\",\"delta\":\"partial\"}\n\n",
-            "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n\n",
+        let mut body = crate::core::dedent(
+            r#"
+            data: {"type":"response.output_text.delta","delta":"partial"}
+
+            data: {"type":"response.completed","response":{"status":"completed"}}
+            "#,
         );
+        body.push_str("\n\n");
+
         let result = read_response(body.as_bytes(), |_, _| {
             Err(io::Error::new(io::ErrorKind::Interrupted, "Stopped"))
         });

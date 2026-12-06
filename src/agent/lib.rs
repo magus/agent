@@ -1,4 +1,5 @@
 mod client;
+mod core;
 mod devices;
 mod native_bridge;
 #[cfg(target_os = "macos")]

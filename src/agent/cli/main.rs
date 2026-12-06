@@ -1,4 +1,5 @@
 mod client;
+#[path = "../core/mod.rs"]
 mod core;
 mod service;
 

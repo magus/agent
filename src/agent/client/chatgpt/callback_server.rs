@@ -273,11 +273,22 @@ fn send_login_result(stream: &mut TcpStream, result: LoginResult) -> io::Result<
         .replace("{{symbol}}", symbol)
         .replace("{{title}}", title)
         .replace("{{message}}", message);
+    let headers = crate::core::dedent(
+        "
+        HTTP/1.1 200 OK
+        Content-Type: text/html; charset=utf-8
+        Cache-Control: no-store
+        Referrer-Policy: no-referrer
+        Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+        Connection: close
+        ",
+    );
+    let headers = headers.replace('\n', "\r\n");
+    let content_length = body.len();
+
     write!(
         stream,
-        "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{}",
-        body.len(),
-        body
+        "{headers}\r\nContent-Length: {content_length}\r\n\r\n{body}"
     )
 }
 
