@@ -447,6 +447,10 @@ button.access-badge:active { transform: scale(.98); }
 .agent-menu button { position: absolute; top: 100%; left: 0; z-index: 2; }
 
 .panel:has(.invite-options) { grid-template-columns: minmax(0, 1fr); }
+.surface:has(.invite-qr) { display: grid; padding: 0; }
+.surface:has(.invite-qr) > .under { grid-area: 1 / 1; padding: 25px; }
+.surface:has(.invite-qr) > .overlay { position: relative; grid-area: 1 / 1; }
+.invite-qr { display: block; justify-self: center; width: 164px; max-width: 100%; background: white; }
 .invite-options { display: grid; gap: 8px; }
 .invite-options > div { display: grid; justify-items: start; }
 .invite-options .access-badge { align-items: end; padding-bottom: 4px; }

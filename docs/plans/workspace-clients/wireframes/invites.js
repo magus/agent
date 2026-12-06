@@ -32,3 +32,27 @@ function sample_invite_grant(url) {
   const access = Number(match[1]);
   return {workspace: "Workspace " + Number(match[2]), admin: access >= 2, tool: access % 2 === 1};
 }
+
+function invite_qr_code(url) {
+  if (!url) return "";
+
+  const automatic_version = 0;
+  const medium_error_correction = 0;
+  const code = new QRCode(automatic_version, medium_error_correction);
+  code.addData(url);
+  code.make();
+
+  const size = code.getModuleCount();
+  const quiet_zone = 4;
+  const extent = size + 2 * quiet_zone;
+  const square_list = [];
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (code.isDark(y, x)) square_list.push(`M${x},${y}h1v1h-1z`);
+    }
+  }
+
+  return `<svg class="invite-qr" role="img" aria-label="Invite QR code"
+    viewBox="-${quiet_zone} -${quiet_zone} ${extent} ${extent}" shape-rendering="crispEdges">
+    <path fill="black" d="${square_list.join("")}"/></svg>`;
+}

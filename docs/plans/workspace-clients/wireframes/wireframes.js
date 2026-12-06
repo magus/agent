@@ -644,6 +644,7 @@ function overlayContent() {
       return '<div class="invite-options" role="group" aria-label="Access">' +
         '<div>' + access_badge("Admin", state.offered_admin, toggle_offer) + '<span>' + access_description("Admin") + '</span></div>' +
         '<div>' + access_badge("Tool", state.offered_tool, toggle_offer) + '<span>' + access_description("Tool") + '</span></div></div>' +
+        invite_qr_code(state.offered_link) +
         copy_field({ value: state.offered_link, label: "Invite link", copy_label: "Copy link", copied_label: "Link copied" });
     case "Replace secret key?":
       return '<strong class="loss-warning">Your old secret key will stop working.</strong>' +
