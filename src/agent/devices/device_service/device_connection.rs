@@ -1,7 +1,8 @@
 use super::device_service::DeviceService;
 use super::remote_request::{RemoteRequest, WireRequest, read_result, response};
-use crate::devices::identity::device_id;
 use crate::devices::{discovery, tailscale, transport};
+use crate::protocol::Endpoint;
+use crate::protocol::certificate_fingerprint;
 use serde_json::{Value, json};
 use std::io::{self, Read};
 use std::net::{SocketAddr, TcpListener};
@@ -110,15 +111,16 @@ impl DeviceService {
         let connection = rustls::ServerConnection::new(config).map_err(io::Error::other)?;
         let mut stream = rustls::StreamOwned::new(connection, socket);
         let wire: WireRequest = transport::receive_limited(&mut stream, 8 * 1024 * 1024)?;
-        let request = match wire.for_destination(&device_id(&self.identity.certificate)) {
-            Ok(request) => request,
-            Err(error) => return transport::send(&mut stream, &response(Err(error))),
-        };
+        let request =
+            match wire.for_destination(&certificate_fingerprint(&self.identity.certificate)) {
+                Ok(request) => request,
+                Err(error) => return transport::send(&mut stream, &response(Err(error))),
+            };
         let peer_id = stream
             .conn
             .peer_certificates()
             .and_then(|list| list.first())
-            .map(|certificate| device_id(certificate));
+            .map(|certificate| certificate_fingerprint(certificate));
         #[cfg(not(target_os = "ios"))]
         if let RemoteRequest::Transfer { request } = request {
             let Some(peer_id) = peer_id else {
@@ -168,7 +170,7 @@ impl DeviceService {
         let mut marker = [0];
         socket.read_exact(&mut marker)?;
         let certificate: Vec<u8> = transport::receive_limited(&mut socket, 64 * 1024)?;
-        let device_id_expected = device_id(&certificate);
+        let device_id_expected = certificate_fingerprint(&certificate);
         let config = transport::server_config(&self.identity, vec![certificate])?;
         let connection = rustls::ServerConnection::new(config).map_err(io::Error::other)?;
         let mut stream = rustls::StreamOwned::new(connection, socket);
@@ -178,7 +180,7 @@ impl DeviceService {
                 .conn
                 .peer_certificates()
                 .and_then(|list| list.first())
-                .map(|cert| device_id(cert));
+                .map(|cert| certificate_fingerprint(cert));
             if authenticated.as_deref() != Some(&device_id_expected)
                 || wire.destination != self.local_target().id
             {
@@ -198,7 +200,7 @@ impl DeviceService {
 
     pub(crate) fn configured_workspace_call(
         &self,
-        host: &crate::devices::device_store::Device,
+        host: &Endpoint,
         request: Value,
     ) -> io::Result<Value> {
         let mut stream = transport::connect_with_preface(
@@ -304,7 +306,7 @@ impl DeviceService {
             }
             RemoteRequest::Info => {
                 let mut info = serde_json::to_value(self.device_tools())?;
-                info["id"] = device_id(&self.identity.certificate).into();
+                info["id"] = certificate_fingerprint(&self.identity.certificate).into();
                 info["name"] = json!(store.name);
                 Ok(info)
             }

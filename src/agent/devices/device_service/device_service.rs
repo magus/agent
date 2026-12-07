@@ -1,13 +1,15 @@
 use super::device_pairing::InvitationState;
-use crate::devices::device_store::{Device, DeviceStore, save_json};
+use crate::devices::device_store::{DeviceStore, save_json};
 use crate::devices::device_tools::DeviceTools;
 use crate::devices::discovery;
-use crate::devices::identity::{Identity, device_id};
+use crate::devices::identity::Identity;
 use crate::devices::system_name::system_name;
 use crate::devices::tool_store::ToolStore;
+use crate::protocol::Endpoint;
 use crate::protocol::Target;
 #[cfg(not(target_os = "ios"))]
 use crate::protocol::ToolName;
+use crate::protocol::certificate_fingerprint;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io;
@@ -25,7 +27,7 @@ pub(crate) struct DeviceService {
     pub(super) transfers: std::sync::RwLock<()>,
     pub(super) store_path: PathBuf,
     pub(super) invitation_by_secret: Mutex<HashMap<String, InvitationState>>,
-    pub(super) pending_by_id: Mutex<HashMap<String, Device>>,
+    pub(super) pending_by_id: Mutex<HashMap<String, Endpoint>>,
     pub(super) listening: Mutex<Option<SocketAddr>>,
     pub(super) candidate_by_id: Mutex<HashMap<String, discovery::Candidate>>,
     pub(super) status_by_id: Mutex<HashMap<String, String>>,
@@ -78,7 +80,7 @@ impl DeviceService {
             };
         }
         save_json(&store_path, &store)?;
-        let tools = ToolStore::load(runtime_dir, device_id(&identity.certificate))?;
+        let tools = ToolStore::load(runtime_dir, certificate_fingerprint(&identity.certificate))?;
         let service = Arc::new(Self {
             execution_device,
             port,
@@ -126,7 +128,7 @@ impl DeviceService {
 
     pub(crate) fn local_target(&self) -> Target {
         Target {
-            id: device_id(&self.identity.certificate),
+            id: certificate_fingerprint(&self.identity.certificate),
             name: self.store.lock().unwrap().name.clone(),
         }
     }
@@ -175,7 +177,7 @@ impl DeviceService {
             .sort_by_key(|pending| pending["device"]["name"].as_str().unwrap_or("").to_string());
         let tools = self.device_tools();
         let store = self.store.lock().unwrap();
-        json!({"id": device_id(&self.identity.certificate), "name": store.name, "name_override": store.name_override,
+        json!({"id": certificate_fingerprint(&self.identity.certificate), "name": store.name, "name_override": store.name_override,
             "address": *self.listening.lock().unwrap(), "configured_address": store.address,
             "peer_list": store.peer_list,
             "declined_id_list": store.declined_id_list,
@@ -270,18 +272,18 @@ impl DeviceService {
     }
 
     #[cfg(not(target_os = "ios"))]
-    pub(crate) fn workspace_device(&self) -> io::Result<Device> {
+    pub(crate) fn workspace_device(&self) -> io::Result<Endpoint> {
         self.local_device()
     }
 
-    pub(super) fn local_device(&self) -> io::Result<Device> {
+    pub(super) fn local_device(&self) -> io::Result<Endpoint> {
         let store = self.store.lock().unwrap();
         let address = self
             .listening
             .lock()
             .unwrap()
             .ok_or_else(|| io::Error::other("Connect Tailscale before pairing"))?;
-        Ok(Device {
+        Ok(Endpoint {
             name: store.name.clone(),
             address,
             certificate: self.identity.certificate.clone(),

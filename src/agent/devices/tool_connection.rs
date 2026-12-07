@@ -1,6 +1,7 @@
 use super::device_service::{DeviceService, RemoteRequest};
 #[cfg(not(target_os = "ios"))]
 use super::tool_store::Tool;
+use crate::protocol::Endpoint;
 use crate::protocol::Target;
 use serde_json::Value;
 use std::io;
@@ -56,7 +57,7 @@ impl ToolConnection {
     #[cfg(not(target_os = "ios"))]
     pub(crate) fn activate_workspace_tools(
         &self,
-        controller: &super::Device,
+        controller: &Endpoint,
         workspace: &str,
     ) -> io::Result<()> {
         let device = self.service.workspace_device()?;
@@ -71,7 +72,7 @@ impl ToolConnection {
 
     pub(crate) fn service_request(
         &self,
-        configured: &super::Device,
+        configured: &Endpoint,
         host: &str,
         request: Value,
     ) -> io::Result<Value> {

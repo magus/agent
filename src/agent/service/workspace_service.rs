@@ -3,6 +3,7 @@ use super::chatgpt::ChatGptClient;
 use super::service_store::{ServiceStore, save_json};
 use super::workspace_registry::{DeviceAccess, Workspace, WorkspaceRegistry};
 use crate::devices::{DeviceService, ToolConnection};
+use crate::protocol::Endpoint;
 use crate::protocol::Target;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -572,7 +573,7 @@ enum WorkspaceRequest {
     Memberships,
     ActivateTool {
         workspace_id: String,
-        device: crate::devices::Device,
+        device: Endpoint,
     },
     LinkStatus {
         workspace_id: String,

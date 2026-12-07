@@ -1,4 +1,4 @@
-use super::identity::device_id;
+use crate::protocol::Endpoint;
 use serde::{Deserialize, Serialize};
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
@@ -7,21 +7,8 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 
 #[derive(Clone, Serialize, Deserialize)]
-pub(crate) struct Device {
-    pub name: String,
-    pub address: SocketAddr,
-    pub certificate: Vec<u8>,
-}
-
-impl Device {
-    pub fn id(&self) -> String {
-        device_id(&self.certificate)
-    }
-}
-
-#[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct Peer {
-    pub device: Device,
+    pub device: Endpoint,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name_override: Option<String>,
     pub may_control_us: bool,

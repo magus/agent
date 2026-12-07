@@ -2,10 +2,10 @@ use super::device_service::DeviceService;
 use super::remote_request::{RemoteRequest, read_result};
 #[cfg(not(target_os = "ios"))]
 use crate::devices::device_store::save_json;
-use crate::devices::identity::device_id;
 #[cfg(not(target_os = "ios"))]
 use crate::devices::system_name::system_name;
 use crate::devices::{discovery, tailscale, transport};
+use crate::protocol::certificate_fingerprint;
 use serde_json::Value;
 #[cfg(not(target_os = "ios"))]
 use std::collections::HashMap;
@@ -47,7 +47,9 @@ impl DeviceService {
             let result = (|| {
                 let node_id = tailscale::identify(address)?;
                 let candidate = Self::discover_device(address, node_id)?;
-                if candidate.description.device.id() == device_id(&self.identity.certificate) {
+                if candidate.description.device.id()
+                    == certificate_fingerprint(&self.identity.certificate)
+                {
                     return Err(io::Error::other("This address belongs to this device"));
                 }
                 let description = serde_json::to_value(&candidate.description)?;
@@ -160,7 +162,7 @@ impl DeviceService {
                 transport::send(
                     &mut connection,
                     &RemoteRequest::PairingStatus {
-                        id: device_id(&self.identity.certificate),
+                        id: certificate_fingerprint(&self.identity.certificate),
                     },
                 )?;
                 read_result(&mut connection)

@@ -1,5 +1,5 @@
 use super::DeviceService;
-use crate::devices::device_store::Device;
+use crate::protocol::Endpoint;
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -74,7 +74,7 @@ struct DeviceConnection {
 }
 
 impl DeviceConnection {
-    fn new(device: &Device) -> Self {
+    fn new(device: &Endpoint) -> Self {
         Self {
             id: device.id(),
             name_override: None,

@@ -1,8 +1,9 @@
 use super::device_connection::validate_address;
 use super::device_service::DeviceService;
 use super::remote_request::{RemoteRequest, read_result};
-use crate::devices::device_store::{Device, Peer, save_json};
+use crate::devices::device_store::{Peer, save_json};
 use crate::devices::{discovery, tailscale, transport};
+use crate::protocol::Endpoint;
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -38,13 +39,13 @@ impl DeviceService {
     }
 
     #[cfg(not(target_os = "ios"))]
-    pub(crate) fn register_workspace_target(&self, device: Device) -> io::Result<()> {
+    pub(crate) fn register_workspace_target(&self, device: Endpoint) -> io::Result<()> {
         let verified = self.verify_device(device)?;
         self.save_target(verified)
     }
 
     #[cfg(not(target_os = "ios"))]
-    pub(crate) fn trust_workspace_controller(&self, controller: Device) -> io::Result<()> {
+    pub(crate) fn trust_workspace_controller(&self, controller: Endpoint) -> io::Result<()> {
         let id = controller.id();
         let existing = self
             .store
@@ -65,7 +66,7 @@ impl DeviceService {
         Ok(())
     }
 
-    fn save_target(&self, device: Device) -> io::Result<()> {
+    fn save_target(&self, device: Endpoint) -> io::Result<()> {
         let mut store = self.store.lock().unwrap();
         if let Some(peer) = store
             .peer_list
@@ -254,7 +255,7 @@ impl DeviceService {
         Ok(json!({"status": "Declined"}))
     }
 
-    pub(super) fn verify_device(&self, device: Device) -> io::Result<Device> {
+    pub(super) fn verify_device(&self, device: Endpoint) -> io::Result<Endpoint> {
         validate_address(device.address)?;
         let mut connection = transport::connect(device.address, device.certificate.clone(), None)?;
         transport::send(&mut connection, &RemoteRequest::Describe)?;
@@ -286,7 +287,7 @@ impl DeviceService {
         }
     }
 
-    pub(super) fn accept_request(&self, device: Device) -> io::Result<Value> {
+    pub(super) fn accept_request(&self, device: Endpoint) -> io::Result<Value> {
         let id = device.id();
         // Use the same lock order as approval and revocation.
         let store = self.store.lock().unwrap();
@@ -311,7 +312,7 @@ impl DeviceService {
 
 #[derive(Serialize, Deserialize)]
 pub(super) struct Invitation {
-    pub(super) device: Device,
+    pub(super) device: Endpoint,
     pub(super) secret: String,
 }
 

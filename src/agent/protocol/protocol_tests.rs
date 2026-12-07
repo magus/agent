@@ -1,5 +1,21 @@
-use super::{ConversationResponse, LoginRequest, ServiceListing, ServiceRequest};
+use super::{ConversationResponse, Endpoint, LoginRequest, ServiceListing, ServiceRequest};
 use serde_json::{Value, json};
+
+#[test]
+fn endpoint_preserves_wire_fields_and_certificate_id() {
+    let payload = json!({
+        "name": "Studio Mac",
+        "address": "127.0.0.1:47322",
+        "certificate": [97, 98, 99]
+    });
+    let endpoint: Endpoint = serde_json::from_value(payload.clone()).unwrap();
+
+    assert_eq!(
+        endpoint.id(),
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+    assert_eq!(serde_json::to_value(endpoint).unwrap(), payload);
+}
 
 #[test]
 fn conversation_response_round_trips_history_and_tools() {

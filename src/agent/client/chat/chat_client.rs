@@ -1,5 +1,6 @@
 use super::message_delivery::{Delivery, DeliveryRequest, MessageDelivery};
-use crate::devices::{Device, ToolConnection};
+use crate::devices::ToolConnection;
+use crate::protocol::Endpoint;
 use crate::protocol::ToolName;
 use crate::protocol::{ConversationRecord, ConversationResponse, ConversationView, ServiceListing};
 use crate::protocol::{Entry, Target};
@@ -15,7 +16,7 @@ use std::time::Duration;
 
 pub(crate) struct ChatClient {
     devices: Arc<ToolConnection>,
-    workspace_service: Device,
+    workspace_service: Endpoint,
     directory: PathBuf,
     selection: Mutex<Selection>,
     cached: Mutex<Cached>,
@@ -29,7 +30,7 @@ pub(crate) struct ChatClient {
 impl ChatClient {
     pub fn load(
         devices: Arc<ToolConnection>,
-        workspace_service: Device,
+        workspace_service: Endpoint,
         directory: PathBuf,
     ) -> io::Result<Arc<Self>> {
         fs::create_dir_all(&directory)?;

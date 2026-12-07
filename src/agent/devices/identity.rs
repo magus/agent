@@ -1,7 +1,6 @@
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use security_framework::passwords;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::io;
 
 #[derive(Serialize, Deserialize)]
@@ -53,8 +52,4 @@ impl Identity {
     pub fn key(&self) -> PrivateKeyDer<'static> {
         PrivatePkcs8KeyDer::from(self.private_key.clone()).into()
     }
-}
-
-pub(super) fn device_id(certificate: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(certificate))
 }

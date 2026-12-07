@@ -2,9 +2,10 @@ use super::device_pairing::Invitation;
 use super::device_service::DeviceService;
 use super::remote_request::*;
 use crate::devices::device_store::DeviceStore;
-use crate::devices::identity::{Identity, device_id};
+use crate::devices::identity::Identity;
 use crate::devices::tool_store::{Tool, ToolStore};
 use crate::devices::transport;
+use crate::protocol::certificate_fingerprint;
 use base64::Engine;
 use serde_json::json;
 use std::collections::HashMap;
@@ -50,7 +51,11 @@ fn test_device_in(
     std::fs::create_dir_all(&directory).unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
-    let tools = ToolStore::load(directory.clone(), device_id(&identity.certificate)).unwrap();
+    let tools = ToolStore::load(
+        directory.clone(),
+        certificate_fingerprint(&identity.certificate),
+    )
+    .unwrap();
     let service = Arc::new(DeviceService {
         execution_device,
         port: address.port(),
@@ -95,7 +100,7 @@ fn device_view_preserves_directional_access_after_revocation() {
     let second = device("second");
     pair(&first, &second);
     pair(&second, &first);
-    let second_id = device_id(&second.identity.certificate);
+    let second_id = certificate_fingerprint(&second.identity.certificate);
 
     first.revoke_access(&second_id).unwrap();
     let view = serde_json::to_value(first.view()).unwrap();
@@ -115,7 +120,7 @@ fn central_endpoint_requires_pairing_and_does_not_expose_local_tools() {
     let central = device_with_kind("central", false);
     *central.service_handler.lock().unwrap() =
         Some(Arc::new(|sender, _| Ok(json!({"sender":sender.id}))));
-    let central_id = device_id(&central.identity.certificate);
+    let central_id = certificate_fingerprint(&central.identity.certificate);
     assert!(
         client
             .call(
@@ -135,7 +140,10 @@ fn central_endpoint_requires_pairing_and_does_not_expose_local_tools() {
             },
         )
         .unwrap();
-    assert_eq!(result["sender"], device_id(&client.identity.certificate));
+    assert_eq!(
+        result["sender"],
+        certificate_fingerprint(&client.identity.certificate)
+    );
     let shell = Tool::Shell {
         command: "echo forbidden".into(),
         cwd: "/".into(),
@@ -156,7 +164,7 @@ fn central_endpoint_requires_pairing_and_does_not_expose_local_tools() {
     assert!(connection.target_list().is_empty());
     assert!(connection.info(&central_id).is_err());
     central
-        .revoke_access(&device_id(&client.identity.certificate))
+        .revoke_access(&certificate_fingerprint(&client.identity.certificate))
         .unwrap();
     assert!(
         client
@@ -176,7 +184,7 @@ fn pair(controller: &Arc<DeviceService>, target: &DeviceService) {
         .pair(invitation["invitation"].as_str().unwrap())
         .unwrap();
     target
-        .approve(&device_id(&controller.identity.certificate))
+        .approve(&certificate_fingerprint(&controller.identity.certificate))
         .unwrap();
 }
 
@@ -186,8 +194,8 @@ fn removing_one_direction_preserves_the_other() {
     let second = device("second");
     pair(&first, &second);
     pair(&second, &first);
-    let first_id = device_id(&first.identity.certificate);
-    let second_id = device_id(&second.identity.certificate);
+    let first_id = certificate_fingerprint(&first.identity.certificate);
+    let second_id = certificate_fingerprint(&second.identity.certificate);
 
     let connection = crate::devices::ToolConnection::new(first.clone());
     assert_eq!(connection.local_device().id, first_id);
@@ -224,7 +232,7 @@ fn declined_requests_stay_declined_after_retry_and_reload() {
     let second = device("second");
     let invitation = second.invite().unwrap();
     let invitation = invitation["invitation"].as_str().unwrap();
-    let id = device_id(&first.identity.certificate);
+    let id = certificate_fingerprint(&first.identity.certificate);
     first.pair(invitation).unwrap();
     first.pair(invitation).unwrap();
     assert_eq!(second.pending_by_id.lock().unwrap().len(), 1);
@@ -264,7 +272,7 @@ fn pairing_is_directional_persistent_and_revocable() {
         .pair(invitation["invitation"].as_str().unwrap())
         .unwrap();
     assert!(controller.call("target", RemoteRequest::Info).is_err());
-    let controller_id = device_id(&controller.identity.certificate);
+    let controller_id = certificate_fingerprint(&controller.identity.certificate);
     target.approve(&controller_id).unwrap();
     assert_eq!(
         controller.call("target", RemoteRequest::Info).unwrap()["tool_list"],
@@ -388,7 +396,10 @@ fn remote_shell_survives_disconnect_and_duplicate_submission() {
     assert_eq!(std::fs::read(directory.join("count")).unwrap(), b"x");
     let reloaded = ToolStore::load(directory, target.local_target().id).unwrap();
     let job = reloaded
-        .get(&device_id(&controller.identity.certificate), &id)
+        .get(
+            &certificate_fingerprint(&controller.identity.certificate),
+            &id,
+        )
         .unwrap();
     assert_eq!(job.status, "completed");
     assert!(reloaded.get("another-device", &id).is_err());
@@ -445,7 +456,7 @@ fn remote_shell_can_be_cancelled_and_revocation_blocks_new_tools() {
         std::thread::sleep(Duration::from_millis(25));
     }
     target
-        .revoke_access(&device_id(&controller.identity.certificate))
+        .revoke_access(&certificate_fingerprint(&controller.identity.certificate))
         .unwrap();
     assert!(
         controller

@@ -1,5 +1,5 @@
-use super::device_store::Device;
 use super::{tailscale, transport};
+use crate::protocol::Endpoint;
 use serde::{Deserialize, Serialize};
 use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpStream};
@@ -35,7 +35,7 @@ pub(super) fn answer(socket: &mut TcpStream, description: &Description) -> io::R
 
 #[derive(Clone, Serialize, Deserialize)]
 pub(super) struct Description {
-    pub device: Device,
+    pub device: Endpoint,
     pub tool_list: Vec<String>,
 }
 

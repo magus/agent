@@ -1,6 +1,6 @@
-use crate::devices::device_store::Device;
 use crate::devices::tool_store::Tool;
 use crate::devices::transport;
+use crate::protocol::Endpoint;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::io;
@@ -13,11 +13,11 @@ pub(in crate::devices) enum RemoteRequest {
     },
     Pair {
         secret: String,
-        device: Device,
+        device: Endpoint,
     },
     Describe,
     RequestAccess {
-        device: Device,
+        device: Endpoint,
     },
     PairingStatus {
         id: String,
