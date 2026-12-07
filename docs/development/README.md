@@ -24,9 +24,10 @@ Run the commands from the repository root.
 
 1. In Xcode, choose **Xcode → Open Developer Tool → Device Hub**
 
-2. Select an iPhone simulator and click **Start**
+2. Select **Agent Manual** and click **Start**.
 
-   If the simulator is missing, install an iOS runtime in Xcode, then add an iPhone in [Device Hub](https://developer.apple.com/documentation/xcode/managing-your-simulated-and-physical-devices-in-device-hub).
+   On a new Mac, rename an existing iPhone 17e simulator to **Agent Manual**.
+   If none exists, add one in [Device Hub](https://developer.apple.com/documentation/xcode/managing-your-simulated-and-physical-devices-in-device-hub).
 
 3. Install the Rust target for the simulator
 
@@ -40,7 +41,7 @@ Run the commands from the repository root.
    packaging/apple/build.py simulator
    ```
 
-5. Find the identifier beside your running iPhone simulator
+5. Find the identifier beside **Agent Manual**
 
    ```sh
    xcrun simctl list devices booted

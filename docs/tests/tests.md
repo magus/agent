@@ -31,6 +31,9 @@ cargo test --lib TEST_NAME -- --exact
 
 **iPhone simulator test**
 
+UI and capture tests clone **Agent Test Template**. The runner shuts down the template before
+cloning it and deletes the clone after testing. Use **Agent Manual** for [manual testing](../development/README.md#simulator).
+
 ```sh
 cargo test --lib service::screen_gallery::iphone:: -- --list
 ```

@@ -30,16 +30,7 @@ These check formatting, unsafe content, and incremental parsing.
 
 ## iPhone Simulator
 
-Install iOS support in Xcode, then build
-
-```sh
-rustup target add aarch64-apple-ios-sim
-packaging/apple/build.py simulator
-xcrun simctl install booted .build/native/simulator/Agent.app
-xcrun simctl launch booted com.iamnoah.agent
-```
-
-Use Xcode's Device Hub to open and interact with the simulated iPhone.
+[Build and launch Agent on the manual simulator](../../docs/development/README.md#simulator).
 
 ## iPhone
 

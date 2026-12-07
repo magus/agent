@@ -1,5 +1,4 @@
 use std::process::Command;
-use std::sync::OnceLock;
 use std::time::Instant;
 
 fn simctl() -> Command {
@@ -30,14 +29,13 @@ impl Drop for Simulator {
 
 impl Simulator {
     pub(super) fn new(suite: &'static str) -> Self {
-        static TEMPLATE: OnceLock<String> = OnceLock::new();
         if std::env::var("AGENT_TEST_LOCAL_SIMULATOR").as_deref() != Ok("1") {
             super::test_build::require_tests_desktop();
         }
 
         let start = Instant::now();
-        let template = TEMPLATE.get_or_init(booted_template);
-        let id = simctl_output(&["clone", template, "Agent UI tests"]);
+        let template = test_template();
+        let id = simctl_output(&["clone", &template, "Agent UI tests"]);
         let registration = std::env::var_os("AGENT_TEST_SIMULATOR_DIR")
             .map(|dir| std::path::PathBuf::from(dir).join(&id));
         let simulator = Simulator {
@@ -159,9 +157,9 @@ impl Simulator {
     }
 }
 
-fn booted_template() -> String {
+fn test_template() -> String {
     // A clone gets its own data directory. The template never contains Agent or its fixtures.
-    let name = "Agent clean iPhone 17e (26.5)";
+    let name = "Agent Test Template";
     let runtime = "com.apple.CoreSimulator.SimRuntime.iOS-26-5";
     let model = "com.apple.CoreSimulator.SimDeviceType.iPhone-17e";
     let lock_path = std::env::temp_dir().join("agent-iphone-17e-26.5-template.lock");
@@ -171,12 +169,22 @@ fn booted_template() -> String {
     let listing = simctl_output(&["list", "devices", "available", "-j"]);
     let devices: serde_json::Value = serde_json::from_str(&listing).unwrap();
     if let Some(list) = devices["devices"][runtime].as_array() {
-        for device in list {
-            if device["name"] == name
-                && device["deviceTypeIdentifier"] == model
-                && device["state"] == "Shutdown"
-            {
-                return device["udid"].as_str().unwrap().to_owned();
+        // Reuse installations that still have the previous template name.
+        for template_name in [name, "Agent clean iPhone 17e (26.5)"] {
+            let template = list.iter().find(|device| {
+                device["name"] == template_name && device["deviceTypeIdentifier"] == model
+            });
+
+            if let Some(device) = template {
+                let id = device["udid"].as_str().unwrap();
+                if device["state"] != "Shutdown" {
+                    simctl_output(&["shutdown", id]);
+                }
+                if template_name != name {
+                    simctl_output(&["rename", id, name]);
+                }
+
+                return id.to_owned();
             }
         }
     }
