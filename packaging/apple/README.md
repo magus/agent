@@ -58,7 +58,11 @@ Mode before installation. Simulator checks do not establish physical-device beha
 
 `packaging/macos/app.sh` builds the same native app and places it in `dist/Agent.app`.
 
-## App icon
+## App sources and artwork
+
+Both apps compile Swift files under `src/clients/apple/shared/`. Each also compiles its own
+`macos/` or `ios/` directory, including subdirectories. Add named images to
+`assets/Agent.xcassets/` so SwiftUI can load them on both platforms.
 
 `assets/Agent.icon` is the shared Icon Composer document. The build uses Xcode's `actool` to generate
 platform icons and merge their metadata into the bundle. Apple applies the mask and generates the

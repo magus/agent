@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 
 import build_inputs
-import compile_icon
+import compile_assets
 import render_icon
 import sign_iphone
 
@@ -42,22 +42,26 @@ def main():
 
 def build(args, *, repo_dir, output_dir):
     platform = args.platform
+
     match platform:
         case "macos":
             rust_target = "aarch64-apple-darwin"
-            swift_target = "arm64-apple-macosx15.0"
             sdk = "macosx"
-            deployment = {"MACOSX_DEPLOYMENT_TARGET": "15.0"}
+            minimum_version = "15.0"
+            swift_target = f"arm64-apple-macosx{minimum_version}"
+            deployment = {"MACOSX_DEPLOYMENT_TARGET": minimum_version}
         case "simulator":
             rust_target = "aarch64-apple-ios-sim"
-            swift_target = "arm64-apple-ios18.0-simulator"
             sdk = "iphonesimulator"
-            deployment = {"IPHONEOS_DEPLOYMENT_TARGET": "18.0"}
+            minimum_version = "18.0"
+            swift_target = f"arm64-apple-ios{minimum_version}-simulator"
+            deployment = {"IPHONEOS_DEPLOYMENT_TARGET": minimum_version}
         case "iphone":
             rust_target = "aarch64-apple-ios"
-            swift_target = "arm64-apple-ios18.0"
             sdk = "iphoneos"
-            deployment = {"IPHONEOS_DEPLOYMENT_TARGET": "18.0"}
+            minimum_version = "18.0"
+            swift_target = f"arm64-apple-ios{minimum_version}"
+            deployment = {"IPHONEOS_DEPLOYMENT_TARGET": minimum_version}
         case _:
             raise ValueError(f"Unsupported platform: {platform}")
 
@@ -84,7 +88,7 @@ def build(args, *, repo_dir, output_dir):
     library = native_dir / "libagent_client.a"
     source_list = swift_sources(platform=platform)
     header = pathlib.Path("src/clients/apple/shared/bridge/AgentBridge.h")
-    entitlements = pathlib.Path("packaging/apple/simulator.entitlements")
+    entitlements = None
     template = pathlib.Path("packaging/apple/Info.plist")
     service = native_dir / "agent"
     helper_source_list = []
@@ -98,6 +102,7 @@ def build(args, *, repo_dir, output_dir):
         package_id = output(["cargo", "pkgid", "--locked"])
         identity = mac_identity()
     elif platform == "simulator":
+        entitlements = pathlib.Path("packaging/apple/simulator.entitlements")
         platform_input_list.append(entitlements)
 
     destination = output_dir / "Agent.app"
@@ -111,10 +116,11 @@ def build(args, *, repo_dir, output_dir):
             template=template,
             package_id=package_id,
         )
-        icon_dir = stage / "Agent.icon"
+        asset_list = [stage / "Agent.icon", stage / "Agent.xcassets"]
         with build_inputs.build_lock(repo_dir / ".build/native/shared"):
             render_icon.render_icon()
-            shutil.copytree("assets/Agent.icon", icon_dir)
+            for asset in asset_list:
+                shutil.copytree(repo_dir / "assets" / asset.name, asset)
 
         # Use stable relative names for files copied into the temporary bundle.
         resource_list = [path for path in stage.rglob("*") if path.is_file()]
@@ -142,7 +148,7 @@ def build(args, *, repo_dir, output_dir):
                 for name, value in settings.items()
             }
             fixed_inputs.update(build_inputs.file_hashes(resource_list, root=stage))
-            recipes = [__file__, compile_icon.__file__, build_inputs.__file__]
+            recipes = [__file__, compile_assets.__file__, build_inputs.__file__]
             fixed_inputs.update(build_inputs.file_hashes(recipes, root=repo_dir))
             input_list = [library, header, *source_list, *platform_input_list]
             inputs = fixed_inputs | build_inputs.file_hashes(input_list)
@@ -173,23 +179,34 @@ def build(args, *, repo_dir, output_dir):
             snapshot = [compile_root / path for path in input_list]
             inputs = fixed_inputs | build_inputs.file_hashes(snapshot, root=compile_root)
 
-        compile_icon.compile_icon(app_dir, platform=platform, icon_dir=icon_dir)
+        compile_assets.compile_assets(
+            app_dir,
+            asset_list=asset_list,
+            sdk=sdk,
+            minimum_version=minimum_version,
+        )
+
+        def run_swiftc(argument_list):
+            command = [
+                "swiftc", "-sdk", sdk_path, "-target", swift_target,
+                "-module-cache-path", str(repo_dir / ".build/module-cache"),
+                *argument_list,
+            ]
+            subprocess.run(command, check=True, env=build_env, cwd=compile_root)
+
+        executable_name = "AgentApp" if platform == "macos" else "agent"
         compile_app(
-            executable_dir,
-            platform=platform,
-            sdk_path=sdk_path,
-            swift_target=swift_target,
+            executable_dir / executable_name,
+            run_swiftc=run_swiftc,
             library=library,
             source_list=source_list,
             header=header,
             entitlements=entitlements,
-            service=service,
-            helper_source_list=helper_source_list,
-            build_env=build_env,
-            compile_root=compile_root,
-            module_cache=repo_dir / ".build/module-cache",
         )
+
         if platform == "macos":
+            shutil.copy2(compile_root / service, executable_dir / "agent")
+            run_swiftc(["-O", *helper_source_list, "-o", executable_dir / "desktop_service"])
             sign_mac(app_dir, executable_dir=executable_dir, identity=identity)
         elif platform == "iphone":
             sign_iphone.sign_iphone(app_dir)
@@ -266,47 +283,32 @@ def verified_cdhash(app_dir):
 def swift_sources(*, platform):
     source_dir = pathlib.Path("src/clients/apple")
     target = "macos" if platform == "macos" else "ios"
-    return [source_dir / "shared/AppBackground.swift", *sorted((source_dir / target).glob("*.swift"))]
+    shared_source_list = sorted((source_dir / "shared").rglob("*.swift"))
+    platform_source_list = sorted((source_dir / target).rglob("*.swift"))
+    return shared_source_list + platform_source_list
 
 
 def compile_app(
-    executable_dir,
+    executable,
     *,
-    platform,
-    sdk_path,
-    swift_target,
+    run_swiftc,
     library,
     source_list,
     header,
     entitlements,
-    service,
-    helper_source_list,
-    build_env,
-    compile_root,
-    module_cache,
 ):
-    command = [
-        "swiftc", "-swift-version", "5", "-parse-as-library", "-sdk", sdk_path,
-        "-target", swift_target, "-module-cache-path", str(module_cache),
-        "-import-objc-header", str(header),
-        *map(str, source_list), "-L", str(library.parent), "-lagent_client",
+    arguments = [
+        "-swift-version", "5", "-parse-as-library", "-import-objc-header", header,
+        *source_list, "-L", library.parent, "-lagent_client",
         "-framework", "Security", "-framework", "SystemConfiguration", "-framework", "CoreFoundation",
     ]
-    if platform == "simulator":
-        command.extend([
+    if entitlements:
+        arguments.extend([
             "-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__entitlements",
-            "-Xlinker", str(entitlements),
+            "-Xlinker", entitlements,
         ])
-    executable_name = "AgentApp" if platform == "macos" else "agent"
-    command.extend(["-o", str(executable_dir / executable_name)])
-    subprocess.run(command, check=True, env=build_env, cwd=compile_root)
-    if platform == "macos":
-        shutil.copy2(compile_root / service, executable_dir / "agent")
-        subprocess.run(
-            ["swiftc", "-O", "-target", swift_target, "-module-cache-path", str(module_cache),
-             *map(str, helper_source_list), "-o", str(executable_dir / "desktop_service")],
-            check=True, env=build_env, cwd=compile_root,
-        )
+
+    run_swiftc([*arguments, "-o", executable])
 
 
 def mac_identity():
