@@ -38,6 +38,14 @@ Use `com.iamnoah.agent` for every Agent app build, including local tests and des
 Isolate test data with disposable workspaces or simulators. Keep the app bundle ID fixed so
 existing Computer Use approvals apply.
 
+Keep two persistent iPhone simulators for this project. Use **Agent Manual** for development,
+manual testing, and design reviews. For automated UI tests and screen captures, use the test
+runner, which clones **Agent Test Template** and deletes the clone after the run.
+
+Use Codex Computer Use (CUA) for quick, one-off checks of Agent.app running on the MacBook.
+Leave the user's window focus alone. Run Mac UI tests, recordings, and longer automated checks
+on the separate `tests` desktop through the worker in `tests/run.sh`.
+
 ## Verify deployments
 
 Name the target and each component updated. Verify that its running executable matches the intended
