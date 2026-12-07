@@ -29,7 +29,7 @@ def merge_gallery(output, platform_dirs):
                 image = capture[field]
                 if image is None:
                     continue
-                relative = Path(image["path"])
+                relative = Path(image if field == "diff" else image["path"])
                 if relative.is_absolute() or ".." in relative.parts:
                     raise ValueError(f"Invalid gallery image path: {relative}")
                 source = platform_dir / relative

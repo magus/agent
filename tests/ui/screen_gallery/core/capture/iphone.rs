@@ -9,13 +9,19 @@ fn splash() -> io::Result<()> {
 fn capture(path: &Path) -> io::Result<()> {
     let simulator = simulator::Simulator::new("Splash");
     simulator.set_gallery_appearance();
-    simulator.launch();
+    let home = super::mac::Home::new()?;
+    let endpoint = simulator.home("com.iamnoah.agent").join("service.json");
+    super::welcome_service::start(&home.0, &endpoint)?;
+
     simulator.verify_retired_link();
-    assert!(simulator.check(&["Splash/test_splash"]));
+    assert!(simulator.check(&["Splash/test_splash"], &endpoint));
 
     let documents = simulator
         .home("com.iamnoah.agent.layout-tests.xctrunner")
         .join("Documents/gallery");
-    fs::copy(documents.join("agent/splash/initial.png"), path)?;
+    for state in ["initial", "startup_error"] {
+        let source = documents.join("agent/splash").join(format!("{state}.png"));
+        fs::copy(source, path.join(state).join("iphone.png"))?;
+    }
     Ok(())
 }

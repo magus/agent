@@ -79,6 +79,10 @@ fn test_device_in(
 }
 
 impl DeviceService {
+    pub(crate) fn test_service_in(directory: PathBuf, name: &str) -> Arc<Self> {
+        test_device_in(directory, name, false, Identity::generate().unwrap())
+    }
+
     // Route this disposable target to a closed loopback port until it announces its address again.
     pub(crate) fn disconnect_test_target(&self, device: &str) -> std::net::SocketAddr {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();

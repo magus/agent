@@ -5,7 +5,7 @@ struct AgentApp: App {
 
     var body: some Scene {
         WindowGroup {
-            AppBackground()
+            Welcome()
         }
     }
 }

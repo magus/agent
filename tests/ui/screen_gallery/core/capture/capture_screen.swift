@@ -2,7 +2,7 @@ import AppKit
 import ApplicationServices
 
 @MainActor
-func capture_screen() async throws {
+func capture_screen(to path: URL) async throws {
     let gallery_size = CGSize(width: 1000, height: 740)
     let window = try await size_gallery_window(to: gallery_size)
     check(AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue), "activate Agent")
@@ -24,7 +24,6 @@ func capture_screen() async throws {
               let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { return false }
         return rect == window_frame
     }), let id = target[kCGWindowNumber as String] as? Int else { fail("Missing full gallery window at \(window_frame)") }
-    let path = URL(fileURLWithPath: CommandLine.arguments[3])
     let capture = Process()
     capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
     capture.arguments = ["-x", "-o", "-l", String(id), path.path]

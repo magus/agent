@@ -15,10 +15,12 @@ fn capture(path: &Path) -> io::Result<()> {
         preferences.join("com.iamnoah.agent.plist"),
     )?;
 
+    super::welcome_service::start(&home.0, &home.0.join("service.json"))?;
+
     let driver = mac::build_driver(&home)?;
     let first_launch = mac::Mac::launch(&home)?;
-    first_launch.check_and_quit(&driver, &["inspect"])?;
+    first_launch.check_and_quit(&driver, &["welcome", path.to_str().unwrap()])?;
 
     let relaunched = mac::Mac::launch(&home)?;
-    relaunched.check_and_quit(&driver, &["legacy-link", path.to_str().unwrap()])
+    relaunched.check_and_quit(&driver, &["legacy-link"])
 }

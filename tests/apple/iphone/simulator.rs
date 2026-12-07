@@ -109,13 +109,6 @@ impl Simulator {
         std::path::PathBuf::from(path.trim())
     }
 
-    pub(super) fn launch(&self) {
-        let id = self.id.as_str();
-        let app_id = "com.iamnoah.agent";
-        let status = simctl().args(["launch", id, app_id]).status().unwrap();
-        assert!(status.success(), "Could not launch Agent");
-    }
-
     pub(super) fn verify_retired_link(&self) {
         let result = simctl()
             .args(["openurl", &self.id, "agent-workspace://link/old"])
@@ -130,9 +123,10 @@ impl Simulator {
         );
     }
 
-    pub(super) fn check(&self, test_list: &[&str]) -> bool {
+    pub(super) fn check(&self, test_list: &[&str], endpoint: &std::path::Path) -> bool {
         let destination = format!("id={}", self.id);
         let result = Command::new("xcodebuild")
+            .env("TEST_RUNNER_AGENT_LOCAL_WORKSPACE_SERVICE", endpoint)
             .args([
                 "test",
                 "-project",

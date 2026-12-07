@@ -10,6 +10,7 @@ mod remote_request;
 #[cfg(not(target_os = "ios"))]
 mod transfer_connection;
 
+pub(crate) use device_connection::workspace_memberships;
 pub(crate) use device_service::DeviceService;
 pub(super) use remote_request::RemoteRequest;
 #[cfg(not(target_os = "ios"))]

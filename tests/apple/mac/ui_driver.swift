@@ -18,8 +18,15 @@ struct UIDriver {
 
         _ = wait_for("Agent window") { role($0) == "AXWindow" }
         switch CommandLine.arguments[2] {
-        case "inspect":
-            assert_splash()
+        case "welcome":
+            let directory = URL(fileURLWithPath: CommandLine.arguments[3])
+            _ = wait_for("Service unavailable") { labels($0).contains("Service unavailable") }
+            let retry = wait_for("Retry") { role($0) == "AXButton" && labels($0).contains("Retry") }
+            try await capture_screen(to: directory.appendingPathComponent("startup_error/macos.png"))
+
+            check(AXUIElementPerformAction(retry, kAXPressAction as CFString), "retry startup")
+            assert_welcome()
+            try await capture_screen(to: directory.appendingPathComponent("initial/macos.png"))
         case "legacy-link":
             let event = NSAppleEventDescriptor(
                 eventClass: AEEventClass(kInternetEventClass),
@@ -31,10 +38,9 @@ struct UIDriver {
             event.setParam(NSAppleEventDescriptor(string: "agent-workspace://link/old"), forKeyword: AEKeyword(keyDirectObject))
             _ = try event.sendEvent(options: [.noReply], timeout: 5)
             try await Task.sleep(for: .milliseconds(500))
-            assert_splash()
-            try await capture_screen()
+            assert_welcome()
         default:
-            fail("Unknown shell check")
+            fail("Unknown Welcome check")
         }
         guard NSRunningApplication(processIdentifier: pid)?.terminate() == true else {
             fail("Could not quit Agent")
@@ -42,17 +48,16 @@ struct UIDriver {
     }
 }
 
-func assert_splash() {
+func assert_welcome() {
     guard windows().count == 1, let window = windows().first else { fail("Expected one window") }
     guard attribute(window, kAXTitleAttribute) as? String == "Agent" else { fail("Unexpected window title") }
-    let chrome = ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"]
-    for element in elements(window) {
-        switch role(element) {
-        case "AXWindow", "AXGroup": continue
-        case "AXButton" where chrome.contains(attribute(element, kAXSubroleAttribute) as? String ?? ""): continue
-        case "AXStaticText" where labels(element).contains("Agent"): continue
-        default: fail("Unexpected shell element: " + String(describing: role(element)) + " " + labels(element).joined(separator: ", "))
-        }
+    for name in ["Create workspace", "Join workspace"] {
+        let button = wait_for(name) { role($0) == "AXButton" && labels($0).contains(name) }
+        guard attribute(button, kAXEnabledAttribute) as? Bool == true else { fail("\(name) is disabled") }
+        check(AXUIElementPerformAction(button, kAXPressAction as CFString), "press \(name)")
+    }
+    guard !elements(window).contains(where: { labels($0).contains("Retry") }) else {
+        fail("Retry remained visible after the service recovered")
     }
 }
 

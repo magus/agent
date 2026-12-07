@@ -34,6 +34,7 @@ impl Mac {
             .arg(executable)
             .env("HOME", &home.0)
             .env("CFFIXED_USER_HOME", &home.0)
+            .env("AGENT_LOCAL_WORKSPACE_SERVICE", home.0.join("service.json"))
             .spawn()
             .map_err(|error| io::Error::other(format!("Launch Mac app: {error}")))?;
         Ok(Self { process })

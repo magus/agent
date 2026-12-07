@@ -46,6 +46,10 @@ unsafe extern "C" fn agent_string_free(value: *mut c_char) {
 }
 
 fn dispatch(request: Request) -> io::Result<Value> {
+    if let Request::WorkspaceMemberships { name } = request {
+        return crate::devices::workspace_memberships(name);
+    }
+
     if let Request::Initialize { directory, name } = request {
         if CLIENT.get().is_some() {
             return Ok(json!({}));
@@ -263,13 +267,16 @@ fn dispatch(request: Request) -> io::Result<Value> {
             DeviceAction::AllowRequests { id } => client.devices.allow_requests(&id),
             DeviceAction::Invite => client.devices.invite(),
         },
-        Request::Initialize { .. } => unreachable!(),
+        Request::Initialize { .. } | Request::WorkspaceMemberships { .. } => unreachable!(),
     }
 }
 
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 enum Request {
+    WorkspaceMemberships {
+        name: String,
+    },
     Initialize {
         directory: String,
         name: String,

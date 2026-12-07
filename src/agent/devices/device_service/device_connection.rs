@@ -203,19 +203,7 @@ impl DeviceService {
         host: &Endpoint,
         request: Value,
     ) -> io::Result<Value> {
-        let mut stream = transport::connect_with_preface(
-            host.address,
-            host.certificate.clone(),
-            Some(&self.identity),
-            true,
-        )?;
-        let wire = WorkspaceCall {
-            destination: host.id(),
-            name: self.local_target().name,
-            request,
-        };
-        transport::send(&mut stream, &wire)?;
-        read_result(&mut stream)
+        send_workspace_service_request(host, &self.identity, self.local_target().name, request)
     }
 
     pub(super) fn dispatch(
@@ -351,6 +339,39 @@ pub(super) fn validate_address(address: SocketAddr) -> io::Result<()> {
         ));
     }
     Ok(())
+}
+
+pub(crate) fn workspace_memberships(name: String) -> io::Result<Value> {
+    let host = crate::devices::configured_service()?;
+    let identity = crate::devices::identity::Identity::load()?;
+
+    send_workspace_service_request(
+        &host,
+        &identity,
+        name,
+        json!({"workspace_action": "memberships"}),
+    )
+}
+
+fn send_workspace_service_request(
+    host: &Endpoint,
+    identity: &crate::devices::identity::Identity,
+    name: String,
+    request: Value,
+) -> io::Result<Value> {
+    let mut stream = transport::connect_with_preface(
+        host.address,
+        host.certificate.clone(),
+        Some(identity),
+        true,
+    )?;
+    let wire = WorkspaceCall {
+        destination: host.id(),
+        name,
+        request,
+    };
+    transport::send(&mut stream, &wire)?;
+    read_result(&mut stream)
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
