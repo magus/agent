@@ -54,30 +54,31 @@ impl ToolConnection {
     }
 
     #[cfg(not(target_os = "ios"))]
-    pub(crate) fn activate_workspace_tools(&self, host: &str, workspace: &str) -> io::Result<()> {
-        let controller = configured_service()?
-            .filter(|device| device.id() == host)
-            .ok_or_else(|| io::Error::other("Tool setup needs a configured workspace service"))?;
+    pub(crate) fn activate_workspace_tools(
+        &self,
+        controller: &super::Device,
+        workspace: &str,
+    ) -> io::Result<()> {
         let device = self.service.workspace_device()?;
-        self.service_request(
-            host,
+        self.service.configured_workspace_call(
+            controller,
             serde_json::json!({
                 "workspace_action":"activate_tool", "workspace_id":workspace, "device":device
             }),
         )?;
-        self.service.trust_workspace_controller(controller)
+        self.service.trust_workspace_controller(controller.clone())
     }
 
-    pub(crate) fn configured_service_id(&self) -> io::Result<Option<String>> {
-        Ok(configured_service()?.map(|service| service.id()))
-    }
-
-    pub(crate) fn service_request(&self, host: &str, request: Value) -> io::Result<Value> {
-        if let Some(service) = configured_service()?
-            && service.id() == host
-        {
-            return self.service.configured_workspace_call(&service, request);
+    pub(crate) fn service_request(
+        &self,
+        configured: &super::Device,
+        host: &str,
+        request: Value,
+    ) -> io::Result<Value> {
+        if configured.id() == host {
+            return self.service.configured_workspace_call(configured, request);
         }
+
         self.service.call(host, RemoteRequest::Service { request })
     }
 
@@ -226,22 +227,4 @@ impl ToolConnection {
             _ => Err(io::Error::other("Unsupported tool request")),
         }
     }
-}
-
-fn configured_service() -> io::Result<Option<super::device_store::Device>> {
-    #[cfg(any(not(target_os = "ios"), target_abi = "sim"))]
-    if let Some(path) = crate::devices::local_service_file() {
-        let service: super::device_store::Device = serde_json::from_slice(&std::fs::read(path)?)?;
-        if !service.address.ip().is_loopback() {
-            return Err(io::Error::other(
-                "Local workspace service must use loopback",
-            ));
-        }
-        return Ok(Some(service));
-    }
-
-    option_env!("AGENT_WORKSPACE_SERVICE_JSON")
-        .map(serde_json::from_str)
-        .transpose()
-        .map_err(io::Error::other)
 }

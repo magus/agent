@@ -1,5 +1,5 @@
 use super::message_delivery::{Delivery, DeliveryRequest, MessageDelivery};
-use crate::devices::ToolConnection;
+use crate::devices::{Device, ToolConnection};
 use crate::protocol::ToolName;
 use crate::protocol::{ConversationRecord, ConversationResponse, ConversationView, ServiceListing};
 use crate::protocol::{Entry, Target};
@@ -15,6 +15,7 @@ use std::time::Duration;
 
 pub(crate) struct ChatClient {
     devices: Arc<ToolConnection>,
+    workspace_service: Device,
     directory: PathBuf,
     selection: Mutex<Selection>,
     cached: Mutex<Cached>,
@@ -26,7 +27,11 @@ pub(crate) struct ChatClient {
 }
 
 impl ChatClient {
-    pub fn load(devices: Arc<ToolConnection>, directory: PathBuf) -> io::Result<Arc<Self>> {
+    pub fn load(
+        devices: Arc<ToolConnection>,
+        workspace_service: Device,
+        directory: PathBuf,
+    ) -> io::Result<Arc<Self>> {
         fs::create_dir_all(&directory)?;
         let selection = match fs::read(directory.join("selection.json")) {
             Ok(bytes) => serde_json::from_slice(&bytes)?,
@@ -37,6 +42,7 @@ impl ChatClient {
         let client = Arc::new(Self {
             delivery,
             devices,
+            workspace_service,
             directory,
             selection: Mutex::new(selection),
             cached: Mutex::new(Cached::default()),
@@ -110,37 +116,31 @@ impl ChatClient {
             .or_else(|| (!selected.is_empty()).then_some(selected.as_str()))
         {
             Some(connection) => connection.split('/').next().unwrap().to_owned(),
-            None if self.devices.configured_service_id()?.is_some() => {
-                self.devices.configured_service_id()?.unwrap()
-            }
-            None => {
-                let mut services = self.devices.target_list().into_iter().filter(|target| {
-                    self.devices.info(&target.id).is_ok_and(|info| {
-                        info["tool_list"]
-                            .as_array()
-                            .is_some_and(|list| list.iter().any(|tool| tool == "conversations"))
-                    })
-                });
-                let only = services
-                    .next()
-                    .ok_or_else(|| io::Error::other("Workspace service unavailable"))?;
-                if services.next().is_some() {
-                    return Err(io::Error::other("Choose the configured workspace service"));
-                }
-                only.id
-            }
+            None => self.workspace_service.id(),
         };
         #[cfg(not(target_os = "ios"))]
         if request["workspace_action"] == "finish_tool_setup" {
             let workspace = request["workspace_id"]
                 .as_str()
                 .ok_or_else(|| io::Error::other("Missing workspace ID"))?;
-            self.devices.activate_workspace_tools(&service, workspace)?;
+            if service != self.workspace_service.id() {
+                return Err(io::Error::other(
+                    "Tool setup needs a configured workspace service",
+                ));
+            }
+
+            self.devices
+                .activate_workspace_tools(&self.workspace_service, workspace)?;
             return Ok(json!({"service_id":service}));
         }
-        let mut response = self.devices.service_request(&service, request)?;
+        let mut response = self.service_request(&service, request)?;
         response["service_id"] = json!(service);
         Ok(response)
+    }
+
+    fn service_request(&self, host: &str, request: Value) -> io::Result<Value> {
+        self.devices
+            .service_request(&self.workspace_service, host, request)
     }
 
     pub fn conversation_list(&self) -> Vec<ConversationRecord> {
@@ -384,12 +384,10 @@ impl ChatClient {
     }
 
     fn discover_services(&self) {
-        let configured = self.devices.configured_service_id().ok().flatten();
-        let mut service_ids: Vec<String> = configured.iter().cloned().collect();
+        let configured = self.workspace_service.id();
+        let mut service_ids = vec![configured.clone()];
         for target in self.devices.target_list() {
-            if configured.as_ref() == Some(&target.id)
-                || target.id == self.devices.local_device().id
-            {
+            if configured == target.id || target.id == self.devices.local_device().id {
                 continue;
             }
             let supports_chats = self.devices.info(&target.id).is_ok_and(|info| {
@@ -405,9 +403,8 @@ impl ChatClient {
 
         let mut service_list = Vec::new();
         for service in service_ids {
-            let Ok(memberships) = self
-                .devices
-                .service_request(&service, json!({"workspace_action":"memberships"}))
+            let Ok(memberships) =
+                self.service_request(&service, json!({"workspace_action":"memberships"}))
             else {
                 continue;
             };
@@ -561,7 +558,7 @@ impl ChatClient {
             .split_once('/')
             .ok_or_else(|| io::Error::other("Choose a workspace"))?;
         validate_connection(service, workspace)?;
-        self.devices.service_request(
+        self.service_request(
             service,
             json!({
                 "workspace_action":"request","workspace_id":workspace,"request":request
@@ -570,9 +567,7 @@ impl ChatClient {
     }
 
     fn migrated_connection(&self, host: &str) -> io::Result<String> {
-        let membership = self
-            .devices
-            .service_request(host, json!({"workspace_action":"memberships"}))?;
+        let membership = self.service_request(host, json!({"workspace_action":"memberships"}))?;
         let id = membership["migrated_workspace_id"]
             .as_str()
             .ok_or_else(|| io::Error::other("Link this device to a workspace."))?;
@@ -621,7 +616,7 @@ impl ChatClient {
         let path = directory.join(format!("{service}-{id}.json"));
         let recovery_key = recovery_key.filter(|key| !key.is_empty());
         let access = json!({"admin":true,"tool":false});
-        let result = self.devices.service_request(service, json!({
+        let result = self.service_request(service, json!({
             "workspace_action":"remove_access","workspace_id":id,"device_id":self.devices.local_device().id,
             "access":access,"recovery_key":recovery_key
         }));
@@ -629,7 +624,7 @@ impl ChatClient {
             Ok(_) => true,
             Err(error) => {
                 // A lost reply or another admin's revocation can leave the grant already removed.
-                match self.devices.service_request(
+                match self.service_request(
                     service,
                     json!({"workspace_action":"link_status","workspace_id":id}),
                 ) {

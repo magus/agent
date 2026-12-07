@@ -23,10 +23,6 @@ def main():
         "platform", nargs="?", default="macos",
         choices=["macos", "iphone", "simulator"],
     )
-    parser.add_argument(
-        "--workspace-service", type=pathlib.Path,
-        help="JSON file with the local service address, name, and public certificate.",
-    )
     parser.add_argument("--notarize", action="store_true")
     parser.add_argument("--dist", action="store_true", help="Also copy the Mac app to dist/Agent.app.")
     args = parser.parse_args()
@@ -68,10 +64,6 @@ def build(args, *, repo_dir, output_dir):
     cargo_dir = pathlib.Path(".build/cargo")
     sdk_path = subprocess.check_output(["xcrun", "--sdk", sdk, "--show-sdk-path"], text=True).strip()
     build_env = os.environ | deployment | {"CARGO_TARGET_DIR": str(cargo_dir.resolve()), "SDKROOT": sdk_path}
-    if args.workspace_service:
-        configured = json.loads(args.workspace_service.read_bytes())
-        device = {key: configured[key] for key in ("address", "name", "certificate")}
-        build_env["AGENT_WORKSPACE_SERVICE_JSON"] = json.dumps(device, separators=(",", ":"))
     profile = os.environ.get("AGENT_NOTARY_PROFILE", "apple-notary")
     if args.notarize:
         subprocess.run(
@@ -137,7 +129,6 @@ def build(args, *, repo_dir, output_dir):
                 "deployment target": deployment,
                 "package ID": package_id,
                 "signing identity": identity,
-                "workspace service configuration": build_env.get("AGENT_WORKSPACE_SERVICE_JSON"),
                 "Swift version": output(["swiftc", "--version"]),
                 "Xcode version": output(["xcodebuild", "-version"]),
                 sdk_command_text: sdk_build_version,

@@ -1,4 +1,5 @@
 mod computer_permissions;
+mod configured_service;
 mod device_service;
 mod device_store;
 pub(crate) mod device_tools;
@@ -18,6 +19,7 @@ mod transport;
 #[cfg(not(target_os = "ios"))]
 mod wait_for_job;
 
+pub(crate) use configured_service::configured_service;
 pub(crate) use device_service::DeviceService;
 pub(crate) use device_store::{Device, DeviceStore};
 #[cfg(not(target_os = "ios"))]

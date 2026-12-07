@@ -285,6 +285,7 @@ fn enrolled_devices_retain_only_their_workspace_access_after_reload() {
 
     let mac_client = crate::client::chat::ChatClient::load(
         crate::devices::ToolConnection::new(target.clone()),
+        host.clone(),
         directory.join("multi-workspace-mac"),
     )
     .unwrap();
@@ -349,6 +350,7 @@ fn enrolled_devices_retain_only_their_workspace_access_after_reload() {
     let client_directory = directory.join("phone-client");
     let client = crate::client::chat::ChatClient::load(
         crate::devices::ToolConnection::new(new_phone.clone()),
+        host.clone(),
         client_directory.clone(),
     )
     .unwrap();

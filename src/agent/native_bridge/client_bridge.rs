@@ -62,7 +62,11 @@ fn dispatch(request: Request) -> io::Result<Value> {
         #[cfg(not(target_os = "ios"))]
         crate::devices::start_admin(devices.clone(), &directory)?;
         let connection = ToolConnection::new(devices.clone());
-        let chat = ChatClient::load(connection, directory.join("client"))?;
+        let chat = ChatClient::load(
+            connection,
+            crate::devices::configured_service()?,
+            directory.join("client"),
+        )?;
         let login = LoginSession::new(chat.clone());
         CLIENT
             .set(NativeClient {
