@@ -2,6 +2,12 @@
 
 ## fix
 
+- Investigate Dock access while the Mac mini stays locked. Its last locked screenshot had no
+  Dock even with auto-hide off. Test whether Agent can reveal the Dock and click a visible icon.
+  If the Dock stays hidden, test another way to open an app, reopen a window after it closes,
+  and select a specific window when several are open. Minimize a known Finder window before
+  locking the mini, then verify in a screenshot that Agent restored that same window.
+
 - Check the iPhone Settings menu immediately after switching workspaces. In two simulator
   runs, tapping **ChatGPT account…** left the menu open. Opening the same account after
   relaunch worked. Check whether a person can reproduce the missed tap.
