@@ -16,7 +16,7 @@ struct MacWelcomeButtonStyle: ButtonStyle {
             .glassEffect(glass.interactive(), in: .capsule)
             .opacity(pressed && reduce_motion ? 0.8 : 1)
             .scaleEffect(pressed && !reduce_motion ? 1.03 : 1)
-            .animation(pressed || reduce_motion ? nil : .easeOut(duration: 0.14), value: pressed)
+            .animation(pressed || reduce_motion ? nil : .control_release, value: pressed)
             .contentShape(.capsule)
     }
 }
