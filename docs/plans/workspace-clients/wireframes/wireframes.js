@@ -2,7 +2,7 @@ const names = ["", "Welcome", "Save key", "Join workspace", "Workspace", "Worksp
 const sheet = new Set([5, 6, 11, 12]);
 const checkmark = '<svg class="checkmark" aria-hidden="true" viewBox="0 0 24 24" width="1em" height="1em"><path d="m4 12 5 5 11-11" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const samples = [[], ["Agent", "Create workspace", "Join workspace"], ["Secret key", "I saved my key"], ["Invite link", "Tool", "Request access"], ["Studio ⌄", "Devices", "Clients", "Settings"], ["Workspaces　＋", checkmark + " Studio", "Field notes"], ["Name · Studio", "Replace secret key"], ["‹　 Devices　 ＋", "● iPhone", "● Studio Mac", "○ Test Mac", "○ Mac mini"], ["Studio Mac　✎", "Admin · Tool"], ["Open at login", "Computer Use", "Accessibility", "Screen Recording"], ["‹　 Clients　 ＋", "Build · Last seen 2 minutes ago"], ["Name", "Allowed devices"], ["Build", "Allowed devices", "Pairing command"]];
-const exits = ["", "Create → 2 · Join → 3", "Saved → 4", "Request → 5", "Switch → 5 · Settings → 6 · Devices → 7 · Clients → 10", "Select → 4 · Add → 5", "Replace key → 4", "Invite → 3 on recipient", "Back → 7", "", "New → 11 · Select → 12", "Create → 12", "Delete → 10"];
+const exits = ["", "Create → 2 · Join → 3", "Create → 4", "Request → 5", "Switch → 5 · Settings → 6 · Devices → 7 · Clients → 10", "Select → 4 · Add → 5", "Replace key → 4", "Invite → 3 on recipient", "Back → 7", "", "New → 11 · Select → 12", "Create → 12", "Delete → 10"];
 const refDir = "../../../../.scratch/2026-12-04-03-27-workspace-client-references/";
 const refs = { 1: "linear-iphone-welcome.png", 5: "linear-iphone-workspace-picker.png", 6: "linear-iphone-settings.png", 7: "chatgpt-mac-device-menu.png", 10: "linear-mac-sessions.png", 11: "ScreenRecording_12-04-2026 03-46-00_1.1796384969750.mp4" };
 const view = document.querySelector("#view");
@@ -43,6 +43,8 @@ let state = {
   idleError: false,
   invite: "",
   keyMode: false,
+  save_key_state: "initial",
+  acknowledge_at: 0,
   offline: false,
   used: false,
   entries: Object.create(null),
@@ -138,6 +140,9 @@ function screenHeader() {
   const title_id = state.id === 12 ? ' id="client-title"' : "";
   let heading = '<h2 class="screen-title"' + title_id + '>' + esc(title) + '</h2>';
 
+  if (state.id === 2 && state.save_key_state === "failed") {
+    heading = '<div role="status" class="creation-toast">Failed to create workspace</div>';
+  }
   if (state.id === 12 && state.pairing === "paired") {
     const activity = client_activity(state.entries[state.client]);
     heading = '<div class="client-heading">' + heading + '<small>' + activity + '</small></div>';
@@ -184,6 +189,8 @@ function btn(label, fn, primary = false, disabled = false) {
   return '<button data-action="' + n + '" class="' + (primary ? "primary" : "") + '" ' + (disabled ? "disabled" : "") + ">" + esc(label) + "</button>";
 }
 function reset(n) {
+  state.save_key_state = "initial";
+  state.acknowledge_at = Date.now() + 3000;
   state.device_edit = null;
   state.device_platform = "";
   state.application = null;
@@ -309,6 +316,7 @@ function toggle_offer(role) {
 }
 
 function copy_field(options) {
+  let reset_timer;
   const copy = async () => {
     const code = view.querySelector(".copy-field code");
     const button = code.nextElementSibling;
@@ -322,13 +330,19 @@ function copy_field(options) {
       selection.removeAllRanges();
     }
     if (!button.isConnected) return;
-    button.firstElementChild.textContent = "✓";
+    clearTimeout(reset_timer);
+    button.classList.add("copied");
     button.title = options.copied_label;
     button.setAttribute("aria-label", options.copied_label);
+    reset_timer = setTimeout(() => {
+      button.classList.remove("copied");
+      button.title = options.copy_label;
+      button.setAttribute("aria-label", options.copy_label);
+    }, 3000);
   };
   const icon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/></svg>';
   return '<div class="copy-field"><code aria-label="' + options.label + '">' + esc(options.value) +
-    '</code>' + iconButton(options.copy_label, icon, copy, !options.value) + '</div>';
+    '</code>' + iconButton(options.copy_label, icon + checkmark, copy, !options.value) + '</div>';
 }
 
 function secret_key_field(value) {
@@ -581,6 +595,10 @@ function devices_body() {
 function workspace_actions() {
   const start = (id) => {
     state.adding = state.dialog === "Add workspace";
+    if (id === 2) {
+      state.save_key_state = "initial";
+      state.acknowledge_at = Date.now() + 3000;
+    }
     if (id === 3) preview_join("");
     go(id);
   };
@@ -596,29 +614,38 @@ function workspace_entry() {
     '<h2>Agent</h2></div><div class="welcome-actions">' + choices + '</div></div>';
 }
 
+function save_key_body() {
+  const initial = state.save_key_state === "initial";
+  const notes = '<div class="key-warning"><strong>Keep this key private.</strong>' +
+    '<p>Anyone with it can grant Admin access.</p>' +
+    '<p>You’ll need it to recover access if you lose your last Admin device.</p></div>';
+  const action = initial
+    ? act("I saved my key", () => { state.save_key_state = "ready"; }, true)
+    : btn("Create workspace", create_workspace, true);
+  return secret_key_field(exampleSecretKey()) + notes + action;
+}
+
+function create_workspace() {
+  if (state.adding) {
+    let index = Object.keys(state.membership).length + 1;
+    let name = ["Studio", "Field notes"][index - 1] ?? "Workspace " + index;
+    while (Object.hasOwn(state.membership, name)) name = "Workspace " + ++index;
+    changeWorkspace(name);
+  } else {
+    state.client = state.pairing = state.result = "";
+    state.entries = Object.create(null);
+    setup_local_device();
+  }
+  state.membership[state.workspace] = "admin";
+  state.adding = false;
+  finish(4);
+}
+
 function body() {
   switch (state.id) {
     case 1:
       return workspace_entry();
-    case 2:
-      return '<div class="key-warning"><strong>Keep this key private.</strong>' +
-        '<p>Anyone with it can grant Admin access.</p>' +
-        '<p>You’ll need it to recover access if you lose your last Admin device.</p></div>' +
-        secret_key_field(exampleSecretKey()) + btn("I saved my key", () => {
-        if (state.adding) {
-          let index = Object.keys(state.membership).length + 1;
-          let name = ["Studio", "Field notes"][index - 1] ?? "Workspace " + index;
-          while (Object.hasOwn(state.membership, name)) name = "Workspace " + ++index;
-          changeWorkspace(name);
-        } else {
-          state.client = state.pairing = state.result = "";
-          state.entries = Object.create(null);
-          setup_local_device();
-        }
-        state.membership[state.workspace] = "admin";
-        state.adding = false;
-        finish(4);
-      }, true);
+    case 2: return save_key_body();
     case 3:
       return join_body();
     case 4:
@@ -823,6 +850,7 @@ function preview_workspace(role) {
 function current_preset() {
   switch (state.id) {
     case 1: return state.idleError ? "Startup error" : screenTitle();
+    case 2: return {initial: "Save key", ready: "Ready to create", failed: "Creation failed"}[state.save_key_state];
     case 3:
       if (state.keyMode) return "Secret key";
       return join_grant() ? "Opened invite" : "Invite link";
@@ -857,6 +885,16 @@ function screen_presets() {
       list = [
         [screenTitle(), "", () => state.idleError = false],
         ["Startup error", "startup-error", () => state.idleError = true],
+      ];
+      break;
+    case 2:
+      list = [
+        ["Save key", "", () => {
+          state.save_key_state = "initial";
+          state.acknowledge_at = Date.now() + 3000;
+        }],
+        ["Ready to create", "ready", () => { state.save_key_state = "ready"; }],
+        ["Creation failed", "failed", () => { state.save_key_state = "failed"; }],
       ];
       break;
     case 3:
@@ -1079,6 +1117,14 @@ function render() {
   const frame = '<article class="' + frame_class + '"><div class="bar">' + (agentMenu || "Agent") +
     '</div><div class="surface">' + content + '</div></article>';
   view.innerHTML = scenarios() + '<div class="stage">' + frame + peer() + '</div>';
+  if (state.id === 2 && state.save_key_state === "initial") {
+    const delay = state.acknowledge_at - Date.now();
+    if (delay > 0) {
+      const button = view.querySelector(".pane button.primary");
+      button.disabled = true;
+      setTimeout(() => { button.disabled = false; }, delay);
+    }
+  }
   update_request_countdown();
 }
 function discard_inline_edit(editor) {
