@@ -19,22 +19,25 @@ if ! /usr/bin/shlock -p $$ -f "$queue/suite.lock"; then
     echo "Another suite is running." >&2
     exit 1
 fi
-batch=$(mktemp -d "$queue/suite.XXXXXX")
+batch=""
 local_pid=""
 mac_pid=""
 cleanup() {
     if [[ -n "$local_pid" ]]; then kill -TERM -- "-$local_pid" 2>/dev/null || true; fi
     if [[ -n "$mac_pid" ]]; then kill -TERM -- "-$mac_pid" 2>/dev/null || true; fi
-    for registration in "$batch"/simulators/*; do
-        [[ -f "$registration" ]] || continue
-        id=${registration##*/}
-        if [[ "$id" =~ ^[0-9a-fA-F-]{36}$ ]]; then xcrun simctl delete "$id" || true; fi
-    done
+    if [[ -n "$batch" ]]; then
+        for registration in "$batch"/simulators/*; do
+            [[ -f "$registration" ]] || continue
+            id=${registration##*/}
+            if [[ "$id" =~ ^[0-9a-fA-F-]{36}$ ]]; then xcrun simctl delete "$id" || true; fi
+        done
+    fi
     rm -f "$queue/suite.lock"
 }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+batch=$(python3 "$worker/scratch_directory.py" "$repo/.scratch" test-suite)
 echo "Suite logs: $batch"
 if [[ ! -x "$queue/require_background_desktop" || "$worker/require_background_desktop.swift" -nt "$queue/require_background_desktop" ]]; then
     swiftc "$worker/require_background_desktop.swift" -o "$queue/require_background_desktop"
@@ -79,6 +82,7 @@ for ((run=1; run<=count; run++)); do
     mkdir -p "$out/mac" "$out/iphone"
     chmod +a "tests allow search,readattr" "$out"
     chmod +a "tests allow read,write,execute,append,delete_child,readattr,writeattr" "$out/mac"
+    chmod +a "$(id -un) allow list,search,delete_child,directory_inherit" "$out/mac"
     echo "Run $run/$count. Local output: $out/local.log"
     set -m
     /usr/bin/time -p python3 "$worker/command_worker.py" /usr/bin/env \
@@ -105,11 +109,10 @@ for ((run=1; run<=count; run++)); do
         echo "The suite is missing a platform gallery report." >&2
         status=1
     fi
-    python3 tests/ui/screen_gallery/viewer/merge_gallery.py "$out/gallery" "$out/mac" "$out/iphone"
-    if (( run == count || status )); then
-        bash tests/ui/screen_gallery/viewer/build.sh "$out/gallery"
-        echo "Gallery: $out/gallery/index.html"
+    if (( run == count || status )) && [[ -s "$out/mac/report.js" && -s "$out/iphone/report.js" ]]; then
+        python3 tests/ui/screen_gallery/viewer/publish_gallery.py "$out/mac" "$out/iphone"
     fi
+    rm -rf "$out/mac" "$out/iphone"
     echo "Run $run: $((SECONDS-start))s; elapsed including setup: ${SECONDS}s"
     if (( status )); then exit "$status"; fi
 done

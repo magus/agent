@@ -8,9 +8,8 @@
    tests/run.sh
    ```
 
-2. **Open the gallery.** Near the end of the output, find the line beginning with `Gallery:`.
-   Open that `index.html` file in your browser. A capture mismatch fails the test but still
-   produces a gallery.
+2. **Open the [current gallery](../../../.scratch/gallery/index.html).** A completed capture
+   run replaces this page, including when the screenshots differ from their references.
 
 3. **Review the change.** Click the changed Mac or iPhone capture. **Before** is the saved
    reference. **After** is the image from this run. Drag the divider to compare them, or

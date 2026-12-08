@@ -12,8 +12,9 @@ import signal
 import socket
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
+
+import scratch_directory
 
 
 def serve(queue):
@@ -122,7 +123,21 @@ def worker_running(queue):
 
 
 def submit(queue, argv):
-    job = Path(tempfile.mkdtemp(prefix="job.", dir=queue))
+    scratch = queue.parents[1] / ".scratch"
+    job = scratch_directory.create(scratch, label="worker-job")
+    # The listener accepts job tickets inside its queue. Logs live in the dated scratch folder.
+    ticket = queue / f"job.{job.name}"
+    ticket.symlink_to(job, target_is_directory=True)
+    try:
+        status = submit_job(queue, argv=argv, job=job, ticket=ticket)
+    finally:
+        ticket.unlink()
+    if status == 0:
+        shutil.rmtree(job)
+    return status
+
+
+def submit_job(queue, *, argv, job, ticket):
     subprocess.run(["chmod", "+a", "tests allow search,add_file,readattr", job], check=True)
     for name in ["stdout", "stderr"]:
         path = job / name
@@ -130,7 +145,7 @@ def submit(queue, argv):
         subprocess.run(["chmod", "+a", "tests allow read,write,append,readattr,writeattr", path], check=True)
 
     print(f"Job logs: {job}", file=sys.stderr)
-    request = {"job": str(job), "cwd": os.getcwd(), "argv": argv}
+    request = {"job": str(ticket), "cwd": os.getcwd(), "argv": argv}
     with socket.socket(socket.AF_UNIX) as connection:
         connection.connect(str(queue / "listener" / "command.sock"))
         if peer_uid(connection) != pwd.getpwnam("tests").pw_uid:

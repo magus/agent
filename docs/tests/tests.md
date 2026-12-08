@@ -79,8 +79,8 @@ The worker runs Mac UI tests on the background desktop. Put tests that open Mac 
 Rust module with `::mac_ui::` in its path so the runner sends them to the worker.
 Switching to the test desktop during a run cancels the worker command.
 
-For a failure, open `mac.log` or `local.log` in the run directory printed by the suite.
-The first line of `mac.log` points to the worker’s live output.
+For a failure, open `mac.log` or `local.log` in the dated `test-suite` folder printed by the
+suite under `.scratch/`. The worker prints the path to its live output and keeps it on failure.
 
 To check the worker from your usual login, run
 

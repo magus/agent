@@ -7,7 +7,7 @@ fn splash() -> io::Result<()> {
 }
 
 fn capture(path: &Path) -> io::Result<()> {
-    let simulator = simulator::Simulator::new("Splash");
+    let simulator = simulator::Simulator::new();
     simulator.set_gallery_appearance();
     let home = super::mac::Home::new()?;
     let endpoint = simulator.home("com.iamnoah.agent").join("service.json");

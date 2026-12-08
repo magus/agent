@@ -9,7 +9,6 @@ fn simctl() -> Command {
 
 pub(super) struct Simulator {
     id: String,
-    suite: &'static str,
     registration: Option<std::path::PathBuf>,
 }
 
@@ -28,7 +27,7 @@ impl Drop for Simulator {
 }
 
 impl Simulator {
-    pub(super) fn new(suite: &'static str) -> Self {
+    pub(super) fn new() -> Self {
         if std::env::var("AGENT_TEST_LOCAL_SIMULATOR").as_deref() != Ok("1") {
             super::test_build::require_tests_desktop();
         }
@@ -38,11 +37,7 @@ impl Simulator {
         let id = simctl_output(&["clone", &template, "Agent UI tests"]);
         let registration = std::env::var_os("AGENT_TEST_SIMULATOR_DIR")
             .map(|dir| std::path::PathBuf::from(dir).join(&id));
-        let simulator = Simulator {
-            id,
-            suite,
-            registration,
-        };
+        let simulator = Simulator { id, registration };
         if let Some(path) = &simulator.registration {
             std::fs::write(path, []).expect("register disposable simulator before boot");
         }
@@ -64,7 +59,7 @@ impl Simulator {
                 .success(),
             "Simulator install failed"
         );
-        eprintln!("{suite} simulator ready in {:.2?}", start.elapsed());
+        eprintln!("UI test simulator ready in {:.2?}", start.elapsed());
         simulator
     }
 
@@ -138,7 +133,7 @@ impl Simulator {
                 "-parallel-testing-enabled",
                 "NO",
                 "-derivedDataPath",
-                &format!(".build/xctest-{}", self.suite),
+                ".build/UITests",
             ])
             .args(
                 test_list
