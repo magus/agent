@@ -2,8 +2,8 @@ use super::mac;
 use std::{fs, io, path::Path};
 
 #[test]
-fn splash() -> io::Result<()> {
-    super::check_splash_capture("macos", capture)
+fn workspace_entry() -> io::Result<()> {
+    super::check_entry_captures("macos", capture)
 }
 
 fn capture(path: &Path) -> io::Result<()> {
@@ -15,12 +15,25 @@ fn capture(path: &Path) -> io::Result<()> {
         preferences.join("com.iamnoah.agent.plist"),
     )?;
 
-    super::welcome_service::start(&home.0, &home.0.join("service.json"))?;
+    let endpoint = home.0.join("service.json");
+    super::welcome_service::start(&home.0, &endpoint)?;
 
     let driver = mac::build_driver(&home)?;
     let first_launch = mac::Mac::launch(&home)?;
-    first_launch.check_and_quit(&driver, &["welcome", path.to_str().unwrap()])?;
+    first_launch.check_and_quit(
+        &driver,
+        &["welcome", path.join("agent/splash").to_str().unwrap()],
+    )?;
 
     let relaunched = mac::Mac::launch(&home)?;
-    relaunched.check_and_quit(&driver, &["legacy-link"])
+    relaunched.check_and_quit(&driver, &["legacy-link"])?;
+
+    let creations = super::create_attempts::start(&home.0, &endpoint)?;
+    let create = mac::Mac::launch(&home)?;
+    create.check_and_quit(
+        &driver,
+        &["save-key", path.join("agent/save_key").to_str().unwrap()],
+    )?;
+    creations.check(std::process::Command::new("/usr/bin/pbpaste").output()?);
+    Ok(())
 }

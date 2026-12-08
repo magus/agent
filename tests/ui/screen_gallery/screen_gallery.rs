@@ -4,46 +4,54 @@ mod mac_ui;
 
 #[path = "core/compare/compare.rs"]
 mod compare;
-#[path = "core/start_isolated_service.rs"]
-mod isolated_service;
+#[path = "screens/agent/save_key/create_attempts.rs"]
+mod create_attempts;
 #[path = "viewer/gallery_index.rs"]
 mod gallery_index;
 #[path = "core/capture/iphone.rs"]
 mod iphone;
+#[path = "core/start_isolated_service.rs"]
+mod isolated_service;
 #[path = "screens/agent/splash/welcome_service.rs"]
 mod welcome_service;
 
 type Column = &'static [(&'static str, &'static str, &'static str)];
 type Flow = (&'static str, &'static str, &'static [Column]);
 
+const WELCOME: Column = &[
+    ("agent/splash/initial", "Welcome", ""),
+    ("agent/splash/startup_error", "Service unavailable", ""),
+];
+const SAVE_KEY: Column = &[
+    ("agent/save_key/initial", "Before saved key", ""),
+    ("agent/save_key/ready", "After saved key", ""),
+    ("agent/save_key/created", "Create workspace success", ""),
+    ("agent/save_key/failed", "Create workspace failed", ""),
+];
 const SECTIONS: &[(&str, &[Flow])] = &[(
     "Agent",
-    &[(
-        "splash",
-        "Welcome",
-        &[&[
-            ("agent/splash/initial", "Welcome", ""),
-            ("agent/splash/startup_error", "Service unavailable", ""),
-        ]],
-    )],
+    &[
+        ("splash", "Welcome", &[WELCOME]),
+        ("save_key", "Save key", &[SAVE_KEY]),
+    ],
 )];
 
-fn check_splash_capture(
+fn check_entry_captures(
     platform: &str,
     capture: impl FnOnce(&Path) -> io::Result<()>,
 ) -> io::Result<()> {
-    let screen = "agent/splash";
-    let directory = gallery_index::output_dir().join(screen);
-    let states = ["initial", "startup_error"];
-    for state in states {
-        fs::create_dir_all(directory.join(state))?;
+    let directory = gallery_index::output_dir();
+    let states = WELCOME.iter().chain(SAVE_KEY);
+    for (path, _, _) in states.clone() {
+        fs::create_dir_all(directory.join(path))?;
     }
 
     let capture_result = capture(&directory);
     let mut comparison = Ok(());
-    for state in states {
+    for (path, _, _) in states {
+        let (screen, state) = path.rsplit_once('/').unwrap();
         if directory
-            .join(state)
+            .join(path)
             .join(format!("{platform}.png"))
             .is_file()
         {
@@ -57,7 +65,7 @@ fn check_splash_capture(
                 None,
             )?;
             comparison = Err(io::Error::other(format!(
-                "Missing {platform} {state} capture"
+                "Missing {platform} {path} capture"
             )));
         }
     }

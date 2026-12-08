@@ -9,12 +9,14 @@
 /* Begin PBXBuildFile section */
 		CA2C83EBC84138A650000001 /* ScreenCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 195862CC36C9B8BFF9000001 /* ScreenCapture.swift */; };
 		CA2C83EBC84138A65000000E /* Splash.swift in Sources */ = {isa = PBXBuildFile; fileRef = 195862CC36C9B8BFF900000E /* Splash.swift */; };
+		CA2C83EBC84138A65000000F /* SaveKeyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 195862CC36C9B8BFF900000F /* SaveKeyTests.swift */; };
 		FA0F48CF8A48D06338809823 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 45506157A61C3005DAA36BC6 /* Foundation.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		195862CC36C9B8BFF9000001 /* ScreenCapture.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = screen_gallery/core/capture/ScreenCapture.swift; sourceTree = "<group>"; };
 		195862CC36C9B8BFF900000E /* Splash.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = screen_gallery/screens/agent/splash/Splash.swift; sourceTree = "<group>"; };
+		195862CC36C9B8BFF900000F /* SaveKeyTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = screen_gallery/screens/agent/save_key/SaveKeyTests.swift; sourceTree = "<group>"; };
 		45506157A61C3005DAA36BC6 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		6FFBAA27AA3B7A8A94EA2762 /* UITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = UITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -46,6 +48,7 @@
 				04365E8829E8F202402999D4 /* Frameworks */,
 				195862CC36C9B8BFF9000001 /* ScreenCapture.swift */,
 				195862CC36C9B8BFF900000E /* Splash.swift */,
+				195862CC36C9B8BFF900000F /* SaveKeyTests.swift */,
 			);
 			sourceTree = "<group>";
 		};
@@ -131,6 +134,7 @@
 			files = (
 				CA2C83EBC84138A650000001 /* ScreenCapture.swift in Sources */,
 				CA2C83EBC84138A65000000E /* Splash.swift in Sources */,
+				CA2C83EBC84138A65000000F /* SaveKeyTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

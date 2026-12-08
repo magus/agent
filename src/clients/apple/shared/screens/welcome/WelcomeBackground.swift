@@ -34,9 +34,12 @@ struct WelcomeBackground: View {
                 let ink = dark ? Color.white : Color.black
                 context.fill(dots, with: .color(ink.opacity(dark ? 0.031 : 0.04)))
             }
+            .allowsHitTesting(false)
         }
         .ignoresSafeArea()
+        #if os(iOS)
         .allowsHitTesting(false)
+        #endif
         .accessibilityHidden(true)
     }
 

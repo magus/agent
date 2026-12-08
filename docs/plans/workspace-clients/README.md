@@ -25,7 +25,7 @@ are described in its row. The names are working titles.
 | #   | Destination        | Status    | Contents and exits                                                                                                                                                                                                                    |
 | --- | ------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Welcome            | Approved  | Show the Agent icon and name above Create workspace → 2 and Join workspace → 3. If startup fails, show “Service unavailable” and Retry.                                                                                               |
-| 2   | Save key           | To do     | Confirm the key is saved to create the workspace.                                                                                                                                                                                     |
+| 2   | Save key           | Approved  | Acknowledge the key, then create the workspace.                                                                                                                                                                                     |
 | 3   | Join workspace     | To do     | Paste an invite and review its access. Request access → 5. A saved key links directly.                                                                                                                                                |
 | 4   | Workspace          | To do     | Tap the workspace name to switch → 5. Admins can open Settings → 6, Devices → 7, and Clients → 9. Other members see their device name, connection status, and Tool badge when granted.                                                |
 | 5   | Workspaces         | To do     | List memberships and pending requests. An approved request becomes a normal entry. Select → 4. The toolbar + opens Add workspace as an iPhone sheet or Mac dialog. Create → 2. Join → 3. Opens as a sheet when a workspace is active. |
@@ -37,9 +37,11 @@ are described in its row. The names are working titles.
 | 11  | Client details     | To do     | Sheet over Clients. Copy the command or review pairing. Confirm deletion only for a paired CLI. Close or delete → 9.                                                                                                                  |
 
 **New workspace creation.** Choosing **Create workspace** opens **Save key** with a proposed secret key.
-Place a copy icon beside the key. Explain that anyone with the key can grant Admin access and
-that it restores access after the last Admin device is lost. Create the workspace only when the person selects **I saved my key**. Leaving before confirmation
-creates no workspace.
+Place a copy icon beside the key. Below it, explain that anyone with the key can grant Admin access
+and that it restores access after the last Admin device is lost. Enable **I saved my key** after
+three seconds. Selecting it changes the button to **Create workspace**. Only this second action
+sends the request. If it fails, show **Failed to create workspace** in a toast. Keep the key and
+the **Create workspace** button available for another attempt.
 
 **App URLs.** Use `agent://` as the URL scheme throughout Agent. It matches the app’s display
 name and leaves room for features outside workspaces. A workspace invite uses
@@ -68,7 +70,7 @@ and a returning member at 4. Arrows show forward choices and switches. The table
 flowchart TD
     S1["1 · Welcome"] -->|Create| S2["2 · Save key"]
     S1 -->|Join| S3["3 · Join workspace"]
-    S2 -->|Saved| S4["4 · Workspace"]
+    S2 -->|Create after saving key| S4["4 · Workspace"]
     S3 -->|Request submitted| S5["5 · Workspaces"]
     S4 --> S5
     S5 -->|Select workspace| S4

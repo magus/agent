@@ -64,6 +64,7 @@ pub(super) fn build_driver(home: &Home) -> io::Result<PathBuf> {
     let status = Command::new("swiftc")
         .args([
             "tests/apple/mac/ui_driver.swift",
+            "tests/ui/screen_gallery/screens/agent/save_key/check_save_key.swift",
             "tests/ui/screen_gallery/core/capture/capture_screen.swift",
         ])
         .arg("-o")

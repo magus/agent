@@ -7,5 +7,8 @@ struct AppBackground: View {
         let white: Double = color_scheme == .dark ? 0 : 1
         Color(.sRGB, white: white, opacity: 1)
             .ignoresSafeArea()
+            #if os(macOS)
+            .gesture(WindowDragGesture())
+            #endif
     }
 }

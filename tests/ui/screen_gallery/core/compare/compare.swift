@@ -43,6 +43,15 @@ func compare(_ reference: URL, with new: Pixels) throws -> Bool {
         print("New " + name)
         return false
     }
+    var key_bounds = CGRect.null
+    if screen == "agent/save_key" && state != "created" {
+        // Each run generates a fresh key. Compare the field and its copy button around the text.
+        let file = current.deletingPathExtension().appendingPathExtension("key.json")
+        let bounds = try JSONDecoder().decode([CGFloat].self, from: Data(contentsOf: file))
+        guard bounds.count == 4, bounds[2] > 0, bounds[2] < 750,
+              bounds[3] > 0, bounds[3] < 110 else { throw CocoaError(.fileReadCorruptFile) }
+        key_bounds = CGRect(x: bounds[0], y: bounds[1], width: bounds[2], height: bounds[3]).integral
+    }
     let old = try pixels(reference)
     if old == new { return true }
     // SpringBoard independently shows or hides the swipe bar on the iPhone 17e.
@@ -72,7 +81,8 @@ func compare(_ reference: URL, with new: Pixels) throws -> Bool {
             // Simulator popover shadows varied by up to three levels on unchanged runs.
             let tolerance = platform == "macos" ? (border ? 12 : 4) : 3
             let home_indicator = ignore_home_indicator && (2493..<2508).contains(y) && (377..<794).contains(x)
-            let same = home_indicator || common && (0..<4).allSatisfy { channel in
+            let key_glyph = key_bounds.contains(CGPoint(x: x, y: y))
+            let same = home_indicator || key_glyph || common && (0..<4).allSatisfy { channel in
                 abs(Int(old.bytes[a + channel]) - Int(new.bytes[b + channel])) <= tolerance
             }
             if same {

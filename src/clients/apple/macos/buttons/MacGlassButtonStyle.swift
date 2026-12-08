@@ -1,22 +1,30 @@
 import SwiftUI
 
 @available(macOS 26, *)
-struct MacWelcomeButtonStyle: ButtonStyle {
-    let prominent: Bool
+struct MacGlassButtonStyle: ButtonStyle {
+    enum Kind { case prominent, regular, icon }
+    let kind: Kind
     @Environment(\.accessibilityReduceMotion) private var reduce_motion
     @Environment(\.colorScheme) private var color_scheme
 
     func makeBody(configuration: Configuration) -> some View {
         let tint = color_scheme == .dark ? Color.white : Color.black
-        let glass = prominent ? Glass.regular.tint(tint) : Glass.regular
+        let glass = kind == .prominent ? Glass.regular.tint(tint) : Glass.regular
         let pressed = configuration.isPressed
 
         configuration.label
-            .padding(.vertical, 4)
+            .padding(.vertical, kind == .icon ? 0 : 4)
             .glassEffect(glass.interactive(), in: .capsule)
+            .overlay {
+                if kind == .icon {
+                    Capsule()
+                        .fill(tint.opacity(pressed ? 0.16 : 0))
+                        .allowsHitTesting(false)
+                }
+            }
             .opacity(pressed && reduce_motion ? 0.8 : 1)
             .scaleEffect(pressed && !reduce_motion ? 1.03 : 1)
-            .animation(pressed || reduce_motion ? nil : .control_release, value: pressed)
+            .animation(.interaction, value: pressed)
             .contentShape(.capsule)
     }
 }

@@ -47,7 +47,24 @@ unsafe extern "C" fn agent_string_free(value: *mut c_char) {
 
 fn dispatch(request: Request) -> io::Result<Value> {
     if let Request::WorkspaceMemberships { name } = request {
-        return crate::devices::workspace_memberships(name);
+        return crate::devices::workspace_service_request(
+            name,
+            json!({"workspace_action": "memberships"}),
+        );
+    }
+
+    if let Request::CreateWorkspace {
+        name,
+        workspace_id,
+        recovery_verifier,
+    } = request
+    {
+        let create = json!({
+            "workspace_action": "create",
+            "workspace_id": workspace_id,
+            "recovery_verifier": recovery_verifier,
+        });
+        return crate::devices::workspace_service_request(name, create);
     }
 
     if let Request::Initialize { directory, name } = request {
@@ -267,13 +284,20 @@ fn dispatch(request: Request) -> io::Result<Value> {
             DeviceAction::AllowRequests { id } => client.devices.allow_requests(&id),
             DeviceAction::Invite => client.devices.invite(),
         },
-        Request::Initialize { .. } | Request::WorkspaceMemberships { .. } => unreachable!(),
+        Request::Initialize { .. }
+        | Request::WorkspaceMemberships { .. }
+        | Request::CreateWorkspace { .. } => unreachable!(),
     }
 }
 
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 enum Request {
+    CreateWorkspace {
+        name: String,
+        workspace_id: String,
+        recovery_verifier: String,
+    },
     WorkspaceMemberships {
         name: String,
     },

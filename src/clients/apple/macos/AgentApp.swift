@@ -7,10 +7,8 @@ struct AgentApp: App {
     var body: some Scene {
         Window("Agent", id: "agent") {
             ToastHost {
-                Welcome()
+                AppNavigation()
                     .frame(minWidth: 320, minHeight: 360)
-                    .contentShape(.rect)
-                    .gesture(WindowDragGesture())
                     .allowsWindowActivationEvents(true)
             }
         }

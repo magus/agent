@@ -19,7 +19,7 @@ final class Splash: ScreenCapture {
             let button = app.buttons[title]
             XCTAssertTrue(button.isEnabled)
             XCTAssertTrue(button.isHittable)
-            button.press(forDuration: 0.4)
+            if title == "Join workspace" { button.press(forDuration: 0.4) }
         }
 
         app.terminate()

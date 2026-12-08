@@ -63,6 +63,10 @@ impl Simulator {
         simulator
     }
 
+    pub(super) fn clipboard(&self) -> std::io::Result<std::process::Output> {
+        simctl().args(["pbpaste", &self.id]).output()
+    }
+
     pub(super) fn set_gallery_appearance(&self) {
         let id = self.id.as_str();
         for args in [

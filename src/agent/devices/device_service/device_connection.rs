@@ -341,16 +341,25 @@ pub(super) fn validate_address(address: SocketAddr) -> io::Result<()> {
     Ok(())
 }
 
-pub(crate) fn workspace_memberships(name: String) -> io::Result<Value> {
-    let host = crate::devices::configured_service()?;
-    let identity = crate::devices::identity::Identity::load()?;
+pub(crate) fn workspace_service_request(name: String, request: Value) -> io::Result<Value> {
+    use crate::devices::identity::Identity;
+    use std::sync::{Arc, Mutex};
 
-    send_workspace_service_request(
-        &host,
-        &identity,
-        name,
-        json!({"workspace_action": "memberships"}),
-    )
+    static IDENTITY: Mutex<Option<Arc<Identity>>> = Mutex::new(None);
+    let identity = {
+        let mut saved = IDENTITY.lock().unwrap();
+        match &*saved {
+            Some(identity) => Arc::clone(identity),
+            None => {
+                let identity = Arc::new(Identity::load()?);
+                *saved = Some(Arc::clone(&identity));
+                identity
+            }
+        }
+    };
+    let host = crate::devices::configured_service()?;
+
+    send_workspace_service_request(&host, &identity, name, request)
 }
 
 fn send_workspace_service_request(

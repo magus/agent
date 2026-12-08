@@ -35,7 +35,7 @@ struct ToastView: View {
             .environment(\.colorScheme, .dark)
             .opacity(pressed && reduce_motion ? 0.8 : 1)
             .scaleEffect(pressed && !reduce_motion ? 1.03 : 1)
-            .animation(pressed ? nil : .control_release, value: pressed)
+            .animation(.interaction, value: pressed)
             .contentShape(Capsule())
             .onTapGesture {
                 release_offset = drag_offset ?? .zero
@@ -46,7 +46,7 @@ struct ToastView: View {
                 Button(action: dismiss) { Text(verbatim: message.text) }
             }
             .offset(release_offset ?? drag_offset ?? .zero)
-            .animation(drag_offset == nil && !reduce_motion ? .control_release : nil, value: drag_offset == nil)
+            .animation(drag_offset == nil && !reduce_motion ? .interaction : nil, value: drag_offset == nil)
             .onAppear { AccessibilityNotification.Announcement(message.text).post() }
             .task(id: drag_offset != nil) {
                 guard drag_offset == nil else { return }

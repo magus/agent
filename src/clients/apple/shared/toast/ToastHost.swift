@@ -20,8 +20,8 @@ struct ToastHost<Content: View>: View {
 
     private func overlay(in bounds: GeometryProxy) -> some View {
         #if os(macOS)
-        // In a narrow window the centered message needs its own row below the window controls.
-        let top_inset: CGFloat = bounds.size.width < 480 ? 32 : 0
+        // Reserve the window controls' row above the toast.
+        let top_inset: CGFloat = 32
         let row_height: CGFloat = 32
         #else
         let top_inset = bounds.safeAreaInsets.top
@@ -44,6 +44,6 @@ struct ToastHost<Content: View>: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(.control_release, value: toast.current != nil)
+        .animation(.interaction, value: toast.current != nil)
     }
 }
