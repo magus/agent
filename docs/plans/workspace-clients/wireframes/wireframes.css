@@ -462,6 +462,7 @@ button.access-badge:active { transform: scale(.98); }
   border-radius: 6px;
   padding-left: 6px;
 }
+.checkmark { vertical-align: -.125em; }
 .copy-field code {
   flex: 1;
   user-select: all;

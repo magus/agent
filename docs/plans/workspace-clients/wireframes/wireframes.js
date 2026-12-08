@@ -1,6 +1,7 @@
 const names = ["", "Welcome", "Save key", "Join workspace", "Workspace", "Workspaces", "Workspace settings", "Devices", "", "Settings", "Clients", "New client", "Client details"];
 const sheet = new Set([5, 6, 11, 12]);
-const samples = [[], ["Agent", "Create workspace", "Join workspace"], ["Secret key", "I saved my key"], ["Invite link", "Tool", "Request access"], ["Studio ⌄", "Devices", "Clients", "Settings"], ["Workspaces　＋", "✓ Studio", "Field notes"], ["Name · Studio", "Replace secret key"], ["‹　 Devices　 ＋", "● iPhone", "● Studio Mac", "○ Test Mac", "○ Mac mini"], ["Studio Mac　✎", "Admin · Tool"], ["Open at login", "Computer Use", "Accessibility", "Screen Recording"], ["‹　 Clients　 ＋", "Build · Last seen 2 minutes ago"], ["Name", "Allowed devices"], ["Build", "Allowed devices", "Pairing command"]];
+const checkmark = '<svg class="checkmark" aria-hidden="true" viewBox="0 0 24 24" width="1em" height="1em"><path d="m4 12 5 5 11-11" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const samples = [[], ["Agent", "Create workspace", "Join workspace"], ["Secret key", "I saved my key"], ["Invite link", "Tool", "Request access"], ["Studio ⌄", "Devices", "Clients", "Settings"], ["Workspaces　＋", checkmark + " Studio", "Field notes"], ["Name · Studio", "Replace secret key"], ["‹　 Devices　 ＋", "● iPhone", "● Studio Mac", "○ Test Mac", "○ Mac mini"], ["Studio Mac　✎", "Admin · Tool"], ["Open at login", "Computer Use", "Accessibility", "Screen Recording"], ["‹　 Clients　 ＋", "Build · Last seen 2 minutes ago"], ["Name", "Allowed devices"], ["Build", "Allowed devices", "Pairing command"]];
 const exits = ["", "Create → 2 · Join → 3", "Saved → 4", "Request → 5", "Switch → 5 · Settings → 6 · Devices → 7 · Clients → 10", "Select → 4 · Add → 5", "Replace key → 4", "Invite → 3 on recipient", "Back → 7", "", "New → 11 · Select → 12", "Create → 12", "Delete → 10"];
 const refDir = "../../../../.scratch/2026-12-04-03-27-workspace-client-references/";
 const refs = { 1: "linear-iphone-welcome.png", 5: "linear-iphone-workspace-picker.png", 6: "linear-iphone-settings.png", 7: "chatgpt-mac-device-menu.png", 10: "linear-mac-sessions.png", 11: "ScreenRecording_12-04-2026 03-46-00_1.1796384969750.mp4" };
@@ -102,7 +103,7 @@ function nameEditor() {
     render();
     view.querySelector('[data-field="name"]').select();
   };
-  const controls = editing ? iconButton("Save name", "✓", () => finishNameEdit(true), !state.nameDraft.trim()) :
+  const controls = editing ? iconButton("Save name", checkmark, () => finishNameEdit(true), !state.nameDraft.trim()) :
     iconButton("Edit workspace name", "✎", edit);
   return '<div class="name-editor workspace-name"><span>Name</span>' + editor + controls + '</div>';
 }
@@ -283,7 +284,7 @@ function access_description(role) {
 
 function access_badge(role, enabled, toggle) {
   const description = access_description(role);
-  const mark = '<span class="badge-mark" aria-hidden="true">' + (enabled ? "✓" : "+") + '</span>';
+  const mark = '<span class="badge-mark" aria-hidden="true">' + (enabled ? checkmark : "+") + '</span>';
   const face = '<span class="badge-face">' + mark + role + '</span>';
   if (!toggle) {
     return enabled ? '<span class="access-badge granted" data-role="' + role + '" title="' + description + '">' + face + '</span>' : "";
@@ -392,7 +393,7 @@ function workspace_choice(key, grant) {
   const action = actions.push(() => changeWorkspace(key, grant)) - 1;
   return '<button class="workspace-choice" data-action="' + action + '"' +
     (active ? ' aria-current="true"' : '') + '><span class="workspace-row-name">' + esc(grant?.name ?? workspaceName(key)) + '</span>' +
-    (active ? '<span class="workspace-marker" aria-hidden="true">✓</span>' : '') + '</button>';
+    (active ? '<span class="workspace-marker" aria-hidden="true">' + checkmark + '</span>' : '') + '</button>';
 }
 
 function workspace_role() {
@@ -545,7 +546,7 @@ function device_row(device, options = {}) {
   if (pending) {
     control = iconButton("Deny request", "×", () => decide(false));
   } else if (editing) {
-    control = iconButton("Save changes", "✓", save_device_edit, !values.device.trim());
+    control = iconButton("Save changes", checkmark, save_device_edit, !values.device.trim());
   } else {
     control = iconButton("Edit device", "✎", () => {
       state.device_edit = {...device};
