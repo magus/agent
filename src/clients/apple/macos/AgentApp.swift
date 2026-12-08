@@ -6,11 +6,16 @@ struct AgentApp: App {
 
     var body: some Scene {
         Window("Agent", id: "agent") {
-            Welcome()
-                .frame(minWidth: 320, minHeight: 360)
+            ToastHost {
+                Welcome()
+                    .frame(minWidth: 320, minHeight: 360)
+                    .contentShape(.rect)
+                    .gesture(WindowDragGesture())
+                    .allowsWindowActivationEvents(true)
+            }
         }
         .windowStyle(.hiddenTitleBar)
-        .windowBackgroundDragBehavior(.enabled)
+        .windowBackgroundDragBehavior(.disabled)
         .defaultSize(width: 960, height: 720)
     }
 }

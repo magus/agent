@@ -5,7 +5,9 @@ struct AgentApp: App {
 
     var body: some Scene {
         WindowGroup {
-            Welcome()
+            ToastHost {
+                Welcome()
+            }
         }
     }
 }
