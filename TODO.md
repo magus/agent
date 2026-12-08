@@ -2,6 +2,10 @@
 
 ## fix
 
+- use a blur and slight scale+opacity down on exiting icon and scale+opacity up on entering icon for cross fading the copy and check icon between both states
+  see video in tweet
+  https://x.com/andreaskruszaki/status/2129946535303741443?a=e3ILPeLC-54J6gfofcc&s=46
+
 - Keep the MacBook responsive during tests. Measure builds, individual test groups, simulator
   startup, and recording separately to find what causes stalls. Compare lower and higher
   concurrency on the same workload. Record elapsed time, CPU use, memory pressure, and how
