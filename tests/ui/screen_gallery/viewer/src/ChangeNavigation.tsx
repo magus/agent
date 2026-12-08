@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "./ui/button"
-import type { Card } from "./board_layout"
+import { is_new_capture, type Card } from "./board_layout"
 
 type Props = {
   changes: Card[]
@@ -16,7 +16,9 @@ export function ChangeNavigation(props: Props) {
   const { previous, current, next, position } = change_position(props.changes, props.selected)
   const counter = `${position} / ${count}`
   const inspecting_match = props.selected?.capture.status === "matched"
-  const counter_color = inspecting_match ? "text-muted-foreground" : "text-change"
+  const is_new = current && is_new_capture(current.capture)
+  const review_color = is_new ? "text-new" : "text-change"
+  const counter_color = inspecting_match ? "text-muted-foreground" : review_color
   return (
     <nav
       aria-label="Changes"
@@ -38,13 +40,13 @@ export function ChangeNavigation(props: Props) {
           {max_count} / {max_count}
         </span>
         {count > 0 && props.in_comparison && (
-          <span className="px-1.5 text-change">{counter}</span>
+          <span className={`px-1.5 ${review_color}`}>{counter}</span>
         )}
         {count > 0 && !props.in_comparison && (
           <button
             type="button"
             onClick={() => props.visit(current)}
-            aria-label={`Focus change ${position} of ${count}`}
+            aria-label={`Focus ${is_new ? "new capture" : "change"} ${position} of ${count}`}
             className={`cursor-pointer rounded px-1.5 py-1 focus-visible:outline-2 ${counter_color}`}
           >
             {counter}

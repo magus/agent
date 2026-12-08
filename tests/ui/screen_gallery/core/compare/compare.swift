@@ -40,7 +40,7 @@ typealias Pixels = (width: Int, height: Int, bytes: [UInt8])
 
 func compare(_ reference: URL, with new: Pixels) throws -> Bool {
     guard files.fileExists(atPath: reference.path) else {
-        print("Missing reference: " + name)
+        print("New " + name)
         return false
     }
     let old = try pixels(reference)

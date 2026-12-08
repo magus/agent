@@ -4,7 +4,7 @@ import { Command } from "cmdk"
 import { Check, ChevronDown, Scan, Search } from "lucide-react"
 import { ChangeNavigation } from "./ChangeNavigation"
 import { Button } from "./ui/button"
-import type { Card, ScreenState } from "./board_layout"
+import { is_new_capture, type Card, type ScreenState } from "./board_layout"
 
 type Props = {
   screen_list: PickerScreen[]
@@ -149,15 +149,21 @@ export function CaptureToolbar(props: Props) {
                         <span>{screen.focus_card.label}</span>
                         {selected_key === screen.focus_card.capture.key && <Check size={14} />}
                         <span className="ml-auto flex items-center gap-2">
-                          {screen.change_list.map((card) => (
-                            <span
-                              key={card.id}
-                              aria-label={`Change ${props.changes.indexOf(card) + 1} on ${card.platform}`}
-                              className="rounded bg-change px-1.5 text-[11px] font-semibold text-neutral-900"
-                            >
-                              {props.changes.indexOf(card) + 1}
-                            </span>
-                          ))}
+                          {screen.change_list.map((card) => {
+                            const position = props.changes.indexOf(card) + 1
+                            const is_new = is_new_capture(card.capture)
+                            const label = is_new ? `New ${position}` : `Change ${position}`
+                            const color = is_new ? "bg-new" : "bg-change"
+                            return (
+                              <span
+                                key={card.id}
+                                aria-label={`${label} on ${card.platform}`}
+                                className={`rounded px-1.5 text-[11px] font-semibold text-neutral-900 ${color}`}
+                              >
+                                {is_new ? label : position}
+                              </span>
+                            )
+                          })}
                           {screen.platform_list.length === 1 && (
                             <span className="text-xs text-muted-foreground">
                               {screen.platform_list[0]}

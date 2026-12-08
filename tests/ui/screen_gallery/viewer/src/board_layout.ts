@@ -39,6 +39,10 @@ type Layout = {
 }
 export type Board = Layout & { cards: Card[] }
 
+export function is_new_capture(capture: Capture) {
+  return capture.status === "difference" && !!capture.current && !capture.reference
+}
+
 export function board_layout(report: Report, aspect = 1.65): Board {
   const portrait = aspect < 1
   const groups: Layout[] = []

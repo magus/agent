@@ -75,7 +75,9 @@ export function Comparison(props: Props) {
               Markers
             </label>
           )}
-          {!can_compare && <span>{capture.current ? "Missing reference" : "Capture failed"}</span>}
+          {!can_compare && (capture.current
+            ? <span className="text-new">New</span>
+            : <span>Capture failed</span>)}
         </div>
         {props.changes.length > 1 && (
           <div className="col-start-2 row-start-1 sm:col-start-3">
