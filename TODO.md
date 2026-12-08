@@ -2,6 +2,11 @@
 
 ## fix
 
+- Keep the MacBook responsive during tests. Measure builds, individual test groups, simulator
+  startup, and recording separately to find what causes stalls. Compare lower and higher
+  concurrency on the same workload. Record elapsed time, CPU use, memory pressure, and how
+  responsive the desktop feels. Use those results to choose which jobs can overlap.
+
 - Investigate Dock access while the Mac mini stays locked. Its last locked screenshot had no
   Dock even with auto-hide off. Test whether Agent can reveal the Dock and click a visible icon.
   If the Dock stays hidden, test another way to open an app, reopen a window after it closes,
