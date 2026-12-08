@@ -4,6 +4,8 @@ mod mac_ui;
 
 #[path = "core/compare/compare.rs"]
 mod compare;
+#[path = "core/start_isolated_service.rs"]
+mod isolated_service;
 #[path = "viewer/gallery_index.rs"]
 mod gallery_index;
 #[path = "core/capture/iphone.rs"]
