@@ -2,10 +2,23 @@
 
 ## fix
 
+- Investigate how to detect stale captures at `.scratch/gallery/index.html`. The gallery still
+  showed an experimental Copy icon after the app restored the original. Add a check that catches
+  this when publishing the gallery or sharing it for review, including for uncommitted app changes.
+
 - Keep the MacBook responsive during tests. Measure builds, individual test groups, simulator
   startup, and recording separately to find what causes stalls. Compare lower and higher
   concurrency on the same workload. Record elapsed time, CPU use, memory pressure, and how
-  responsive the desktop feels. Use those results to choose which jobs can overlap.
+  responsive the desktop feels. The MacBook became hard to use during the Mac gallery, before
+  the iPhone tests started, even with two threads. A blank AppKit window on the background
+  desktop reproduced a slow window-server reply before capture. The runner now cancels on a
+  350 ms timeout. Find a way to finish the Mac UI tests and verify ordinary desktop use.
+
+- Make the Mac UI tests work while the MacBook is locked. During a locked run, macOS
+  returned the Agent and Finder applications as their own accessibility windows on the
+  background `tests` desktop. After unlock, the same Finder process returned its window.
+  Reproduce the failure, fix it, and verify that the full suite passes and captures the Mac
+  gallery with the MacBook locked from start to finish, without a sign-out or manual recovery.
 
 - Investigate Dock access while the Mac mini stays locked. Its last locked screenshot had no
   Dock even with auto-hide off. Test whether Agent can reveal the Dock and click a visible icon.
