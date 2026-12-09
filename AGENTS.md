@@ -33,12 +33,16 @@ Use the `.interaction` animation timing curve for custom UI animations unless th
 another curve or an accessibility requirement calls for one. In UI reviews, name what animates,
 the curve and duration, and the reason for any exception.
 
-## Test fixtures
+## Tests
 
 Keep a single-use fixture beside its test. If the test needs its own directory, use the same short
 name for the directory and test file. For a fixture that contains a model field, append the model
 and exact field name, as in `saved_conversation.conversation.entry_list.json`. Keep small examples
 inline when they are easier to read there.
+
+Before changing a gallery reference, show the original capture, new capture, and diff in the
+screen gallery and get approval for the visible change. Approval of a motion recording covers
+the motion. Keep the existing reference when a resting state is meant to stay identical.
 
 ## Agent app identity
 
