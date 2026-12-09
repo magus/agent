@@ -2,10 +2,6 @@
 
 ## fix
 
-- Investigate how to detect stale captures at `.scratch/gallery/index.html`. The gallery still
-  showed an experimental Copy icon after the app restored the original. Add a check that catches
-  this when publishing the gallery or sharing it for review, including for uncommitted app changes.
-
 - Keep the MacBook responsive during tests. Measure builds, individual test groups, simulator
   startup, and recording separately to find what causes stalls. Compare lower and higher
   concurrency on the same workload. Record elapsed time, CPU use, memory pressure, and how

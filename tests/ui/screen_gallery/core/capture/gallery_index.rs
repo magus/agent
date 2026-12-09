@@ -76,7 +76,11 @@ pub(super) fn record(
             summary,
         },
     );
-    let report = serde_json::json!({"sections": SECTIONS, "captures": *captures});
+    let report = serde_json::json!({
+        "sections": SECTIONS,
+        "captures": *captures,
+        "source_fingerprint": std::env::var("AGENT_GALLERY_SOURCE_FINGERPRINT").ok(),
+    });
     let temporary = output.join("report.js.tmp");
     fs::write(&temporary, format!("window.gallery_report = {report};"))?;
     fs::rename(temporary, output.join("report.js"))

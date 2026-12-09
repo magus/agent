@@ -1,12 +1,13 @@
 use super::{mac, simulator};
 use std::{fs, io, path::Path};
+mod gallery_test;
 mod mac_ui;
 
 #[path = "core/compare/compare.rs"]
 mod compare;
 #[path = "screens/agent/save_key/create_attempts.rs"]
 mod create_attempts;
-#[path = "viewer/gallery_index.rs"]
+#[path = "core/capture/gallery_index.rs"]
 mod gallery_index;
 #[path = "core/capture/iphone.rs"]
 mod iphone;

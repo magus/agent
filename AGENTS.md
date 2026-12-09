@@ -9,7 +9,8 @@ If `.agents/AGENTS.md` is missing, run `git submodule update --init --recursive`
 
 Keep reusable build products, tool caches, and worker coordination files under `.build/`.
 Use dated task folders under `.scratch/` for test diagnostics, recordings, and one-off checks.
-Publish the current screen gallery at `.scratch/gallery/index.html`.
+Publish the current screen gallery at `.scratch/gallery/index.html`. Before sharing it for review,
+run `python3 tests/ui/screen_gallery/gallery.py check`.
 
 Backward compatibility is not required during early development. Remove unused fields and obsolete
 paths rather than preserving them for older builds. Preserve user data unless a change requires an

@@ -59,6 +59,9 @@ mkdir "$batch/simulators"
 export AGENT_TEST_SIMULATOR_DIR="$batch/simulators"
 export AGENT_TEST_SIMULATOR_APP="$repo/.build/native/simulator/Agent.app"
 
+gallery_fingerprint=$(python3 tests/ui/screen_gallery/gallery.py source-id)
+export AGENT_GALLERY_SOURCE_FINGERPRINT="$gallery_fingerprint"
+
 python3 packaging/apple/build.py macos > "$batch/build-mac.log" 2>&1 &
 mac_build=$!
 python3 packaging/apple/build.py simulator > "$batch/build-simulator.log" 2>&1 &
@@ -111,7 +114,7 @@ for ((run=1; run<=count; run++)); do
         status=1
     fi
     if (( run == count || status )) && [[ -s "$out/mac/report.js" && -s "$out/iphone/report.js" ]]; then
-        python3 tests/ui/screen_gallery/viewer/publish_gallery.py "$out/mac" "$out/iphone"
+        python3 tests/ui/screen_gallery/gallery.py publish "$out/mac" "$out/iphone"
     fi
     rm -rf "$out/mac" "$out/iphone"
     echo "Run $run: $((SECONDS-start))s; elapsed including setup: ${SECONDS}s"

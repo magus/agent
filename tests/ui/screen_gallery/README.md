@@ -8,6 +8,10 @@
    tests/run.sh
    ```
 
+   The suite tests that changing the Copy icon makes an old gallery fail the freshness check.
+   Before publishing the gallery from this run, it checks whether the app or capture inputs
+   changed during testing. If they changed, the suite fails and keeps the previous gallery.
+
 2. **Open the [current gallery](../../../.scratch/gallery/index.html).** A completed capture
    run replaces this page, including when the screenshots differ from their references.
 
@@ -36,3 +40,27 @@
    ```sh
    tests/run.sh
    ```
+
+## Sharing an existing gallery
+
+If you share the gallery later, check it against the files on disk at that time.
+
+```sh
+python3 tests/ui/screen_gallery/gallery.py check
+```
+
+If the check fails, run `tests/run.sh` for fresh screenshots.
+
+## How the suite publishes the gallery
+
+Before building, the runner calls `gallery.py source-id`. It reads the app code, assets,
+and files used by the screenshot tests. It calculates one value from their names and contents.
+Saving an edit to the Copy icon changes that value immediately, even before a Git commit.
+
+The Mac tests write screenshots and a report listing the Mac images. The iPhone tests do the
+same for their images. Each report includes the value calculated before the build.
+The runner calls `gallery.py publish` with those two directories. It combines the images into
+one gallery and checks that both reports match the files on disk before replacing the gallery.
+
+The Python commands live in `gallery.py` beside the Cargo test `gallery_test.rs`. The Rust tests write the
+reports through `core/capture/gallery_index.rs`. The web page and its build script live in `viewer/`.
