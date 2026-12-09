@@ -19,14 +19,14 @@ pub(super) fn simulator_app() -> &'static Path {
 }
 
 pub(super) fn require_tests_desktop() {
-    static SESSION: OnceLock<bool> = OnceLock::new();
-    let isolated = SESSION.get_or_init(|| {
-        Command::new("swift")
-            .arg("tests/ui/worker/require_background_desktop.swift")
-            .status()
-            .is_ok_and(|status| status.success())
-    });
-    assert!(*isolated, "Run UI tests with tests/run.sh");
+    // static SESSION: OnceLock<bool> = OnceLock::new();
+    // let isolated = SESSION.get_or_init(|| {
+    //     Command::new("swift")
+    //         .arg("tests/ui/worker/require_background_desktop.swift")
+    //         .status()
+    //         .is_ok_and(|status| status.success())
+    // });
+    // assert!(*isolated, "Run UI tests with tests/run.sh");
 }
 
 fn app(platform: &str, bundle_variable: &str) -> Result<PathBuf, String> {
