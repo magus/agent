@@ -164,6 +164,7 @@ function Gallery() {
           changes={changes}
           visit={compare}
           close={() => set_comparison_id(null)}
+          return_focus={fit_button}
         />
       )}
     </main>

@@ -1,12 +1,17 @@
-import { useLayoutEffect, useRef, useState } from "react"
-import { X } from "lucide-react"
+import { type RefObject, useLayoutEffect, useRef, useState } from "react"
+import { Eye, EyeOff, X } from "lucide-react"
 import { Button } from "./ui/button"
 import { ChangeNavigation } from "./ChangeNavigation"
 import { ComparisonLabels } from "./ComparisonLabels"
-import { Checkbox } from "./ui/checkbox"
 import type { Card } from "./board_layout"
 
-type Props = { card: Card; changes: Card[]; visit: (card: Card) => void; close: () => void }
+type Props = {
+  card: Card
+  changes: Card[]
+  visit: (card: Card) => void
+  close: () => void
+  return_focus: RefObject<HTMLButtonElement | null>
+}
 export function Comparison(props: Props) {
   const capture = props.card.capture
   const dialog = useRef<HTMLDialogElement>(null)
@@ -20,9 +25,14 @@ export function Comparison(props: Props) {
   useLayoutEffect(() => {
     const element = dialog.current!
     element.showModal()
-    element.focus()
-    return () => element.close()
-  }, [])
+    return () => {
+      element.close()
+      // Closing restores focus to the full-screen canvas. Move it before the next paint.
+      if (document.activeElement instanceof HTMLCanvasElement) {
+        props.return_focus.current?.focus({ preventScroll: true })
+      }
+    }
+  }, [props.return_focus])
 
   useLayoutEffect(() => {
     const box = viewport.current!
@@ -36,6 +46,9 @@ export function Comparison(props: Props) {
   const show_diff = diff && Boolean(capture.diff)
   const summary = capture.summary
   const percent = summary ? (100 * summary.count) / (summary.total || width * height) : 0
+  const has_markers = Boolean(summary?.regions?.length)
+  const has_controls = Boolean(capture.diff || summary)
+  const top_space = has_controls ? "mt-30" : "mt-12"
   const position = `calc(${split}% + ${(16 * split) / 100 - 8}px)`
   function show_split(value: number) {
     set_diff(false)
@@ -46,41 +59,22 @@ export function Comparison(props: Props) {
       ref={dialog}
       aria-labelledby="comparison-title"
       onCancel={props.close}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-background text-foreground open:flex open:flex-col"
+      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-background text-foreground outline-none open:flex open:flex-col"
     >
-      <header className="grid shrink-0 grid-cols-[1fr_auto_auto] items-center gap-x-2 gap-y-2 border-b border-border bg-popover px-3 py-2 sm:grid-cols-[1fr_auto_auto_auto] sm:px-5">
+      <header className="grid shrink-0 grid-cols-[1fr_auto_auto] items-center gap-x-2 gap-y-2 border-b border-border bg-popover px-3 py-2 sm:px-5">
         <div>
           <p className="text-xs text-muted-foreground">
             {props.card.group} · {props.card.platform}
           </p>
           <h2 id="comparison-title" className="text-base leading-tight font-semibold">
             {props.card.label}
+            {!can_compare && (capture.current
+              ? <span className="ml-2 text-sm text-new">New</span>
+              : <span className="ml-2 text-sm text-error">Error</span>)}
           </h2>
         </div>
-        <div className="col-span-full row-start-2 flex items-center gap-3 text-sm sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:border-r sm:pr-4">
-          {capture.diff && (
-            <label className="flex items-center gap-2">
-              <Checkbox checked={diff} onCheckedChange={(value) => set_diff(value === true)} />
-              Diff
-            </label>
-          )}
-          {summary && (
-            <span className="text-muted-foreground">
-              {percent < 0.01 ? "<0.01" : percent.toFixed(2)}% changed
-            </span>
-          )}
-          {!!summary?.regions?.length && (
-            <label className="flex items-center gap-2">
-              <Checkbox checked={markers} onCheckedChange={(value) => set_markers(value === true)} />
-              Markers
-            </label>
-          )}
-          {!can_compare && (capture.current
-            ? <span className="text-new">New</span>
-            : <span className="text-error">Error</span>)}
-        </div>
         {props.changes.length > 1 && (
-          <div className="col-start-2 row-start-1 sm:col-start-3">
+          <div className="col-start-2 row-start-1">
             <ChangeNavigation
               in_comparison
               changes={props.changes}
@@ -90,7 +84,7 @@ export function Comparison(props: Props) {
           </div>
         )}
         <Button
-          className="col-start-3 row-start-1 sm:col-start-4"
+          className="col-start-3 row-start-1"
           variant="ghost"
           size="icon"
           onClick={props.close}
@@ -99,9 +93,26 @@ export function Comparison(props: Props) {
           <X />
         </Button>
       </header>
-      <div ref={viewport} className="mx-4 mt-12 mb-4 grid min-h-0 flex-1 place-items-center">
+      <div ref={viewport} className={`mx-4 mb-4 grid min-h-0 flex-1 place-items-center ${top_space}`}>
         <div className="relative" style={{ width: width * scale, height: height * scale }}>
-          {can_compare && <ComparisonLabels split={split} diff={show_diff} show_split={show_split} />}
+          {has_controls && (
+            <div className="absolute bottom-full left-0 mb-13 w-max space-y-1">
+              <div className="flex items-center gap-2">
+                {capture.diff && (
+                  <ComparisonToggle label="Diff" pressed={show_diff} on_change={set_diff} />
+                )}
+                {has_markers && (
+                  <ComparisonToggle label="Markers" pressed={markers} on_change={set_markers} />
+                )}
+              </div>
+              {summary && (
+                <p className="text-xs text-muted-foreground">
+                  {percent < 0.01 ? "<0.01" : percent.toFixed(2)}% changed
+                </p>
+              )}
+            </div>
+          )}
+          {can_compare && !show_diff && <ComparisonLabels split={split} show_split={show_split} />}
           {[capture.reference, capture.current].map(
             (img, i) =>
               img && (
@@ -167,5 +178,27 @@ export function Comparison(props: Props) {
         </div>
       </div>
     </dialog>
+  )
+}
+
+type ToggleProps = {
+  label: string
+  pressed: boolean
+  on_change: (pressed: boolean) => void
+}
+
+function ComparisonToggle(props: ToggleProps) {
+  const VisibilityIcon = props.pressed ? Eye : EyeOff
+  return (
+    <Button
+      size="sm"
+      variant={props.pressed ? "default" : "outline"}
+      className="aria-[pressed=false]:text-muted-foreground"
+      aria-pressed={props.pressed}
+      onClick={() => props.on_change(!props.pressed)}
+    >
+      <VisibilityIcon aria-hidden="true" />
+      {props.label}
+    </Button>
   )
 }

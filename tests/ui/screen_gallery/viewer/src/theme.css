@@ -15,6 +15,8 @@
   --color-secondary-foreground: #f2f3f4;
   --color-border: #3c3f44;
   --color-input: #46494f;
+  --color-before: #ffb16b;
+  --color-after: #81bcff;
   --color-change: #ffc268;
   --color-error: #ff8080;
   --color-new: #7ed99b;
@@ -33,15 +35,6 @@
   button {
     cursor: pointer;
   }
-}
-.comparison-labels button[aria-pressed="true"],
-.comparison-labels[data-visible-side="before"] [data-side="before"],
-.comparison-labels[data-visible-side="after"] [data-side="after"] {
-  background: var(--color-primary);
-  color: var(--color-primary-foreground);
-}
-.comparison-labels:not([data-visible-side="diff"]) .zoomed-diff {
-  display: none;
 }
 .wipe {
   appearance: none;
