@@ -29,9 +29,9 @@ when that need is unclear. Identify your own product assumptions before treating
 Use Admin and Tool wherever the UI identifies workspace access. Explain what a permission does
 where someone chooses it or confirms its removal.
 
-Use the shared `control_release` curve for custom UI animations unless the user requests another
-timing or a design or accessibility rule calls for one. In UI reviews, name what animates, the
-curve and duration, and the reason for any exception.
+Use the `.interaction` animation timing curve for custom UI animations unless the user requests
+another curve or an accessibility requirement calls for one. In UI reviews, name what animates,
+the curve and duration, and the reason for any exception.
 
 ## Test fixtures
 
