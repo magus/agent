@@ -116,3 +116,5 @@ for ((run=1; run<=count; run++)); do
     echo "Run $run: $((SECONDS-start))s; elapsed including setup: ${SECONDS}s"
     if (( status )); then exit "$status"; fi
 done
+
+python3 packaging/apple/install_review_apps.py

@@ -10,6 +10,10 @@ tests/run.sh
 ```
 
 To check four consecutive runs, use `tests/run.sh 4`. It stops at the first failure.
+After all runs pass, the installer checks build inputs again, reuses current signed builds,
+and installs Agent in `dist/Agent.app` and on
+**Agent Manual**, then checks the signatures and running executables on both. It updates the
+apps in place to preserve workspace data. A failed install or verification fails the command.
 
 ## Screen captures
 

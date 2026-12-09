@@ -56,9 +56,14 @@ runner, which clones **Agent Test Template** and deletes the clone after the run
 
 Use Codex Computer Use (CUA) for quick, one-off checks of Agent.app running on the MacBook.
 Leave the user's window focus alone. Run Mac UI tests, recordings, and longer automated checks
-on the separate `tests` desktop through the worker in `tests/run.sh`.
+in the local macOS VM through `tests/run.sh`. Keep reusable VM images in Tart’s per-user store.
 
 ## Verify deployments
+
+Before requesting Apple UI sign-off or reporting a client change complete, verify the MacBook
+app and Agent Manual. A passing `tests/run.sh` updates both automatically. After focused
+tests, use `python3 packaging/apple/install_review_apps.py` to build, install, and verify both apps.
+Wait for both verification lines. Use the focused command when only deployment needs checking.
 
 Name the target and each component updated. Verify that its running executable matches the intended
 build and test the changed behavior through its normal entry point. Name any component left on an

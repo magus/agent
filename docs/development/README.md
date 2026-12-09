@@ -4,6 +4,12 @@ Complete the setup in [docs/setup](../setup/README.md).
 
 Run the commands from the repository root.
 
+## Update both local apps
+
+Run `python3 packaging/apple/install_review_apps.py` to build, install, and verify the MacBook app and
+Agent Manual. This command skips the test suite. The full suite performs the same installation
+after its tests pass.
+
 ## macOS
 
 1. Build Agent
