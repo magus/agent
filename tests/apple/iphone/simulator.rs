@@ -97,29 +97,34 @@ impl Simulator {
         }
     }
 
-    pub(super) fn home(&self, app_id: &str) -> std::path::PathBuf {
+    pub(super) fn home(&self, app_id: &str) -> std::io::Result<std::path::PathBuf> {
         let id = self.id.as_str();
         let container = simctl()
             .args(["get_app_container", id, app_id, "data"])
-            .output()
-            .unwrap();
-        assert!(container.status.success());
-        let path = String::from_utf8(container.stdout).unwrap();
-        std::path::PathBuf::from(path.trim())
+            .output()?;
+        if !container.status.success() {
+            return Err(std::io::Error::other(String::from_utf8_lossy(
+                &container.stderr,
+            )));
+        }
+        let path = String::from_utf8(container.stdout).map_err(std::io::Error::other)?;
+        Ok(std::path::PathBuf::from(path.trim()))
     }
 
-    pub(super) fn verify_retired_link(&self) {
+    pub(super) fn verify_retired_link(&self) -> std::io::Result<()> {
         let result = simctl()
             .args(["openurl", &self.id, "agent-workspace://link/old"])
-            .output()
-            .unwrap();
+            .output()?;
         let error = String::from_utf8_lossy(&result.stderr);
-        assert!(
-            !result.status.success()
-                && (error.contains("-10814")
-                    || error.contains("LSApplicationWorkspaceErrorDomain, code=115")),
-            "Expected an unregistered URL scheme: {error}"
-        );
+        let unregistered = !result.status.success()
+            && (error.contains("-10814")
+                || error.contains("LSApplicationWorkspaceErrorDomain, code=115"));
+        if !unregistered {
+            return Err(std::io::Error::other(format!(
+                "Expected an unregistered URL scheme: {error}"
+            )));
+        }
+        Ok(())
     }
 
     pub(super) fn check(&self, test_list: &[&str], endpoint: &std::path::Path) -> bool {

@@ -19,14 +19,14 @@ fn capture(path: &Path) -> io::Result<()> {
     super::welcome_service::start(&home.0, &endpoint)?;
 
     let driver = mac::build_driver(&home)?;
-    let first_launch = mac::Mac::launch(&home)?;
-    first_launch.check_and_quit(
-        &driver,
-        &["welcome", path.join("agent/splash").to_str().unwrap()],
-    )?;
-
-    let relaunched = mac::Mac::launch(&home)?;
-    relaunched.check_and_quit(&driver, &["legacy-link"])?;
+    let welcome = mac::Mac::launch(&home).and_then(|app| {
+        app.check_and_quit(
+            &driver,
+            &["welcome", path.join("agent/splash").to_str().unwrap()],
+        )
+    });
+    let legacy =
+        mac::Mac::launch(&home).and_then(|app| app.check_and_quit(&driver, &["legacy-link"]));
 
     let creations = super::create_attempts::start(&home.0, &endpoint)?;
     let create = mac::Mac::launch(&home)?;
@@ -35,5 +35,5 @@ fn capture(path: &Path) -> io::Result<()> {
         &["save-key", path.join("agent/save_key").to_str().unwrap()],
     )?;
     creations.check(std::process::Command::new("/usr/bin/pbpaste").output()?);
-    Ok(())
+    welcome.and(legacy)
 }

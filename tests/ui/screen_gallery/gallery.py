@@ -52,15 +52,21 @@ def check_gallery(directory, *, repo):
 
 
 def publish_gallery(destination, platform_dirs, *, repo):
-    for directory in platform_dirs:
+    available_dirs = []
+    missing_platforms = []
+    for platform, directory in zip(("macos", "iphone"), platform_dirs, strict=True):
         report = directory / "report.js"
-        if not report.is_file():
-            raise FileNotFoundError(report)
+        if report.is_file() and report.stat().st_size:
+            available_dirs.append(directory)
+        else:
+            missing_platforms.append(platform)
+    if not available_dirs:
+        raise ValueError("Neither platform produced a gallery report.")
 
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=platform_dirs[0].parent) as temporary:
+    with tempfile.TemporaryDirectory(dir=available_dirs[0].parent) as temporary:
         prepared = Path(temporary) / "gallery"
-        merge_gallery(prepared, platform_dirs=platform_dirs)
+        merge_gallery(prepared, platform_dirs=available_dirs, missing_platforms=missing_platforms)
         build = Path(__file__).parent / "viewer/build.sh"
         subprocess.run(["bash", build, prepared], check=True)
 
@@ -81,9 +87,11 @@ def publish_gallery(destination, platform_dirs, *, repo):
                 raise OSError(code, os.strerror(code), destination)
 
     print(f"Gallery: {destination / 'index.html'}")
+    if missing_platforms:
+        raise ValueError(f"Published with a missing {missing_platforms[0]} report.")
 
 
-def merge_gallery(output, *, platform_dirs):
+def merge_gallery(output, *, platform_dirs, missing_platforms):
     output.mkdir()
     sections = None
     captures = {}
@@ -120,6 +128,16 @@ def merge_gallery(output, *, platform_dirs):
                     if metadata.is_symlink():
                         raise ValueError(f"Unexpected metadata link: {metadata}")
                     shutil.copyfile(metadata, destination.with_suffix(".json"))
+
+    for platform in missing_platforms:
+        for _, flow_list in sections:
+            for _, _, column_list in flow_list:
+                for column in column_list:
+                    for key, _, _ in column:
+                        captures[f"{platform}/{key}"] = {
+                            "platform": platform, "key": key, "status": "missing_capture",
+                            "current": None, "reference": None, "diff": None, "summary": None,
+                        }
 
     report = {"sections": sections, "captures": captures, "source_fingerprint": source_fingerprint}
     data = json.dumps(report, separators=(",", ":"))

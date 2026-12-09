@@ -39,15 +39,25 @@ const SECTIONS: &[(&str, &[Flow])] = &[(
 
 fn check_entry_captures(
     platform: &str,
-    capture: impl FnOnce(&Path) -> io::Result<()>,
+    capture: impl FnOnce(&Path) -> io::Result<()> + std::panic::UnwindSafe,
 ) -> io::Result<()> {
     let directory = gallery_index::output_dir();
     let states = WELCOME.iter().chain(SAVE_KEY);
     for (path, _, _) in states.clone() {
-        fs::create_dir_all(directory.join(path))?;
+        let state_dir = directory.join(path);
+        fs::create_dir_all(&state_dir)?;
+        // Focused runs can reuse an output directory. Only compare images from this run.
+        for suffix in ["png", "key.json"] {
+            let previous = state_dir.join(format!("{platform}.{suffix}"));
+            match fs::remove_file(previous) {
+                Ok(()) => {}
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) => return Err(error),
+            }
+        }
     }
 
-    let capture_result = capture(&directory);
+    let capture_result = std::panic::catch_unwind(|| capture(&directory));
     let mut comparison = Ok(());
     for (path, _, _) in states {
         let (screen, state) = path.rsplit_once('/').unwrap();
@@ -71,5 +81,8 @@ fn check_entry_captures(
         }
     }
 
-    capture_result.and(comparison)
+    match capture_result {
+        Ok(result) => result.and(comparison),
+        Err(panic) => std::panic::resume_unwind(panic),
+    }
 }

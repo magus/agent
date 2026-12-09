@@ -15,6 +15,9 @@
 2. **Open the [current gallery](../../../.scratch/gallery/index.html).** A completed capture
    run replaces this page, including when the screenshots differ from their references.
 
+   When a UI flow fails, the gallery shows the screenshots the tests obtained and marks missing
+   states as failed. The suite still reports the test failure.
+
 3. **Review the change.** Click the changed Mac or iPhone capture. **Before** is the saved
    reference. **After** is the image from this run. Drag the divider to compare them, or
    select **Diff** to highlight changed pixels.

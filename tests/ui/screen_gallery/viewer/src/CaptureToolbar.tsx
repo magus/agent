@@ -4,7 +4,7 @@ import { Command } from "cmdk"
 import { Check, ChevronDown, Scan, Search } from "lucide-react"
 import { ChangeNavigation } from "./ChangeNavigation"
 import { Button } from "./ui/button"
-import { is_new_capture, type Card, type ScreenState } from "./board_layout"
+import { review_style, type Card, type ScreenState } from "./board_layout"
 
 type Props = {
   screen_list: PickerScreen[]
@@ -151,16 +151,15 @@ export function CaptureToolbar(props: Props) {
                         <span className="ml-auto flex items-center gap-2">
                           {screen.change_list.map((card) => {
                             const position = props.changes.indexOf(card) + 1
-                            const is_new = is_new_capture(card.capture)
-                            const label = is_new ? `New ${position}` : `Change ${position}`
-                            const color = is_new ? "bg-new" : "bg-change"
+                            const style = review_style(card.capture)
+                            const label = `${style.label} ${position}`
                             return (
                               <span
                                 key={card.id}
                                 aria-label={`${label} on ${card.platform}`}
-                                className={`rounded px-1.5 text-[11px] font-semibold text-neutral-900 ${color}`}
+                                className={`rounded px-1.5 text-[11px] font-semibold text-neutral-900 ${style.background}`}
                               >
-                                {is_new ? label : position}
+                                {style.label === "Change" ? position : label}
                               </span>
                             )
                           })}

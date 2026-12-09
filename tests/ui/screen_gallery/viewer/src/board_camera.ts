@@ -1,6 +1,6 @@
 import { select } from "d3-selection"
 import { zoom, zoomIdentity, type ZoomTransform } from "d3-zoom"
-import { caption_line_height, is_new_capture, type Board, type Card, type Rect, type ScreenState } from "./board_layout"
+import { caption_line_height, review_style, type Board, type Card, type Rect, type ScreenState } from "./board_layout"
 import type { CaptureImages } from "./CaptureImages"
 
 type Options = {
@@ -28,6 +28,11 @@ export function board_camera(options: Options) {
   const theme = getComputedStyle(canvas)
   const new_color = theme.getPropertyValue("--color-new").trim()
   const change_color = theme.getPropertyValue("--color-change").trim()
+  const marker_colors = {
+    Error: theme.getPropertyValue("--color-error").trim(),
+    Change: change_color,
+    New: new_color,
+  }
   const marker_by_card = new Map<Card, Rect>()
   let fitted = true
   let applying_fit = false
@@ -76,9 +81,13 @@ export function board_camera(options: Options) {
   function draw_state(state: ScreenState) {
     const scale = transform.k
     const is_selected = selected?.capture.key === state.key
-    const has_changes = state.card_list.some((card) => card.capture.status !== "matched")
-    const has_changed_or_failed = state.card_list.some((card) =>
-      card.capture.status !== "matched" && !is_new_capture(card.capture))
+    const changed_labels = state.card_list
+      .filter((card) => card.capture.status !== "matched")
+      .map((card) => review_style(card.capture).label)
+    const has_changes = changed_labels.length > 0
+    let outline: keyof typeof marker_colors = "New"
+    if (changed_labels.includes("Change")) outline = "Change"
+    if (changed_labels.includes("Error")) outline = "Error"
     ctx.fillStyle = is_selected ? "#303b49" : "#2c3037"
     ctx.beginPath()
     ctx.roundRect(state.x, state.y, state.width, state.height, 18)
@@ -94,7 +103,7 @@ export function board_camera(options: Options) {
       ctx.beginPath()
       ctx.roundRect(state.x, state.y, state.width, state.height, 18)
       ctx.strokeStyle = "#90baff"
-      if (has_changes) ctx.strokeStyle = has_changed_or_failed ? change_color : new_color
+      if (has_changes) ctx.strokeStyle = marker_colors[outline]
       ctx.lineWidth = 2.5 / scale
       ctx.stroke()
     }
@@ -114,8 +123,9 @@ export function board_camera(options: Options) {
     for (const card of state.card_list) {
       if (!is_visible(card.frame)) continue
       draw_capture(card, state)
-      if (has_changed_or_failed && is_new_capture(card.capture)) {
-        ctx.strokeStyle = new_color
+      const label = review_style(card.capture).label
+      if (card.capture.status !== "matched" && label !== outline) {
+        ctx.strokeStyle = marker_colors[label]
         ctx.lineWidth = 2.5 / scale
         ctx.strokeRect(card.x, card.y, card.width, card.height)
       }
@@ -137,12 +147,11 @@ export function board_camera(options: Options) {
     }
 
     const change_number = changes.indexOf(card) + 1
-    const is_new = is_new_capture(card.capture)
-    const marker_color = is_new ? new_color : change_color
-    const change_label = is_new ? "New" : "Change"
+    const change_label = review_style(card.capture).label
+    const marker_color = marker_colors[change_label]
     const overview = scale < 0.24
     let label = card.platform
-    if (card.capture.status === "missing_capture") label += " · Capture failed"
+    if (overview && change_label === "Error") label += " · Error"
     if (change_number && !overview) label += ` · ${change_label} ${change_number} ›`
 
     const font_size = Math.min(34, Math.max(22, 12 / scale))
@@ -168,7 +177,7 @@ export function board_camera(options: Options) {
     marker_by_card.set(card, badge)
     if (overview) {
       ctx.font = `bold ${11 / scale}px system-ui`
-      const short_label = is_new ? "New " + change_number : String(change_number)
+      const short_label = change_label === "Change" ? String(change_number) : change_label + " " + change_number
       const platform_number = card.platform + " · " + short_label
       const available_width = state.width - 16 / scale
       const fits = ctx.measureText(platform_number).width + 10 / scale <= available_width

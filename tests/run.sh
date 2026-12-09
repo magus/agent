@@ -113,7 +113,7 @@ for ((run=1; run<=count; run++)); do
         echo "The suite is missing a platform gallery report." >&2
         status=1
     fi
-    if (( run == count || status )) && [[ -s "$out/mac/report.js" && -s "$out/iphone/report.js" ]]; then
+    if (( run == count || status )) && [[ -s "$out/mac/report.js" || -s "$out/iphone/report.js" ]]; then
         python3 tests/ui/screen_gallery/gallery.py publish "$out/mac" "$out/iphone"
     fi
     rm -rf "$out/mac" "$out/iphone"

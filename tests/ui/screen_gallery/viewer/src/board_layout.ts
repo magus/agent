@@ -39,7 +39,19 @@ type Layout = {
 }
 export type Board = Layout & { cards: Card[] }
 
-export function is_new_capture(capture: Capture) {
+const review_styles = {
+  Error: { label: "Error", background: "bg-error", text: "text-error" },
+  New: { label: "New", background: "bg-new", text: "text-new" },
+  Change: { label: "Change", background: "bg-change", text: "text-change" },
+} as const
+
+export function review_style(capture: Capture) {
+  if (capture.status === "missing_capture") return review_styles.Error
+  if (is_new_capture(capture)) return review_styles.New
+  return review_styles.Change
+}
+
+function is_new_capture(capture: Capture) {
   return capture.status === "difference" && !!capture.current && !capture.reference
 }
 
