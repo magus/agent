@@ -51,9 +51,7 @@ test("navigation reads each row across before visiting the next row", () => {
   const report = { sections: [["Workspace", [flow]]], captures }
   const expected = ["First launch", "Link workspace", "Use key", "Startup error", "Save key"]
 
-  for (const aspect of [1.65, 0.5]) {
-    const board = board_layout(report, aspect)
-    assert.deepEqual(board.state_list.map((state) => state.key), expected)
-    assert.deepEqual(board.cards.map((card) => card.capture.key), expected)
-  }
+  const board = board_layout(report)
+  assert.deepEqual(board.state_list.map((state) => state.key), expected)
+  assert.deepEqual(board.cards.map((card) => card.capture.key), expected)
 })

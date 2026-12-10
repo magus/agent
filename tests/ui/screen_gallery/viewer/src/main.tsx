@@ -1,8 +1,8 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { board_layout, type Card, type Report } from "./board_layout"
 import { CaptureImages } from "./CaptureImages"
-import { board_camera } from "./board_camera"
+import { board_camera, mobile_viewport } from "./board_camera"
 import { CaptureToolbar, picker_screen } from "./CaptureToolbar"
 import { change_position } from "./ChangeNavigation"
 import { Comparison } from "./Comparison"
@@ -18,17 +18,10 @@ declare global {
   }
 }
 
-const portrait_query = window.matchMedia("(orientation: portrait)")
-function subscribe_to_orientation(listener: () => void) {
-  portrait_query.addEventListener("change", listener)
-  return () => portrait_query.removeEventListener("change", listener)
-}
-
 const images = new CaptureImages(window.gallery_report)
 
 function Gallery() {
-  const portrait = useSyncExternalStore(subscribe_to_orientation, () => portrait_query.matches)
-  const board = useMemo(() => board_layout(window.gallery_report, portrait ? 0.5 : 1.65), [portrait])
+  const board = useMemo(() => board_layout(window.gallery_report), [])
   const screen_list = useMemo(() => board.state_list.map(picker_screen), [board])
   const changes = board.cards.filter((card) => card.capture.status !== "matched")
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -36,7 +29,12 @@ function Gallery() {
   const fit_button = useRef<HTMLButtonElement>(null)
   const camera = useRef<ReturnType<typeof board_camera> | null>(null)
 
-  const [selected_id, set_selected_id] = useState<string | null>(null)
+  const [selected_id, set_selected_id] = useState<string | null>(() => {
+    if (!mobile_viewport.matches) return null
+
+    const first = changes[0] ?? board.cards[0]
+    return first?.id ?? null
+  })
   const [comparison_id, set_comparison_id] = useState<string | null>(null)
   const [original, set_original] = useState<string | null>(null)
   const selected = board.cards.find((card) => card.id === selected_id) ?? null

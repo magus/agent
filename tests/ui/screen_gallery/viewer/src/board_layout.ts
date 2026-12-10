@@ -55,12 +55,11 @@ function is_new_capture(capture: Capture) {
   return capture.status === "difference" && !!capture.current && !capture.reference
 }
 
-export function board_layout(report: Report, aspect = 1.65): Board {
-  const portrait = aspect < 1
+export function board_layout(report: Report): Board {
   const groups: Layout[] = []
   const assigned = new Set<string>()
   for (const [title, flows] of report.sections) {
-    const group = section_layout({ section: title, flows, captures: report.captures, portrait })
+    const group = section_layout({ section: title, flows, captures: report.captures })
     if (!group.state_list.length) continue
     groups.push(group)
     for (const state of group.state_list) {
@@ -78,11 +77,10 @@ export function board_layout(report: Report, aspect = 1.65): Board {
         section: "Other",
         flows: [...other.values()],
         captures: report.captures,
-        portrait,
       }),
     )
 
-  // Move whole sections so the overview fits the viewport.
+  // Move whole sections to fit a landscape overview.
   const board = empty_board()
   const order = [...groups].sort((a, b) => b.bounds.height - a.bounds.height)
   let best_area = Infinity
@@ -101,7 +99,7 @@ export function board_layout(report: Report, aspect = 1.65): Board {
     }
     const width = lanes.reduce((sum, lane) => sum + lane.width + 180, -180)
     const height = Math.max(...lanes.map((lane) => lane.height)) - 180
-    const area = Math.max(width / aspect, height) ** 2
+    const area = Math.max(width / 1.65, height) ** 2
     if (area >= best_area) continue
     best_area = area
     best = new Map()
@@ -138,22 +136,20 @@ function place(parent: Layout, child: Layout, offset: { x: number; y: number }) 
   parent.bounds.height = Math.max(parent.bounds.height, child.bounds.height + offset.y)
 }
 
-type Section = { section: string; flows: Flow[]; captures: Report["captures"]; portrait: boolean }
+type Section = { section: string; flows: Flow[]; captures: Report["captures"] }
 
 function section_layout(options: Section) {
   const { section, flows, captures } = options
   const group = empty_board()
   group.headings.push({ x: 0, y: 0, text: section, section: true })
   let left = 0
-  let top = options.portrait ? 560 : 220
   for (const [, title, columns] of flows) {
     const flow = flow_layout(columns, captures, section + " / " + title)
     if (!flow.state_list.length) continue
     flow.panels.push(flow.bounds)
     flow.headings.push({ x: 48, y: 40, text: title, section: false })
-    place(group, flow, { x: left, y: top })
-    if (options.portrait) top += flow.bounds.height + 80
-    else left += flow.bounds.width + 80
+    place(group, flow, { x: left, y: 220 })
+    left += flow.bounds.width + 80
   }
   return group
 }

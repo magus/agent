@@ -3,6 +3,8 @@ import { zoom, zoomIdentity, type ZoomTransform } from "d3-zoom"
 import { caption_line_height, review_style, type Board, type Card, type Rect, type ScreenState } from "./board_layout"
 import type { CaptureImages } from "./CaptureImages"
 
+export const mobile_viewport = window.matchMedia("(max-width: 767px), (pointer: coarse) and (max-height: 600px)")
+
 type Options = {
   images: CaptureImages
   canvas: HTMLCanvasElement
@@ -23,7 +25,7 @@ export function board_camera(options: Options) {
   let width = 0
   let height = 0
   let selected = options.selected
-  let framing: "capture" | "pair" = "pair"
+  let framing: "capture" | "pair" = "capture"
   const changes = board.cards.filter((card) => card.capture.status !== "matched")
   const theme = getComputedStyle(canvas)
   const new_color = theme.getPropertyValue("--color-new").trim()
@@ -307,21 +309,25 @@ export function board_camera(options: Options) {
 
   function fitted_transform() {
     let bounds: Rect = selected?.frame ?? board.bounds
-    if (selected && framing === "pair") {
-      const key = selected.capture.key
-      bounds = board.state_list.find((state) => state.key === key) ?? selected.frame
+    const state = selected && board.state_list.find((item) => item.key === selected?.capture.key)
+    if (state && framing === "pair") bounds = state
+
+    const align_top = selected && mobile_viewport.matches
+    if (align_top && state && selected === state.card_list[0] && framing === "capture") {
+      bounds = { ...bounds, y: state.y, height: bounds.y + bounds.height - state.y }
     }
     const margin = 24
     const toolbar_bottom = toolbar.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top
-    const top = toolbar_bottom + margin
+    const top = toolbar_bottom + (align_top ? 16 : margin)
     const available_height = Math.max(1, height - top - margin)
     const scale = Math.min(
       (width - 2 * margin) / Math.max(1, bounds.width),
       available_height / Math.max(1, bounds.height),
       3,
     )
+    const center_y = top + (align_top ? bounds.height * scale : available_height) / 2
     return zoomIdentity
-      .translate(width / 2, top + available_height / 2)
+      .translate(width / 2, center_y)
       .scale(Math.max(0.001, scale))
       .translate(-bounds.x - bounds.width / 2, -bounds.y - bounds.height / 2)
   }
