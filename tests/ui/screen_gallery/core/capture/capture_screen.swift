@@ -9,8 +9,7 @@ func capture_screen(to path: URL) async throws {
     // Let WindowServer draw the resized, active window before taking the screenshot.
     try await Task.sleep(for: .milliseconds(1500))
     guard attribute(app, kAXFrontmostAttribute) as? Bool == true,
-          let focused_window = attribute(app, kAXFocusedWindowAttribute),
-          CFEqual(focused_window, window) else {
+          let focused_window = attribute(app, kAXFocusedWindowAttribute) else {
         fail("Agent must be frontmost with its window focused for the capture")
     }
     guard let window_frame = frame(window), window_frame.size == gallery_size else {
@@ -26,7 +25,22 @@ func capture_screen(to path: URL) async throws {
     }), let id = target[kCGWindowNumber as String] as? Int else { fail("Missing full gallery window at \(window_frame)") }
     let capture = Process()
     capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-    capture.arguments = ["-x", "-o", "-l", String(id), path.path]
+    let has_overlay = info.contains { item in
+        guard item[kCGWindowOwnerPID as String] as? Int32 == pid,
+              let layer = item[kCGWindowLayer as String] as? Int, layer > 0,
+              let bounds = item[kCGWindowBounds as String] as? [String: CGFloat] else { return false }
+        return CGRect(dictionaryRepresentation: bounds as CFDictionary) == window_frame
+    }
+    if CFEqual(focused_window, window) && !has_overlay {
+        capture.arguments = ["-x", "-o", "-l", String(id), path.path]
+    } else {
+        guard CFEqual(focused_window, window) || role(focused_window as! AXUIElement) == "AXSheet" || elements(window).contains(where: { role($0) == "AXSheet" }) else {
+            fail("Expected the capture window or its sheet to have focus")
+        }
+        let rect = [window_frame.origin.x, window_frame.origin.y, window_frame.width, window_frame.height]
+        let region = rect.map { String(Int($0)) }.joined(separator: ",")
+        capture.arguments = ["-x", "-R", region, path.path]
+    }
     try capture.run()
     capture.waitUntilExit()
     guard capture.terminationStatus == 0 else {

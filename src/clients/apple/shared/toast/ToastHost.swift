@@ -4,18 +4,26 @@ import SwiftUI
 struct ToastHost<Content: View>: View {
     @ViewBuilder let content: Content
 
-    @Environment(\.accessibilityReduceMotion) private var reduce_motion
     @State private var toast = ToastPresenter()
 
     var body: some View {
         content
             .environment(toast)
-            .overlay {
-                GeometryReader { bounds in
-                    overlay(in: bounds)
-                        .ignoresSafeArea(.container, edges: .top)
-                }
-            }
+            .background { ToastWindow(toast: toast) }
+    }
+}
+
+struct ToastOverlay: View {
+    let toast: ToastPresenter
+    let hit_area: (CGRect) -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduce_motion
+
+    var body: some View {
+        GeometryReader { bounds in
+            overlay(in: bounds)
+        }
+        .ignoresSafeArea(.container, edges: .horizontal)
     }
 
     private func overlay(in bounds: GeometryProxy) -> some View {
@@ -24,7 +32,7 @@ struct ToastHost<Content: View>: View {
         let top_inset: CGFloat = 32
         let row_height: CGFloat = 32
         #else
-        let top_inset = bounds.safeAreaInsets.top
+        let top_inset: CGFloat = 0
         let row_height: CGFloat = 44
         #endif
 
@@ -34,6 +42,8 @@ struct ToastHost<Content: View>: View {
                     guard toast.current?.id == message.id else { return }
                     toast.dismiss()
                 }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { hit_area($0) }
+                .onDisappear { hit_area(.null) }
                 .id(message.id)
                 #if os(iOS)
                 .padding(.horizontal, 64)
