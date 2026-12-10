@@ -25,7 +25,7 @@ are described in its row. The names are working titles.
 | #   | Destination        | Status    | Contents and exits                                                                                                                                                                                                                    |
 | --- | ------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Welcome            | Approved  | Show the Agent icon and name above Create workspace → 2 and Join workspace → 3. If startup fails, show “Service unavailable” and Retry.                                                                                               |
-| 2   | Save key           | Approved  | Acknowledge the key, then create the workspace.                                                                                                                                                                                     |
+| 2   | Secret key         | Approved  | Acknowledge the key, then create the workspace.                                                                                                                                                                                       |
 | 3   | Join workspace     | To do     | Paste an invite and review its access. Request access → 5. A saved key links directly.                                                                                                                                                |
 | 4   | Workspace          | To do     | Tap the workspace name to switch → 5. Admins can open Settings → 6, Devices → 7, and Clients → 9. Other members see their device name, connection status, and Tool badge when granted.                                                |
 | 5   | Workspaces         | To do     | List memberships and pending requests. An approved request becomes a normal entry. Select → 4. The toolbar + opens Add workspace as an iPhone sheet or Mac dialog. Create → 2. Join → 3. Opens as a sheet when a workspace is active. |
@@ -36,7 +36,7 @@ are described in its row. The names are working titles.
 | 10  | New client         | To do     | Name the client. Select any devices it can use, or leave the selection empty. Create → 11.                                                                                                                                            |
 | 11  | Client details     | To do     | Sheet over Clients. Copy the command or review pairing. Confirm deletion only for a paired CLI. Close or delete → 9.                                                                                                                  |
 
-**New workspace creation.** Choosing **Create workspace** opens **Save key** with a proposed secret key.
+**New workspace creation.** Choosing **Create workspace** opens **Secret key** with a proposed secret key.
 Place a copy icon beside the key. Below it, explain that anyone with the key can grant Admin access
 and that it restores access after the last Admin device is lost. Enable **I saved my key** after
 three seconds. Selecting it changes the button to **Create workspace**. Only this second action
@@ -48,7 +48,7 @@ name and leaves room for features outside workspaces. A workspace invite uses
 `agent://workspace/invite/<guid>`.
 
 Admin and Tool are independent toggles. Keep each explanation below its toggle in every state.
-Keep the invite link on one line with the copy icon at its trailing edge, as on Save key.
+Keep the invite link on one line with the copy icon at its trailing edge, as on Secret key.
 Show a QR code above the link. Encode the same URL so scanning opens Join workspace with
 the invite already filled in. Refresh both when the Admin changes the offered access.
 Each link identifies one invite. The service must store its workspace and
@@ -68,7 +68,7 @@ and a returning member at 4. Arrows show forward choices and switches. The table
 
 ```mermaid
 flowchart TD
-    S1["1 · Welcome"] -->|Create| S2["2 · Save key"]
+    S1["1 · Welcome"] -->|Create| S2["2 · Secret key"]
     S1 -->|Join| S3["3 · Join workspace"]
     S2 -->|Create after saving key| S4["4 · Workspace"]
     S3 -->|Request submitted| S5["5 · Workspaces"]

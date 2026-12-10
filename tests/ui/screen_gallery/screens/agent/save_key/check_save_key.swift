@@ -9,7 +9,9 @@ func check_save_key(in directory: URL) async throws {
     }
 
     func key() -> AXUIElement {
-        wait_for("secret key") { labels($0).contains("Secret key") }
+        wait_for("secret key value") {
+            attribute($0, kAXIdentifierAttribute) as? String == "workspace-secret-key"
+        }
     }
 
     func capture(_ state: String, with_key: Bool = true) async throws {

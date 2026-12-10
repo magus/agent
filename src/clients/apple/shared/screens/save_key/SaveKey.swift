@@ -31,7 +31,7 @@ struct SaveKey: View {
         GeometryReader { viewport in
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    Text("Save key")
+                    Text("Secret key")
                         .font(.largeTitle.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
 
@@ -82,11 +82,11 @@ struct SaveKey: View {
         }
         .background { AppBackground() }
         .navigationBarBackButtonHidden(saving)
-        .navigationTitle("Save key")
+        .navigationTitle("Secret key")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text("Save key")
+                Text("Secret key")
                     .font(.headline)
                     .accessibilityAddTraits(.isHeader)
                     .opacity(toast.current == nil ? 1 : 0)
@@ -119,6 +119,7 @@ struct SaveKey: View {
                     .fixedSize()
                     .accessibilityLabel("Secret key")
                     .accessibilityValue(draft.secret_key)
+                    .accessibilityIdentifier("workspace-secret-key")
             }
             .scrollIndicators(.hidden)
 

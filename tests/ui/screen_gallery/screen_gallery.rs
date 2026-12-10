@@ -33,7 +33,7 @@ const SECTIONS: &[(&str, &[Flow])] = &[(
     "Agent",
     &[
         ("splash", "Welcome", &[WELCOME]),
-        ("save_key", "Save key", &[SAVE_KEY]),
+        ("save_key", "Secret key", &[SAVE_KEY]),
     ],
 )];
 
