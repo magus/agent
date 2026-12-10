@@ -3,6 +3,7 @@
 import argparse
 import ctypes
 import errno
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -123,6 +124,12 @@ def merge_gallery(output, *, platform_dirs, missing_platforms):
                 destination = output / relative
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(source, destination)
+                digest = hashlib.sha256(destination.read_bytes()).hexdigest()[:16]
+                image_url = f"{relative}?v={digest}"
+                if field == "diff":
+                    capture[field] = image_url
+                else:
+                    image["path"] = image_url
                 metadata = source.with_suffix(".json")
                 if field == "diff" and metadata.is_file():
                     if metadata.is_symlink():
