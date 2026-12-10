@@ -51,6 +51,7 @@ Admin and Tool are independent toggles. Keep each explanation below its toggle i
 Keep the invite link on one line with the copy icon at its trailing edge, as on Secret key.
 Show a QR code above the link. Encode the same URL so scanning opens Join workspace with
 the invite already filled in. Refresh both when the Admin changes the offered access.
+An unnamed workspace gets a default name made from an adjective and a noun.
 Each link identifies one invite. The service must store its workspace and
 roles, derive access from that record at enrollment, and reject recipient-supplied grants.
 Changing the selection produces a separate link. On receipt, show the granted roles as read-only

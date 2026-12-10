@@ -37,6 +37,11 @@ impl WorkspaceService {
             }
             Err(error) => return Err(error),
         };
+        for (id, workspace) in &mut registry.workspace_by_id {
+            if workspace.name.trim().is_empty() {
+                workspace.name = super::default_workspace_name::default_workspace_name(id);
+            }
+        }
         if let Some(id) = &registry.migrated_workspace_id
             && let Some(workspace) = registry.workspace_by_id.get_mut(id)
         {
@@ -106,6 +111,7 @@ impl WorkspaceService {
                         tool: false,
                     };
                     let mut workspace = Workspace {
+                        name: super::default_workspace_name::default_workspace_name(&id),
                         recovery_verifier,
                         name_by_device: BTreeMap::from([(sender.id.clone(), sender.name)]),
                         access_by_device: BTreeMap::from([(sender.id.clone(), first_admin)]),
@@ -628,6 +634,43 @@ enum WorkspaceRequest {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unnamed_workspaces_keep_their_generated_names_after_restart() {
+        let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        fs::create_dir(&directory).unwrap();
+        let devices = crate::devices::device_with_kind("name test", false);
+        let load = || WorkspaceService::load(directory.clone(), devices.clone()).unwrap();
+        let workspace = uuid::Uuid::new_v4().to_string();
+        let admin = Target {
+            id: "owner".into(),
+            name: "Test Mac".into(),
+        };
+        let create = json!({"workspace_action":"create","workspace_id":workspace,"recovery_verifier":"a".repeat(64)});
+        load().handle(admin, create).unwrap();
+
+        let path = directory.join("workspaces.json");
+        let mut stored: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        let record = stored["workspace_by_id"][&workspace]
+            .as_object_mut()
+            .unwrap();
+        let name = record.remove("name").unwrap();
+        assert_eq!(name.as_str().unwrap().split_whitespace().count(), 2);
+        fs::write(&path, serde_json::to_vec(&stored).unwrap()).unwrap();
+
+        let loaded_name = || {
+            let service = load();
+            let registry = service.registry.read().unwrap();
+            registry.workspace_by_id[&workspace].name.clone()
+        };
+        assert_eq!(loaded_name(), name.as_str().unwrap());
+
+        stored["workspace_by_id"][&workspace]["name"] = json!("Studio");
+        fs::write(&path, serde_json::to_vec(&stored).unwrap()).unwrap();
+        assert_eq!(loaded_name(), "Studio");
+
+        fs::remove_dir_all(directory).unwrap();
+    }
 
     #[test]
     fn workspace_membership_protects_saved_conversations_after_restart() {

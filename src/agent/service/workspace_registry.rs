@@ -14,6 +14,8 @@ pub(super) struct WorkspaceRegistry {
 
 #[derive(Clone, Default, Deserialize, Serialize, PartialEq)]
 pub(super) struct Workspace {
+    #[serde(default)]
+    pub name: String,
     pub recovery_verifier: String,
     pub access_by_device: BTreeMap<String, DeviceAccess>,
     #[serde(default)]

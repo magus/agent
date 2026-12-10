@@ -3,6 +3,7 @@ mod central_service;
 mod chat;
 mod chatgpt;
 mod conversation_json;
+mod default_workspace_name;
 mod device_request;
 mod install;
 mod run;
