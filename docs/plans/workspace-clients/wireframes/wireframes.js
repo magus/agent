@@ -1,5 +1,5 @@
-const names = ["", "Welcome", "Save key", "Join workspace", "Workspace", "Workspaces", "Workspace settings", "Devices", "", "Settings", "Clients", "New client", "Client details"];
-const sheet = new Set([5, 6, 11, 12]);
+const names = ["", "Welcome", "Secret key", "Join workspace", "Workspace", "Workspaces", "Workspace settings", "Devices", "", "Settings", "Clients", "New client", "Client details"];
+const sheet = new Set([3, 5, 6, 11, 12]);
 const checkmark = '<svg class="checkmark" aria-hidden="true" viewBox="0 0 24 24" width="1em" height="1em"><path d="m4 12 5 5 11-11" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const samples = [[], ["Agent", "Create workspace", "Join workspace"], ["Secret key", "I saved my key"], ["Invite link", "Tool", "Request access"], ["Studio ⌄", "Devices", "Clients", "Settings"], ["Workspaces　＋", checkmark + " Studio", "Field notes"], ["Name · Studio", "Replace secret key"], ["‹　 Devices　 ＋", "● iPhone", "● Studio Mac", "○ Test Mac", "○ Mac mini"], ["Studio Mac　✎", "Admin · Tool"], ["Open at login", "Computer Use", "Accessibility", "Screen Recording"], ["‹　 Clients　 ＋", "Build · Last seen 2 minutes ago"], ["Name", "Allowed devices"], ["Build", "Allowed devices", "Pairing command"]];
 const exits = ["", "Create → 2 · Join → 3", "Create → 4", "Request → 5", "Switch → 5 · Settings → 6 · Devices → 7 · Clients → 10", "Select → 4 · Add → 5", "Replace key → 4", "Invite → 3 on recipient", "Back → 7", "", "New → 11 · Select → 12", "Create → 12", "Delete → 10"];
@@ -140,6 +140,12 @@ function screenHeader() {
   const title_id = state.id === 12 ? ' id="client-title"' : "";
   let heading = '<h2 class="screen-title"' + title_id + '>' + esc(title) + '</h2>';
 
+  if (state.id === 3) {
+    const grant = join_grant();
+    if (grant && (grant.admin || grant.tool)) {
+      heading = '<div class="client-heading">' + heading + access_badges(grant.admin, grant.tool) + '</div>';
+    }
+  }
   if (state.id === 2 && state.save_key_state === "failed") {
     heading = '<div role="status" class="creation-toast">Failed to create workspace</div>';
   }
@@ -301,8 +307,8 @@ function access_badge(role, enabled, toggle) {
     '" aria-pressed="' + enabled + '" title="' + description + '" aria-description="' + description + '">' + face + '</button>';
 }
 
-function access_badges(admin, tool, toggle, supports_tool = true) {
-  const badges = access_badge("Admin", admin, toggle) + (supports_tool ? access_badge("Tool", tool, toggle) : "");
+function access_badges(admin, tool, toggle) {
+  const badges = access_badge("Admin", admin, toggle) + access_badge("Tool", tool, toggle);
   if (!badges) return "";
   return '<span class="access-badges" role="group" aria-label="Access">' + badges + "</span>";
 }
@@ -363,33 +369,25 @@ function join_grant() {
   return grant && {...grant, name: workspaceName(grant.workspace)};
 }
 
-function supported_grant(grant) {
-  return grant && (!grant.tool || state.platform === "Mac");
-}
-
-function grant_preview(grant) {
-  if (!grant) return "";
-  return row(grant.name) + access_badges(grant.admin, grant.tool) +
-    (supported_grant(grant) ? "" : row("Open this invite on a Mac."));
-}
-
 function join_body() {
   const grant = join_grant();
-  return field(state.keyMode ? "Secret key" : "Invite link", state.invite, "invite") +
-    '<div data-grant>' + grant_preview(grant) + '</div>' +
+  const note = state.keyMode ? "This device can join without approval." : "A workspace admin needs to approve your request.";
+  const credential = grant ? "<p>" + note + "</p>" : field(state.keyMode ? "Secret key" : "Invite link", state.invite, "invite");
+  const switch_method = grant ? "" : act(state.keyMode ? "Use an invite" : "Use a secret key", () => {
+    state.keyMode = !state.keyMode;
+    state.invite = "";
+  });
+  return credential +
     btn(state.keyMode ? "Link device" : "Request access", () => {
       const selected = join_grant();
-      if (!supported_grant(selected)) return;
+      if (!selected) return;
       if (!state.membership[selected.workspace]) {
         state.application = application_preview(selected, state.keyMode ? "approved" : "pending");
       }
       state.invite = "";
       state.keyMode = state.adding = false;
       finish(5);
-    }, true, !supported_grant(grant)) + act(state.keyMode ? "Use an invite" : "Use a secret key", () => {
-      state.keyMode = !state.keyMode;
-      state.invite = "";
-    });
+    }, true, !grant) + switch_method;
 }
 
 function is_sheet(id) {
@@ -411,8 +409,7 @@ function workspace_choice(key, grant) {
 }
 
 function workspace_role() {
-  const role = state.membership[state.workspace];
-  return role === "tool" && state.platform === "iPhone" ? "none" : role;
+  return state.membership[state.workspace];
 }
 
 function workspace_body() {
@@ -555,7 +552,7 @@ function device_row(device, options = {}) {
     render();
     view.querySelector('[data-row="' + device.id + '"] [data-role="' + role + '"]').focus();
   };
-  const badges = access_badges(values.admin, values.tool, editing ? toggle : null, device.platform !== "iPhone");
+  const badges = access_badges(values.admin, values.tool, editing ? toggle : null);
   let control;
   if (pending) {
     control = iconButton("Deny request", "×", () => decide(false));
@@ -850,7 +847,7 @@ function preview_workspace(role) {
 function current_preset() {
   switch (state.id) {
     case 1: return state.idleError ? "Startup error" : screenTitle();
-    case 2: return {initial: "Save key", ready: "Ready to create", failed: "Creation failed"}[state.save_key_state];
+    case 2: return {initial: "Secret key", ready: "Ready to create", failed: "Creation failed"}[state.save_key_state];
     case 3:
       if (state.keyMode) return "Secret key";
       return join_grant() ? "Opened invite" : "Invite link";
@@ -889,7 +886,7 @@ function screen_presets() {
       break;
     case 2:
       list = [
-        ["Save key", "", () => {
+        ["Secret key", "", () => {
           state.save_key_state = "initial";
           state.acknowledge_at = Date.now() + 3000;
         }],
@@ -906,7 +903,7 @@ function screen_presets() {
       break;
     case 4:
       list = [["Admin", "", () => preview_workspace("admin")]];
-      if (state.platform === "Mac") list.push(["Tool only", "tool-only", () => preview_workspace("tool")]);
+      list.push(["Tool only", "tool-only", () => preview_workspace("tool")]);
       list.push(["Neither role", "neither", () => preview_workspace("none")]);
       break;
     case 5:
@@ -994,6 +991,7 @@ function tile(n) {
 function display_number(id) { return id > 8 ? id - 1 : id; }
 
 function screenTitle() {
+  if (state.id === 3 && join_grant()) return "Join " + join_grant().name;
   if (state.id === 12) return state.client;
   return names[state.id];
 }
@@ -1084,7 +1082,7 @@ function render() {
   let content = '<div class="pane">' + screenHeader() + body() + "</div>";
 
   const grip = '<button type="button" class="sheet-grip" aria-label="Dismiss sheet"></button>';
-  const over = (kind, html) => '<div class="overlay ' + kind + '"><div class="panel pane" role="dialog" aria-modal="true"' + (state.id === 11 && kind === "sheet" ? ' aria-label="New client"' : state.id === 12 && kind === "sheet" ? ' aria-labelledby="client-title"' : "") + '>' + (([5, 6, 11, 12].includes(state.id) || state.dialog === "Share invite") && kind === "sheet" || state.dialog === "Delete client?" ? "" : "<small>" + kind + "</small>") + (kind === "sheet" ? grip : "") + html + "</div></div>";
+  const over = (kind, html) => '<div class="overlay ' + kind + '"><div class="panel pane" role="dialog" aria-modal="true"' + (state.id === 11 && kind === "sheet" ? ' aria-label="New client"' : state.id === 12 && kind === "sheet" ? ' aria-labelledby="client-title"' : "") + '>' + (([3, 5, 6, 11, 12].includes(state.id) || state.dialog === "Share invite") && kind === "sheet" || state.dialog === "Delete client?" ? "" : "<small>" + kind + "</small>") + (kind === "sheet" ? grip : "") + html + "</div></div>";
   const adding_workspace = state.dialog === "Add workspace";
   if (is_sheet(state.id)) {
     let parent = [11, 12].includes(state.id) ? 10 : 4;
@@ -1092,7 +1090,10 @@ function render() {
       '<div class="pane"><div class="screen-toolbar">' + workspace_title() + '</div>' + workspace_body() + '</div>' :
       '<div class="pane"><h2>Clients</h2>' + client_list() + "</div>";
     // Add workspace replaces the switcher over the same parent.
-    if (adding_workspace) content = background;
+    if (state.id === 3 && !state.membership[state.workspace]) {
+      const welcome = '<div class="pane">' + workspace_entry() + '</div>';
+      content = '<div class="under" inert aria-hidden="true">' + welcome + '</div>' + over("sheet", content);
+    } else if (adding_workspace) content = background;
     else content = '<div class="under" inert aria-hidden="true">' + background + "</div>" + over("sheet", content);
   }
   if (adding_workspace) {
@@ -1248,11 +1249,11 @@ view.oninput = (e) => {
   }
   if (k === "invite") {
     state.invite = e.target.value;
-    view.querySelector("[data-grant]").innerHTML = grant_preview(join_grant());
+    if (join_grant()) render();
   }
   if (k === "draft" || k === "invite") {
     const b = view.querySelector(".pane button.primary");
-    if (b) b.disabled = k === "draft" ? !can_create_client() : !supported_grant(join_grant());
+    if (b) b.disabled = k === "draft" ? !can_create_client() : !join_grant();
   }
   record_visit({ replace: true });
 };
