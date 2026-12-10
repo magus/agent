@@ -122,7 +122,7 @@ export function board_camera(options: Options) {
 
     for (const card of state.card_list) {
       if (!is_visible(card.frame)) continue
-      draw_capture(card, state)
+      draw_capture(card)
       const label = review_style(card.capture).label
       if (card.capture.status !== "matched" && label !== outline) {
         ctx.strokeStyle = marker_colors[label]
@@ -132,7 +132,7 @@ export function board_camera(options: Options) {
     }
   }
 
-  function draw_capture(card: Card, state: ScreenState) {
+  function draw_capture(card: Card) {
     const scale = transform.k
     const source = card.capture.current ?? card.capture.reference
     const drawn = source && options.images.draw({
@@ -149,54 +149,55 @@ export function board_camera(options: Options) {
     const change_number = changes.indexOf(card) + 1
     const change_label = review_style(card.capture).label
     const marker_color = marker_colors[change_label]
-    const overview = scale < 0.24
-    let label = card.platform
-    if (overview && change_label === "Error") label += " · Error"
-    if (change_number && !overview) label += ` · ${change_label} ${change_number} ›`
+    const overview = scale < 0.36
 
     const font_size = Math.min(34, Math.max(22, 12 / scale))
     ctx.font = `600 ${font_size}px system-ui`
     const badge = {
       x: card.x,
       y: card.frame.y + 4,
-      width: ctx.measureText(label).width + 26,
+      width: ctx.measureText(card.platform).width + 26,
       height: 44,
     }
     const mac = card.capture.platform === "macos"
     ctx.fillStyle = mac ? "#374858" : "#494052"
-    if (change_number) ctx.fillStyle = marker_color
     ctx.beginPath()
     ctx.roundRect(badge.x, badge.y, badge.width, badge.height, 9)
     ctx.fill()
-    ctx.fillStyle = change_number ? "#292013" : "#f2f4f8"
+    ctx.fillStyle = "#f2f4f8"
     ctx.textBaseline = "middle"
-    ctx.fillText(label, badge.x + 13, badge.y + badge.height / 2)
+    ctx.fillText(card.platform, badge.x + 13, badge.y + badge.height / 2)
     ctx.textBaseline = "top"
 
     if (!change_number) return
-    marker_by_card.set(card, badge)
+    let text = `${change_label} ${change_number} ›`
+    let padding = 13
+    let height = badge.height
+    let radius = 9
+
     if (overview) {
       ctx.font = `bold ${11 / scale}px system-ui`
-      const short_label = change_label === "Change" ? String(change_number) : change_label + " " + change_number
-      const platform_number = card.platform + " · " + short_label
-      const available_width = state.width - 16 / scale
-      const fits = ctx.measureText(platform_number).width + 10 / scale <= available_width
-      const text = fits ? platform_number : short_label
-      const marker_width = ctx.measureText(text).width + 10 / scale
-      const marker = {
-        x: Math.min(card.x, state.x + state.width - marker_width),
-        y: card.y,
-        width: marker_width,
-        height: 16 / scale,
-      }
-      ctx.fillStyle = marker_color
-      ctx.beginPath()
-      ctx.roundRect(marker.x, marker.y, marker.width, marker.height, 3 / scale)
-      ctx.fill()
-      ctx.fillStyle = "#292013"
-      ctx.fillText(text, marker.x + 5 / scale, marker.y + 2 / scale)
-      marker_by_card.set(card, marker)
+      text = change_label === "Error" ? `Error ${change_number}` : String(change_number)
+      padding = 5 / scale
+      height = 16 / scale
+      radius = 3 / scale
     }
+
+    const marker = {
+      x: badge.x + badge.width + 8,
+      y: badge.y + (badge.height - height) / 2,
+      width: ctx.measureText(text).width + padding * 2,
+      height,
+    }
+    ctx.beginPath()
+    ctx.roundRect(marker.x, marker.y, marker.width, marker.height, radius)
+    ctx.fillStyle = marker_color
+    ctx.fill()
+    ctx.fillStyle = "#292013"
+    ctx.textBaseline = "middle"
+    ctx.fillText(text, marker.x + padding, marker.y + height / 2)
+    ctx.textBaseline = "top"
+    marker_by_card.set(card, marker)
   }
 
   const behavior = zoom<HTMLCanvasElement, unknown>()
