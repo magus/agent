@@ -25,7 +25,13 @@ fn capture(path: &Path) -> io::Result<()> {
     if save_key_passed {
         creations.check(simulator.clipboard()?);
     }
-    if !welcome_passed || !save_key_passed {
+    super::join_service::start(&home.0, &endpoint)?;
+    let join_passed = simulator.check(&["JoinWorkspaceTests/test_join_workspace"], &endpoint);
+    for column in super::JOIN_WORKSPACE {
+        collect_images(&simulator, path, column)?;
+    }
+
+    if !welcome_passed || !save_key_passed || !join_passed {
         return Err(io::Error::other("iPhone gallery UI checks failed"));
     }
     Ok(())

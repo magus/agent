@@ -13,6 +13,8 @@ mod gallery_index;
 mod iphone;
 #[path = "core/start_isolated_service.rs"]
 mod isolated_service;
+#[path = "screens/agent/join_workspace/join_service.rs"]
+mod join_service;
 #[path = "screens/agent/splash/welcome_service.rs"]
 mod welcome_service;
 
@@ -29,11 +31,45 @@ const SAVE_KEY: Column = &[
     ("agent/save_key/created", "Create workspace success", ""),
     ("agent/save_key/failed", "Create workspace failed", ""),
 ];
+const JOIN_WORKSPACE: &[Column] = &[
+    &[
+        ("agent/join_workspace/initial", "Invite link input", ""),
+        ("agent/join_workspace/key_input", "Secret key input", ""),
+        (
+            "agent/join_workspace/unavailable",
+            "Invite lookup failed",
+            "",
+        ),
+    ],
+    &[
+        (
+            "agent/join_workspace/invite_partial",
+            "Partial invite link",
+            "",
+        ),
+        ("agent/join_workspace/key_partial", "Partial secret key", ""),
+        (
+            "agent/join_workspace/key_unavailable",
+            "Secret key lookup failed",
+            "",
+        ),
+    ],
+    &[
+        ("agent/join_workspace/invite", "Invite workspace", ""),
+        ("agent/join_workspace/key", "Secret key workspace", ""),
+    ],
+    &[
+        ("agent/join_workspace/failed", "Request access failed", ""),
+        ("agent/join_workspace/key_failed", "Link device failed", ""),
+    ],
+];
+
 const SECTIONS: &[(&str, &[Flow])] = &[(
     "Agent",
     &[
         ("splash", "Welcome", &[WELCOME]),
         ("save_key", "Secret key", &[SAVE_KEY]),
+        ("join_workspace", "Join workspace", JOIN_WORKSPACE),
     ],
 )];
 
@@ -42,7 +78,10 @@ fn check_entry_captures(
     capture: impl FnOnce(&Path) -> io::Result<()> + std::panic::UnwindSafe,
 ) -> io::Result<()> {
     let directory = gallery_index::output_dir();
-    let states = WELCOME.iter().chain(SAVE_KEY);
+    let states = WELCOME
+        .iter()
+        .chain(SAVE_KEY)
+        .chain(JOIN_WORKSPACE.iter().flat_map(|column| column.iter()));
     for (path, _, _) in states.clone() {
         let state_dir = directory.join(path);
         fs::create_dir_all(&state_dir)?;

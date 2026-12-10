@@ -22,19 +22,19 @@ Count each app destination once, including a dedicated picker or form presented 
 Each row below names one screen. Dialogs, system share sheets, and changes within a screen
 are described in its row. The names are working titles.
 
-| #   | Destination        | Status    | Contents and exits                                                                                                                                                                                                                    |
-| --- | ------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Welcome            | Approved  | Show the Agent icon and name above Create workspace → 2 and Join workspace → 3. If startup fails, show “Service unavailable” and Retry.                                                                                               |
-| 2   | Secret key         | Approved  | Acknowledge the key, then create the workspace.                                                                                                                                                                                       |
-| 3   | Join workspace     | To do     | Paste an invite and review its access. Request access → 5. A saved key links directly.                                                                                                                                                |
-| 4   | Workspace          | To do     | Tap the workspace name to switch → 5. Admins can open Settings → 6, Devices → 7, and Clients → 9. Other members see their device name, connection status, and Tool badge when granted.                                                |
-| 5   | Workspaces         | To do     | List memberships and pending requests. An approved request becomes a normal entry. Select → 4. The toolbar + opens Add workspace as an iPhone sheet or Mac dialog. Create → 2. Join → 3. Opens as a sheet when a workspace is active. |
-| 6   | Workspace settings | To do     | Edit the name inline. Replace the secret key → 4. Close → 4.                                                                                                                                                                          |
-| 7   | Devices            | To do     | Review incoming requests first. Below, edit device names and access in place. Invite → 3 on the recipient.                                                                                                                            |
-| 8   | Settings           | To do     | Open from the Mac menu bar via Agent → Settings. Close to return to the previous view. Includes Open at login and Computer Use permissions.                                                                                           |
-| 9   | Clients            | To do     | List clients and their pairing status or last seen time. New → 10. Select → 11.                                                                                                                                                       |
-| 10  | New client         | To do     | Name the client. Select any devices it can use, or leave the selection empty. Create → 11.                                                                                                                                            |
-| 11  | Client details     | To do     | Sheet over Clients. Copy the command or review pairing. Confirm deletion only for a paired CLI. Close or delete → 9.                                                                                                                  |
+| #   | Destination        | Status   | Contents and exits                                                                                                                                                                                                                    |
+| --- | ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Welcome            | Approved | Show the Agent icon and name above Create workspace → 2 and Join workspace → 3. If startup fails, show “Service unavailable” and Retry.                                                                                               |
+| 2   | Secret key         | Approved | Acknowledge the key, then create the workspace.                                                                                                                                                                                       |
+| 3   | Join workspace     | Approved | Open the Join sheet, paste an invite, and review its access. Request access → 5. A saved key links directly.                                                                                                                          |
+| 4   | Workspace          | To do    | Tap the workspace name to switch → 5. Admins can open Settings → 6, Devices → 7, and Clients → 9. Other members see their device name, connection status, and Tool badge when granted.                                                |
+| 5   | Workspaces         | To do    | List memberships and pending requests. An approved request becomes a normal entry. Select → 4. The toolbar + opens Add workspace as an iPhone sheet or Mac dialog. Create → 2. Join → 3. Opens as a sheet when a workspace is active. |
+| 6   | Workspace settings | To do    | Edit the name inline. Replace the secret key → 4. Close → 4.                                                                                                                                                                          |
+| 7   | Devices            | To do    | Review incoming requests first. Below, edit device names and access in place. Invite → 3 on the recipient.                                                                                                                            |
+| 8   | Settings           | To do    | Open from the Mac menu bar via Agent → Settings. Close to return to the previous view. Includes Open at login and Computer Use permissions.                                                                                           |
+| 9   | Clients            | To do    | List clients and their pairing status or last seen time. New → 10. Select → 11.                                                                                                                                                       |
+| 10  | New client         | To do    | Name the client. Select any devices it can use, or leave the selection empty. Create → 11.                                                                                                                                            |
+| 11  | Client details     | To do    | Sheet over Clients. Copy the command or review pairing. Confirm deletion only for a paired CLI. Close or delete → 9.                                                                                                                  |
 
 **New workspace creation.** Choosing **Create workspace** opens **Secret key** with a proposed secret key.
 Place a copy icon beside the key. Below it, explain that anyone with the key can grant Admin access
@@ -55,7 +55,7 @@ An unnamed workspace gets a default name made from an adjective and a noun.
 Each link identifies one invite. The service must store its workspace and
 roles, derive access from that record at enrollment, and reject recipient-supplied grants.
 Changing the selection produces a separate link. On receipt, show the granted roles as read-only
-badges. An invite that grants Tool must be opened on a Mac. The recipient still requests access
+badges. The recipient still requests access
 and an Admin approves the device. The secret-key recovery path is independent of invites.
 
 The replacement dialog shows the proposed key with a copy icon. Replace key activates it
@@ -156,8 +156,8 @@ with a reference that solves the same problem:
 
 ## Client records
 
-Approve a workspace device with the access its platform supports. An Admin can later disable
-Admin or Tool independently. iPhone supports Admin only. Pairing a client does not enroll
+Approve a workspace device with the access on its invite. An Admin can later disable
+Admin or Tool independently. Pairing a client does not enroll
 the caller as a device.
 
 “Unpaired” means the entry has no active request or paired CLI. “Pairing” means a CLI is

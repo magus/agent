@@ -46,25 +46,40 @@ unsafe extern "C" fn agent_string_free(value: *mut c_char) {
 }
 
 fn dispatch(request: Request) -> io::Result<Value> {
-    if let Request::WorkspaceMemberships { name } = request {
-        return crate::devices::workspace_service_request(
-            name,
-            json!({"workspace_action": "memberships"}),
-        );
-    }
+    use crate::devices::workspace_service_request;
 
-    if let Request::CreateWorkspace {
-        name,
-        workspace_id,
-        recovery_verifier,
-    } = request
-    {
-        let create = json!({
-            "workspace_action": "create",
-            "workspace_id": workspace_id,
-            "recovery_verifier": recovery_verifier,
-        });
-        return crate::devices::workspace_service_request(name, create);
+    match request {
+        Request::WorkspaceMemberships { name } => {
+            return workspace_service_request(name, json!({"workspace_action": "memberships"}));
+        }
+        Request::CreateWorkspace {
+            name,
+            workspace_id,
+            recovery_verifier,
+        } => {
+            let create = json!({"workspace_action":"create", "workspace_id":workspace_id, "recovery_verifier":recovery_verifier});
+            return workspace_service_request(name, create);
+        }
+        Request::PreviewInvite { name, invite_id } => {
+            let preview = json!({"workspace_action":"preview_invite", "invite_id":invite_id});
+            return workspace_service_request(name, preview);
+        }
+        Request::PreviewRecovery {
+            name,
+            recovery_verifier,
+        } => {
+            let preview = json!({"workspace_action":"preview_recovery","recovery_verifier":recovery_verifier});
+            return workspace_service_request(name, preview);
+        }
+        Request::BeginLink { name, invite_id } => {
+            let begin = json!({"workspace_action":"begin_link","invite_id":invite_id});
+            return workspace_service_request(name, begin);
+        }
+        Request::LinkWorkspaceWithKey { name, secret_key } => {
+            let link = json!({"workspace_action":"link_with_key","secret_key":secret_key,"access":{"admin":true,"tool":false}});
+            return workspace_service_request(name, link);
+        }
+        _ => {}
     }
 
     if let Request::Initialize { directory, name } = request {
@@ -286,13 +301,33 @@ fn dispatch(request: Request) -> io::Result<Value> {
         },
         Request::Initialize { .. }
         | Request::WorkspaceMemberships { .. }
-        | Request::CreateWorkspace { .. } => unreachable!(),
+        | Request::CreateWorkspace { .. }
+        | Request::PreviewInvite { .. }
+        | Request::PreviewRecovery { .. }
+        | Request::BeginLink { .. }
+        | Request::LinkWorkspaceWithKey { .. } => unreachable!(),
     }
 }
 
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 enum Request {
+    PreviewInvite {
+        name: String,
+        invite_id: String,
+    },
+    PreviewRecovery {
+        name: String,
+        recovery_verifier: String,
+    },
+    BeginLink {
+        name: String,
+        invite_id: String,
+    },
+    LinkWorkspaceWithKey {
+        name: String,
+        secret_key: String,
+    },
     CreateWorkspace {
         name: String,
         workspace_id: String,

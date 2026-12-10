@@ -1,7 +1,7 @@
 use super::central_service::CentralService;
 use super::chatgpt::ChatGptClient;
 use super::service_store::{ServiceStore, save_json};
-use super::workspace_registry::{DeviceAccess, Workspace, WorkspaceRegistry};
+use super::workspace_registry::{DeviceAccess, Workspace, WorkspaceInvite, WorkspaceRegistry};
 use crate::devices::{DeviceService, ToolConnection};
 use crate::protocol::Endpoint;
 use crate::protocol::Target;
@@ -159,59 +159,100 @@ impl WorkspaceService {
                 })?;
                 Ok(json!({"rotated":true}))
             }
-            WorkspaceRequest::BeginLink {
+            WorkspaceRequest::CreateInvite {
                 workspace_id,
                 access,
-            } => {
-                let workspace_id = canonical_id(&workspace_id)?;
-                access.validate()?;
-                self.update(|registry| {
-                    let links = &mut registry.link_by_id;
-                    links.retain(|_, link| link.valid());
-                    let already_linked = registry
-                        .workspace_by_id
-                        .get(&workspace_id)
-                        .and_then(|workspace| workspace.access_by_device.get(&sender.id))
-                        .is_some_and(|grant| {
-                            (!access.admin || grant.admin) && (!access.tool || grant.tool)
-                        });
-                    if already_linked {
-                        return Ok(json!({"status":"approved"}));
-                    }
-                    if let Some((id, link)) = links.iter().find(|(_, link)| {
-                        link.workspace_id == workspace_id
-                            && link.requester.id == sender.id
-                            && link.access == access
-                            && link.decision.is_none()
-                    }) {
-                        return Ok(json!({"request_id":id,"expires_at":link.expiry_timestamp()}));
-                    }
-                    links.retain(|_, link| {
-                        link.workspace_id != workspace_id || link.requester.id != sender.id
-                    });
-                    if links
-                        .values()
-                        .filter(|link| link.decision.is_none())
-                        .count()
-                        >= 512
-                    {
-                        return Err(io::Error::other(
-                            "Too many pending requests. Try again later.",
-                        ));
-                    }
-                    let id = uuid::Uuid::new_v4().to_string();
-                    let link = PendingLink {
+            } => self.update(|registry| {
+                registry.admin_workspace_mut(&workspace_id, &sender.id)?;
+                if let Some((id, _)) = registry.invite_by_id.iter().find(|(_, invite)| {
+                    invite.workspace_id == workspace_id && invite.access == access
+                }) {
+                    return Ok(json!({"invite_id": id}));
+                }
+
+                let id = uuid::Uuid::new_v4().to_string();
+                registry.invite_by_id.insert(
+                    id.clone(),
+                    WorkspaceInvite {
                         workspace_id,
-                        requester: sender,
                         access,
-                        decision: None,
-                        created: std::time::SystemTime::now(),
-                    };
-                    let expires_at = link.expiry_timestamp();
-                    links.insert(id.clone(), link);
-                    Ok(json!({"request_id":id,"expires_at":expires_at}))
-                })
+                    },
+                );
+                Ok(json!({"invite_id": id}))
+            }),
+            WorkspaceRequest::PreviewInvite { invite_id } => {
+                let registry = self.registry.read().unwrap();
+                let preview = registry.invite_by_id.get(&invite_id).and_then(|invite| {
+                    let workspace = registry.workspace_by_id.get(&invite.workspace_id)?;
+                    Some(workspace.join_preview(&invite.access))
+                });
+                Ok(json!({"workspace": preview}))
             }
+            WorkspaceRequest::PreviewRecovery { recovery_verifier } => {
+                validate_verifier(&recovery_verifier)?;
+                let registry = self.registry.read().unwrap();
+                let preview = registry
+                    .workspace_by_id
+                    .values()
+                    .find(|workspace| workspace.recovery_verifier == recovery_verifier)
+                    .map(|workspace| {
+                        workspace.join_preview(&DeviceAccess {
+                            admin: true,
+                            tool: false,
+                        })
+                    });
+                Ok(json!({"workspace": preview}))
+            }
+            WorkspaceRequest::BeginLink { invite_id } => self.update(|registry| {
+                let invite = registry.invite_by_id.get(&invite_id).ok_or_else(denied)?;
+                let workspace_id = invite.workspace_id.clone();
+                let access = invite.access.clone();
+
+                let links = &mut registry.link_by_id;
+                links.retain(|_, link| link.valid());
+                let already_linked = registry
+                    .workspace_by_id
+                    .get(&workspace_id)
+                    .and_then(|workspace| workspace.access_by_device.get(&sender.id))
+                    .is_some_and(|grant| {
+                        (!access.admin || grant.admin) && (!access.tool || grant.tool)
+                    });
+                if already_linked {
+                    return Ok(json!({"status":"approved"}));
+                }
+                if let Some((id, link)) = links.iter().find(|(_, link)| {
+                    link.workspace_id == workspace_id
+                        && link.requester.id == sender.id
+                        && link.access == access
+                        && link.decision.is_none()
+                }) {
+                    return Ok(json!({"request_id":id,"expires_at":link.expiry_timestamp()}));
+                }
+                links.retain(|_, link| {
+                    link.workspace_id != workspace_id || link.requester.id != sender.id
+                });
+                if links
+                    .values()
+                    .filter(|link| link.decision.is_none())
+                    .count()
+                    >= 512
+                {
+                    return Err(io::Error::other(
+                        "Too many pending requests. Try again later.",
+                    ));
+                }
+                let id = uuid::Uuid::new_v4().to_string();
+                let link = PendingLink {
+                    workspace_id,
+                    requester: sender,
+                    access,
+                    decision: None,
+                    created: std::time::SystemTime::now(),
+                };
+                let expires_at = link.expiry_timestamp();
+                links.insert(id.clone(), link);
+                Ok(json!({"request_id":id,"expires_at":expires_at}))
+            }),
             WorkspaceRequest::CancelLink {
                 workspace_id,
                 request_id,
@@ -532,6 +573,10 @@ impl WorkspaceRegistry {
 }
 
 impl Workspace {
+    fn join_preview(&self, access: &DeviceAccess) -> Value {
+        json!({"name": self.name, "admin": access.admin, "tool": access.tool})
+    }
+
     fn grant_access(&mut self, device: &Target, access: &DeviceAccess) {
         let grant = self.access_by_device.entry(device.id.clone()).or_default();
         grant.admin |= access.admin;
@@ -584,9 +629,18 @@ enum WorkspaceRequest {
     LinkStatus {
         workspace_id: String,
     },
-    BeginLink {
+    CreateInvite {
         workspace_id: String,
         access: DeviceAccess,
+    },
+    PreviewInvite {
+        invite_id: String,
+    },
+    PreviewRecovery {
+        recovery_verifier: String,
+    },
+    BeginLink {
+        invite_id: String,
     },
     CancelLink {
         workspace_id: String,
@@ -763,6 +817,62 @@ mod tests {
 mod link_tests {
     use super::*;
 
+    fn begin_invite(
+        service: &WorkspaceService,
+        admin: &Target,
+        workspace: &str,
+        access: Value,
+    ) -> Value {
+        let create =
+            json!({"workspace_action":"create_invite","workspace_id":workspace,"access":access});
+        let invite = service.handle(admin.clone(), create).unwrap();
+        json!({"workspace_action":"begin_link","invite_id":invite["invite_id"]})
+    }
+
+    #[test]
+    fn preview_does_not_enroll_and_an_invite_can_grant_neither_role() {
+        let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        fs::create_dir(&directory).unwrap();
+        let devices = crate::devices::device_with_kind("preview service", false);
+        let service = WorkspaceService::load(directory.clone(), devices).unwrap();
+        let admin = Target {
+            id: "owner".into(),
+            name: "Studio Mac".into(),
+        };
+        let guest = Target {
+            id: "guest".into(),
+            name: "Guest".into(),
+        };
+        let workspace = uuid::Uuid::new_v4().to_string();
+        let verifier = format!("{:x}", Sha256::digest(b"test recovery key"));
+        service.handle(admin.clone(), json!({
+            "workspace_action":"create","workspace_id":workspace,"recovery_verifier":verifier
+        })).unwrap();
+
+        let access = json!({"admin":false,"tool":false});
+        let mint =
+            json!({"workspace_action":"create_invite","workspace_id":workspace,"access":access});
+        assert!(service.handle(guest.clone(), mint).is_err());
+        let begin = begin_invite(&service, &admin, &workspace, access.clone());
+
+        let registry_file = directory.join("workspaces.json");
+        let original = fs::read(&registry_file).unwrap();
+        let preview = json!({"workspace_action":"preview_recovery","recovery_verifier":verifier});
+        let reply = service.handle(guest.clone(), preview).unwrap();
+        assert_eq!(reply["workspace"]["admin"], true);
+        assert_eq!(reply["workspace"]["tool"], false);
+        let unknown = json!({"workspace_action":"preview_invite","invite_id":workspace});
+        assert!(service.handle(guest.clone(), unknown).unwrap()["workspace"].is_null());
+        assert_eq!(fs::read(&registry_file).unwrap(), original);
+
+        let pending = service.handle(guest.clone(), begin.clone()).unwrap();
+        let decision = json!({"workspace_action":"decide_link","workspace_id":workspace,
+            "request_id":pending["request_id"],"approve":true});
+        service.handle(admin, decision).unwrap();
+        assert_eq!(service.handle(guest, begin).unwrap()["status"], "approved");
+        fs::remove_dir_all(directory).unwrap();
+    }
+
     #[test]
     fn two_admins_settle_one_request_and_the_secret_grants_only_requested_access() {
         let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
@@ -785,9 +895,23 @@ mod link_tests {
             .handle(bob.clone(), key_link(&key, true, false))
             .unwrap();
         let access = json!({"admin":false,"tool":true});
-        let begin =
-            json!({"workspace_action":"begin_link","workspace_id":workspace,"access":access});
-        let admin_request = json!({"workspace_action":"begin_link","workspace_id":workspace,"access":{"admin":true,"tool":false}});
+        let begin = begin_invite(&service, &alice, &workspace, access.clone());
+        let admin_request = begin_invite(
+            &service,
+            &alice,
+            &workspace,
+            json!({"admin":true,"tool":false}),
+        );
+        let preview_request =
+            json!({"workspace_action":"preview_invite","invite_id":begin["invite_id"]});
+        let preview = service.handle(guest.clone(), preview_request).unwrap();
+        assert_eq!(preview["workspace"]["tool"], true);
+        assert_eq!(preview["workspace"]["admin"], false);
+
+        let mut modified = begin.clone();
+        modified["access"] = json!({"admin":true,"tool":true});
+        assert!(service.handle(guest.clone(), modified).is_err());
+
         assert_eq!(
             service.handle(bob.clone(), admin_request).unwrap(),
             json!({"status":"approved"})
@@ -902,10 +1026,12 @@ mod link_tests {
             let request = service
                 .handle(
                     requester.clone(),
-                    json!({
-                        "workspace_action":"begin_link","workspace_id":workspace,
-                        "access":{"admin":true,"tool":false}
-                    }),
+                    begin_invite(
+                        &service,
+                        &admin,
+                        &workspace,
+                        json!({"admin":true,"tool":false}),
+                    ),
                 )
                 .unwrap();
             let id = request["request_id"].as_str().unwrap();
@@ -964,7 +1090,7 @@ mod link_tests {
 
         let link = |requester: &Target, approver: &Target, tool: bool| {
             let access = json!({"admin":true,"tool":tool});
-            let begin = json!({"workspace_action":"begin_link","workspace_id":id,"access":access});
+            let begin = begin_invite(&service, approver, &id, access.clone());
             let pending = service.handle(requester.clone(), begin).unwrap();
             let review = json!({"workspace_action":"pending_links","workspace_id":id});
             let preview = service.handle(approver.clone(), review).unwrap();

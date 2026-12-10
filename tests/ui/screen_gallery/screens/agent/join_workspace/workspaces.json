@@ -1,0 +1,31 @@
+{
+  "migrated_workspace_id": null,
+  "workspace_by_id": {
+    "00000000-0000-4000-8000-000000000010": {
+      "name": "Studio",
+      "recovery_verifier": "b6c1708833d8bee7976bafb21673f965cdba620fb3c82505ed38fce6b984ffbf",
+      "access_by_device": {
+        "owner": {
+          "admin": true,
+          "tool": false
+        }
+      }
+    }
+  },
+  "invite_by_id": {
+    "00000000-0000-4000-8000-000000000001": {
+      "workspace_id": "00000000-0000-4000-8000-000000000010",
+      "access": {
+        "admin": false,
+        "tool": false
+      }
+    },
+    "00000000-0000-4000-8000-000000000002": {
+      "workspace_id": "00000000-0000-4000-8000-000000000010",
+      "access": {
+        "admin": false,
+        "tool": true
+      }
+    }
+  }
+}

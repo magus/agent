@@ -97,13 +97,15 @@ fn enrolled_devices_retain_only_their_workspace_access_after_reload() {
     let target = device_with_kind("tool-only Mac", true);
     let target_id = target.local_target().id;
     let tool_only = json!({"admin":false,"tool":true});
+    let begin_invite = |access: &Value| {
+        let create =
+            json!({"workspace_action":"create_invite","workspace_id":first,"access":access});
+        let invite = alice.configured_workspace_call(&host, create).unwrap();
+        json!({"workspace_action":"begin_link","invite_id":invite["invite_id"]})
+    };
+
     let pending = target
-        .configured_workspace_call(
-            &host,
-            json!({
-                "workspace_action":"begin_link","workspace_id":first,"access":tool_only
-            }),
-        )
+        .configured_workspace_call(&host, begin_invite(&tool_only))
         .unwrap();
     alice
         .configured_workspace_call(
@@ -194,12 +196,7 @@ fn enrolled_devices_retain_only_their_workspace_access_after_reload() {
 
         let grants = json!({"admin":true,"tool":false});
         let pending = replacement
-            .configured_workspace_call(
-                &host,
-                json!({
-                    "workspace_action":"begin_link","workspace_id":first,"access":grants
-                }),
-            )
+            .configured_workspace_call(&host, begin_invite(&grants))
             .unwrap();
         let approve = json!({"workspace_action":"decide_link","workspace_id":first,
             "request_id":pending["request_id"],"approve":true});

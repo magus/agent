@@ -8,8 +8,16 @@ use std::path::Path;
 pub(super) struct WorkspaceRegistry {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub link_by_id: BTreeMap<String, super::workspace_service::PendingLink>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub invite_by_id: BTreeMap<String, WorkspaceInvite>,
     pub migrated_workspace_id: Option<String>,
     pub workspace_by_id: BTreeMap<String, Workspace>,
+}
+
+#[derive(Clone, Default, Deserialize, Serialize, PartialEq)]
+pub(super) struct WorkspaceInvite {
+    pub workspace_id: String,
+    pub access: DeviceAccess,
 }
 
 #[derive(Clone, Default, Deserialize, Serialize, PartialEq)]

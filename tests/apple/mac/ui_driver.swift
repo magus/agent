@@ -29,6 +29,8 @@ struct UIDriver {
             try await capture_screen(to: directory.appendingPathComponent("initial/macos.png"))
         case "save-key":
             try await check_save_key(in: URL(fileURLWithPath: CommandLine.arguments[3]))
+        case "join-workspace":
+            try await check_join_workspace(in: URL(fileURLWithPath: CommandLine.arguments[3]))
         case "legacy-link":
             let event = NSAppleEventDescriptor(
                 eventClass: AEEventClass(kInternetEventClass),
@@ -56,9 +58,6 @@ func assert_welcome() {
     for name in ["Create workspace", "Join workspace"] {
         let button = wait_for(name) { role($0) == "AXButton" && labels($0).contains(name) }
         guard attribute(button, kAXEnabledAttribute) as? Bool == true else { fail("\(name) is disabled") }
-        if name == "Join workspace" {
-            check(AXUIElementPerformAction(button, kAXPressAction as CFString), "press Join workspace")
-        }
     }
     guard !elements(window).contains(where: { labels($0).contains("Retry") }) else {
         fail("Retry remained visible after the service recovered")

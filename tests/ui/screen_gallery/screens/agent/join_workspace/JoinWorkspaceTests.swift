@@ -1,0 +1,120 @@
+import XCTest
+
+@MainActor
+final class JoinWorkspaceTests: ScreenCapture {
+    func test_join_workspace() throws {
+        let endpoint = try XCTUnwrap(ProcessInfo.processInfo.environment["AGENT_LOCAL_WORKSPACE_SERVICE"])
+        app.launchEnvironment["AGENT_LOCAL_WORKSPACE_SERVICE"] = endpoint
+        app.launch()
+
+        let join = app.buttons["Join workspace"]
+        XCTAssertTrue(join.waitForExistence(timeout: 15))
+        join.tap()
+        let request = app.buttons["Request access"]
+        XCTAssertFalse(request.isEnabled)
+        try save("agent/join_workspace", "initial")
+
+        let prefix = "agent://workspace/invite/00000000-0000-4000-8000-00000000000"
+        let field = app.textFields["Invite link"]
+        field.tap()
+        field.typeText("agent://workspace/invite/0000")
+        XCTAssertFalse(app.staticTexts["Invalid invite link"].exists)
+        XCTAssertFalse(request.isEnabled)
+
+        let title_y = app.staticTexts["Join workspace"].frame.minY
+        XCTAssertGreaterThan(title_y, app.frame.height * 0.2)
+        try save("agent/join_workspace", "invite_partial")
+
+        app.open(try XCTUnwrap(URL(string: prefix + "2")))
+        let lookup_failure = app.buttons["Failed to load workspace"]
+        XCTAssertTrue(lookup_failure.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Retry"].exists)
+        XCTAssertFalse(request.isEnabled)
+        let toast_y = lookup_failure.frame.midY
+        XCTAssertLessThan(toast_y, app.frame.height * 0.15)
+        try save("agent/join_workspace", "unavailable")
+        lookup_failure.tap()
+        XCTAssertTrue(lookup_failure.waitForNonExistence(timeout: 2))
+
+        app.open(try XCTUnwrap(URL(string: prefix + "2")))
+        XCTAssertTrue(app.staticTexts["Tool"].waitForExistence(timeout: 5))
+        XCTAssertTrue(request.isEnabled)
+        XCTAssertFalse(field.exists)
+
+        XCTAssertFalse(app.buttons["Change invite link"].exists)
+        XCTAssertFalse(app.buttons["Use a secret key"].exists)
+        let title = app.staticTexts["Join Studio"]
+        let grip = title.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 100, dy: -16))
+        let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))
+        grip.press(forDuration: 0.1, thenDragTo: bottom)
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(join.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        join.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertFalse(request.isEnabled)
+        field.tap()
+        field.typeText(prefix + "1")
+        XCTAssertTrue(app.staticTexts["Join Studio"].waitForExistence(timeout: 5))
+        XCTAssertFalse(field.exists)
+        XCTAssertTrue(request.isEnabled)
+        XCTAssertFalse(app.staticTexts["Access"].exists)
+        XCTAssertTrue(app.staticTexts["A workspace admin needs to approve your request."].exists)
+        try save("agent/join_workspace", "invite")
+        request.tap()
+        let failed = app.buttons["Failed to request access"]
+        XCTAssertTrue(failed.waitForExistence(timeout: 5))
+        XCTAssertEqual(failed.frame.midY, toast_y, accuracy: 2)
+        try save("agent/join_workspace", "failed")
+        failed.tap()
+        request.tap()
+        XCTAssertTrue(join.waitForExistence(timeout: 5))
+        XCTAssertFalse(request.exists)
+        join.tap()
+        app.buttons["Use a secret key"].tap()
+        let key = app.secureTextFields["Secret key"]
+        XCTAssertTrue(key.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Link device"].isEnabled)
+        let resting_key_y = key.frame.minY
+        try save("agent/join_workspace", "key_input")
+        key.tap()
+        let partial_key = "JoinGallery"
+        key.typeText(partial_key + "\n")
+        XCTAssertEqual((key.value as? String)?.count, partial_key.count)
+        XCTAssertFalse(app.buttons["Link device"].isEnabled)
+        try save("agent/join_workspace", "key_partial")
+        app.buttons["Use an invite"].tap()
+        app.buttons["Use a secret key"].tap()
+        key.tap()
+        key.typeText("JoinGalleryFixtureOnly")
+        XCTAssertTrue(lookup_failure.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 2))
+        let sheet_settled = NSPredicate { _, _ in abs(key.frame.minY - resting_key_y) <= 2 }
+        let settled = XCTNSPredicateExpectation(predicate: sheet_settled, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 2), .completed)
+        try save("agent/join_workspace", "key_unavailable")
+        app.buttons["Use an invite"].tap()
+        app.buttons["Use a secret key"].tap()
+        key.tap()
+        key.typeText("JoinGalleryFixtureOnly")
+        let link = app.buttons["Link device"]
+        XCTAssertTrue(link.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertFalse(key.exists)
+        XCTAssertFalse(app.buttons["Change secret key"].exists)
+        XCTAssertFalse(app.buttons["Use an invite"].exists)
+        XCTAssertTrue(app.staticTexts["Admin"].exists)
+        XCTAssertFalse(app.staticTexts["Tool"].exists)
+        XCTAssertTrue(app.staticTexts["This device can join without approval."].exists)
+        try save("agent/join_workspace", "key")
+        link.tap()
+        let link_failure = app.buttons["Failed to link device"]
+        XCTAssertTrue(link_failure.waitForExistence(timeout: 5))
+        XCTAssertEqual(link_failure.frame.midY, toast_y, accuracy: 2)
+        XCTAssertTrue(link.isEnabled)
+        try save("agent/join_workspace", "key_failed")
+
+        link_failure.tap()
+        link.tap()
+        XCTAssertTrue(join.waitForExistence(timeout: 5))
+        XCTAssertFalse(link.exists)
+    }
+}

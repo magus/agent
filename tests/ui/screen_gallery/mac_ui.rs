@@ -35,5 +35,13 @@ fn capture(path: &Path) -> io::Result<()> {
         &["save-key", path.join("agent/save_key").to_str().unwrap()],
     )?;
     creations.check(std::process::Command::new("/usr/bin/pbpaste").output()?);
+    super::join_service::start(&home.0, &endpoint)?;
+    mac::Mac::launch(&home)?.check_and_quit(
+        &driver,
+        &[
+            "join-workspace",
+            path.join("agent/join_workspace").to_str().unwrap(),
+        ],
+    )?;
     welcome.and(legacy)
 }
