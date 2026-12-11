@@ -6,13 +6,26 @@ func capture_screen(to path: URL) async throws {
     let gallery_size = CGSize(width: 1000, height: 740)
     let window = try await size_gallery_window(to: gallery_size)
     check(AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue), "activate Agent")
-    // Let WindowServer draw the resized, active window before taking the screenshot.
-    try await Task.sleep(for: .milliseconds(1500))
+
+    // Sheets and toasts can enter the accessibility tree before they finish drawing.
+    let deadline = ContinuousClock.now + .seconds(5)
+    var previous: Data?
+    repeat {
+        try await Task.sleep(for: .milliseconds(200))
+        let pixels = try capture_frame(window: window, size: gallery_size, path: path)
+        if pixels == previous { return }
+        previous = pixels
+    } while ContinuousClock.now < deadline
+    fail("Gallery window did not settle at " + path.path)
+}
+
+@MainActor
+private func capture_frame(window: AXUIElement, size: CGSize, path: URL) throws -> Data {
     guard attribute(app, kAXFrontmostAttribute) as? Bool == true,
           let focused_window = attribute(app, kAXFocusedWindowAttribute) else {
         fail("Agent must be frontmost with its window focused for the capture")
     }
-    guard let window_frame = frame(window), window_frame.size == gallery_size else {
+    guard let window_frame = frame(window), window_frame.size == size else {
         fail("Expected a full 1000 × 740 pt gallery window")
     }
     let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
@@ -48,10 +61,12 @@ func capture_screen(to path: URL) async throws {
         fail("screencapture exited \(capture.terminationStatus) for window \(id). CGPreflightScreenCaptureAccess() = \(permission)")
     }
     guard let bitmap = NSBitmapImageRep(data: try Data(contentsOf: path)),
-          bitmap.pixelsWide == Int(gallery_size.width) * 2,
-          bitmap.pixelsHigh == Int(gallery_size.height) * 2 else {
+          bitmap.pixelsWide == Int(size.width) * 2,
+          bitmap.pixelsHigh == Int(size.height) * 2 else {
         fail("Expected the full window at 2× (2000 × 1480 pixels)")
     }
+    guard let pixels = bitmap.cgImage?.dataProvider?.data else { fail("Missing captured pixels") }
+    return pixels as Data
 }
 
 @MainActor
@@ -60,6 +75,11 @@ private func size_gallery_window(to size: CGSize) async throws -> AXUIElement {
     let main = list.first { attribute($0, kAXMainAttribute) as? Bool == true }
     guard let window = main ?? list.first else { fail("Missing Agent window") }
     if frame(window)?.size == size { return window }
+
+    // macOS constrains the new size to the space beside the current window origin.
+    var origin = CGPoint(x: 36, y: 48)
+    let position = AXValueCreate(.cgPoint, &origin)!
+    check(AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, position), "position gallery window")
 
     var requested_size = size
     let value = AXValueCreate(.cgSize, &requested_size)!

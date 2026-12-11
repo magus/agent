@@ -8,20 +8,20 @@ final class SaveKeyTests: ScreenCapture {
         app.launch()
 
         let create = app.buttons["Create workspace"]
-        XCTAssertTrue(create.waitForExistence(timeout: 15))
+        XCTAssertTrue(create.appears(within: 15))
         create.tap()
         let key = app.staticTexts["workspace-secret-key"]
         let discarded = try XCTUnwrap(key.value as? String)
         let bar = app.navigationBars["Secret key"]
         bar.buttons["Back"].tap()
-        XCTAssertTrue(create.waitForExistence(timeout: 3))
+        XCTAssertTrue(create.appears(within: 3))
         create.tap()
 
         let swiped = try XCTUnwrap(key.value as? String)
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.50))
         let destination = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.50))
         edge.press(forDuration: 0.05, thenDragTo: destination)
-        XCTAssertTrue(create.waitForExistence(timeout: 3))
+        XCTAssertTrue(create.appears(within: 3))
         create.tap()
 
         let confirm = app.buttons["I saved my key"]
@@ -36,21 +36,21 @@ final class SaveKeyTests: ScreenCapture {
 
         app.buttons["Copy secret key"].tap()
         XCTAssertTrue(app.buttons["Secret key copied"].exists)
-        XCTAssertTrue(app.buttons["Copy secret key"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Copy secret key"].appears(within: 5))
 
         confirm.tap()
-        XCTAssertTrue(create.waitForExistence(timeout: 3))
+        XCTAssertTrue(create.appears(within: 3))
         try capture("ready", key: key)
         create.tap()
         let failure = app.buttons["Failed to create workspace"]
-        XCTAssertTrue(failure.waitForExistence(timeout: 10))
+        XCTAssertTrue(failure.appears(within: 10))
         XCTAssertEqual(key.value as? String, saved)
         try capture("failed", key: key)
         let back = bar.buttons["Back"]
         XCTAssertTrue(back.isHittable)
         XCTAssertEqual(failure.frame.midY, back.frame.midY, accuracy: 1)
         failure.tap()
-        XCTAssertTrue(bar.staticTexts["Secret key"].waitForExistence(timeout: 3))
+        XCTAssertTrue(bar.staticTexts["Secret key"].appears(within: 3))
         create.tap()
 
         let confirmation = app.buttons["Workspace created"]
@@ -59,7 +59,7 @@ final class SaveKeyTests: ScreenCapture {
         try save("agent/save_key", "created")
 
         confirmation.swipeUp()
-        XCTAssertTrue(confirmation.waitForNonExistence(timeout: 2))
+        XCTAssertTrue(confirmation.disappears(within: 2))
         XCTAssertTrue(create.isHittable)
     }
 

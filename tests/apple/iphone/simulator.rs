@@ -10,12 +10,15 @@ fn simctl() -> Command {
 pub(super) struct Simulator {
     id: String,
     registration: Option<std::path::PathBuf>,
+    result_directory: std::path::PathBuf,
 }
 
 impl Drop for Simulator {
     fn drop(&mut self) {
+        let start = Instant::now();
         let result = simctl().args(["delete", &self.id]).status();
         if result.is_ok_and(|status| status.success()) {
+            eprintln!("Deleted test simulator in {:.2?}", start.elapsed());
             if let Some(path) = &self.registration {
                 let _ = std::fs::remove_file(path);
             }
@@ -27,17 +30,17 @@ impl Drop for Simulator {
 }
 
 impl Simulator {
-    pub(super) fn new() -> Self {
-        if std::env::var("AGENT_TEST_LOCAL_SIMULATOR").as_deref() != Ok("1") {
-            super::test_build::require_tests_desktop();
-        }
-
+    pub(super) fn new(gallery: &std::path::Path) -> Self {
         let start = Instant::now();
         let template = test_template();
         let id = simctl_output(&["clone", &template, "Agent UI tests"]);
         let registration = std::env::var_os("AGENT_TEST_SIMULATOR_DIR")
             .map(|dir| std::path::PathBuf::from(dir).join(&id));
-        let simulator = Simulator { id, registration };
+        let simulator = Simulator {
+            id,
+            registration,
+            result_directory: gallery.with_file_name("iphone-results"),
+        };
         if let Some(path) = &simulator.registration {
             std::fs::write(path, []).expect("register disposable simulator before boot");
         }
@@ -127,12 +130,39 @@ impl Simulator {
         Ok(())
     }
 
-    pub(super) fn check(&self, test_list: &[&str], endpoint: &std::path::Path) -> bool {
+    pub(super) fn build_ui_tests() -> std::io::Result<()> {
+        let start = Instant::now();
+        let status = Command::new("xcodebuild")
+            .args([
+                "build-for-testing",
+                "-project",
+                "tests/ui/UITests.xcodeproj",
+                "-scheme",
+                "UITests",
+                "-destination",
+                "generic/platform=iOS Simulator",
+                "-derivedDataPath",
+                ".build/UITests",
+            ])
+            .status()?;
+        if !status.success() {
+            return Err(std::io::Error::other("Could not build iPhone UI tests"));
+        }
+        eprintln!("XCTest bundle ready in {:.2?}", start.elapsed());
+        Ok(())
+    }
+
+    pub(super) fn check(&self, test: &str, endpoint: &std::path::Path) -> bool {
+        std::fs::create_dir_all(&self.result_directory).expect("create XCTest result directory");
+        let name = test.replace('/', "-");
+        let bundle = self
+            .result_directory
+            .join(format!("{name}-{}.xcresult", self.id));
         let destination = format!("id={}", self.id);
         let result = Command::new("xcodebuild")
             .env("TEST_RUNNER_AGENT_LOCAL_WORKSPACE_SERVICE", endpoint)
             .args([
-                "test",
+                "test-without-building",
                 "-project",
                 "tests/ui/UITests.xcodeproj",
                 "-scheme",
@@ -144,11 +174,9 @@ impl Simulator {
                 "-derivedDataPath",
                 ".build/UITests",
             ])
-            .args(
-                test_list
-                    .iter()
-                    .map(|test| format!("-only-testing:UITests/{test}")),
-            )
+            .arg("-resultBundlePath")
+            .arg(bundle)
+            .arg(format!("-only-testing:UITests/{test}"))
             .status()
             .unwrap();
         result.success()

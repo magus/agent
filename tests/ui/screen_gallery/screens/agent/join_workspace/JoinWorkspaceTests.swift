@@ -8,7 +8,7 @@ final class JoinWorkspaceTests: ScreenCapture {
         app.launch()
 
         let join = app.buttons["Join workspace"]
-        XCTAssertTrue(join.waitForExistence(timeout: 15))
+        XCTAssertTrue(join.appears(within: 15))
         join.tap()
         let request = app.buttons["Request access"]
         XCTAssertFalse(request.isEnabled)
@@ -27,17 +27,17 @@ final class JoinWorkspaceTests: ScreenCapture {
 
         app.open(try XCTUnwrap(URL(string: prefix + "2")))
         let lookup_failure = app.buttons["Failed to load workspace"]
-        XCTAssertTrue(lookup_failure.waitForExistence(timeout: 5))
+        XCTAssertTrue(lookup_failure.appears(within: 5))
         XCTAssertFalse(app.buttons["Retry"].exists)
         XCTAssertFalse(request.isEnabled)
         let toast_y = lookup_failure.frame.midY
         XCTAssertLessThan(toast_y, app.frame.height * 0.15)
         try save("agent/join_workspace", "unavailable")
         lookup_failure.tap()
-        XCTAssertTrue(lookup_failure.waitForNonExistence(timeout: 2))
+        XCTAssertTrue(lookup_failure.disappears(within: 2))
 
         app.open(try XCTUnwrap(URL(string: prefix + "2")))
-        XCTAssertTrue(app.staticTexts["Tool"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Tool"].appears(within: 5))
         XCTAssertTrue(request.isEnabled)
         XCTAssertFalse(field.exists)
 
@@ -47,32 +47,32 @@ final class JoinWorkspaceTests: ScreenCapture {
         let grip = title.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 100, dy: -16))
         let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))
         grip.press(forDuration: 0.1, thenDragTo: bottom)
-        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(title.disappears(within: 5))
         XCTAssertTrue(join.wait(for: \.isHittable, toEqual: true, timeout: 5))
         join.tap()
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.appears(within: 5))
         XCTAssertFalse(request.isEnabled)
         field.tap()
         field.typeText(prefix + "1")
-        XCTAssertTrue(app.staticTexts["Join Studio"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Join Studio"].appears(within: 5))
         XCTAssertFalse(field.exists)
         XCTAssertTrue(request.isEnabled)
         XCTAssertFalse(app.staticTexts["Access"].exists)
         XCTAssertTrue(app.staticTexts["A workspace admin needs to approve your request."].exists)
-        try save("agent/join_workspace", "invite")
+        try save_join_preview("invite")
         request.tap()
         let failed = app.buttons["Failed to request access"]
-        XCTAssertTrue(failed.waitForExistence(timeout: 5))
+        XCTAssertTrue(failed.appears(within: 5))
         XCTAssertEqual(failed.frame.midY, toast_y, accuracy: 2)
         try save("agent/join_workspace", "failed")
         failed.tap()
         request.tap()
-        XCTAssertTrue(join.waitForExistence(timeout: 5))
+        XCTAssertTrue(join.appears(within: 5))
         XCTAssertFalse(request.exists)
         join.tap()
         app.buttons["Use a secret key"].tap()
         let key = app.secureTextFields["Secret key"]
-        XCTAssertTrue(key.waitForExistence(timeout: 5))
+        XCTAssertTrue(key.appears(within: 5))
         XCTAssertFalse(app.buttons["Link device"].isEnabled)
         let resting_key_y = key.frame.minY
         try save("agent/join_workspace", "key_input")
@@ -86,8 +86,8 @@ final class JoinWorkspaceTests: ScreenCapture {
         app.buttons["Use a secret key"].tap()
         key.tap()
         key.typeText("JoinGalleryFixtureOnly")
-        XCTAssertTrue(lookup_failure.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 2))
+        XCTAssertTrue(lookup_failure.appears(within: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.disappears(within: 2))
         let sheet_settled = NSPredicate { _, _ in abs(key.frame.minY - resting_key_y) <= 2 }
         let settled = XCTNSPredicateExpectation(predicate: sheet_settled, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 2), .completed)
@@ -104,17 +104,25 @@ final class JoinWorkspaceTests: ScreenCapture {
         XCTAssertTrue(app.staticTexts["Admin"].exists)
         XCTAssertFalse(app.staticTexts["Tool"].exists)
         XCTAssertTrue(app.staticTexts["This device can join without approval."].exists)
-        try save("agent/join_workspace", "key")
+        try save_join_preview("key")
         link.tap()
         let link_failure = app.buttons["Failed to link device"]
-        XCTAssertTrue(link_failure.waitForExistence(timeout: 5))
+        XCTAssertTrue(link_failure.appears(within: 5))
         XCTAssertEqual(link_failure.frame.midY, toast_y, accuracy: 2)
         XCTAssertTrue(link.isEnabled)
         try save("agent/join_workspace", "key_failed")
 
         link_failure.tap()
         link.tap()
-        XCTAssertTrue(join.waitForExistence(timeout: 5))
+        XCTAssertTrue(join.appears(within: 5))
         XCTAssertFalse(link.exists)
+    }
+
+    private func save_join_preview(_ state: String) throws {
+        // Both previews replace the active text field and dismiss the keyboard.
+        // Bring the settled sheet back to the foreground before capturing its edge.
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        try save("agent/join_workspace", state)
     }
 }

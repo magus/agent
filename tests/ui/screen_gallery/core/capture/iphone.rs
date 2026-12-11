@@ -7,31 +7,51 @@ fn workspace_entry() -> io::Result<()> {
 }
 
 fn capture(path: &Path) -> io::Result<()> {
-    let simulator = simulator::Simulator::new();
+    simulator::Simulator::build_ui_tests()?;
+    std::thread::scope(|scope| {
+        let join = scope.spawn(|| capture_join(path));
+        let creation = capture_creation(path);
+        creation.and(join.join().expect("Join workspace capture panicked"))
+    })
+}
+
+fn capture_creation(path: &Path) -> io::Result<()> {
+    let simulator = simulator::Simulator::new(path);
     simulator.set_gallery_appearance();
     let home = super::mac::Home::new()?;
     let endpoint = simulator.home("com.iamnoah.agent")?.join("service.json");
     super::welcome_service::start(&home.0, &endpoint)?;
 
     let retired_link = simulator.verify_retired_link();
-    let welcome_passed = simulator.check(&["Splash/test_splash"], &endpoint);
+    let welcome_passed = simulator.check("Splash/test_splash", &endpoint);
     let welcome_images = collect_images(&simulator, path, super::WELCOME);
 
     let creations = super::create_attempts::start(&home.0, &endpoint)?;
-    let save_key_passed = simulator.check(&["SaveKeyTests/test_save_key"], &endpoint);
+    let save_key_passed = simulator.check("SaveKeyTests/test_save_key", &endpoint);
     let save_key_images = collect_images(&simulator, path, super::SAVE_KEY);
 
     retired_link.and(welcome_images).and(save_key_images)?;
     if save_key_passed {
         creations.check(simulator.clipboard()?);
     }
+    if !welcome_passed || !save_key_passed {
+        return Err(io::Error::other("iPhone workspace creation checks failed"));
+    }
+    Ok(())
+}
+
+fn capture_join(path: &Path) -> io::Result<()> {
+    let simulator = simulator::Simulator::new(path);
+    simulator.set_gallery_appearance();
+    let home = super::mac::Home::new()?;
+    let endpoint = simulator.home("com.iamnoah.agent")?.join("service.json");
     super::join_service::start(&home.0, &endpoint)?;
-    let join_passed = simulator.check(&["JoinWorkspaceTests/test_join_workspace"], &endpoint);
+    let join_passed = simulator.check("JoinWorkspaceTests/test_join_workspace", &endpoint);
     for column in super::JOIN_WORKSPACE {
         collect_images(&simulator, path, column)?;
     }
 
-    if !welcome_passed || !save_key_passed || !join_passed {
+    if !join_passed {
         return Err(io::Error::other("iPhone gallery UI checks failed"));
     }
     Ok(())

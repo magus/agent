@@ -3,13 +3,16 @@
 ## Full suite
 
 Run from the repository root in your usual macOS login. On a new Mac, follow
-[test desktop setup](#test-desktop-setup) first.
+[Mac VM setup](#mac-vm-setup) first.
 
 ```sh
 tests/run.sh
 ```
 
-To check four consecutive runs, use `tests/run.sh 4`. It stops at the first failure.
+Use one run for everyday checks. Run `tests/run.sh 4` when reviewing a new or changed gallery
+state, or when a change could affect timing or test isolation. For an intentional visual change,
+review the diff first, then run the four checks against the approved reference. The runner stops
+at the first failure.
 After all runs pass, the installer checks build inputs again, reuses current signed builds,
 and installs Agent in `dist/Agent.app` and on
 **Agent Manual**, then checks the signatures and running executables on both. It updates the
@@ -18,6 +21,11 @@ apps in place to preserve workspace data. A failed install or verification fails
 ## Screen captures
 
 [tests/ui/screen_gallery](../../tests/ui/screen_gallery/README.md)
+
+## Non-UI suite
+
+Run `tests/run.sh non-ui` for the Rust workspace and its integration tests while using the
+MacBook. This runs the same non-UI group as the full suite. It skips both platform galleries and leaves the VM, simulator, and review apps alone.
 
 ## Focused tests
 
@@ -36,7 +44,7 @@ cargo test --lib TEST_NAME -- --exact
 **iPhone simulator test**
 
 UI and capture tests clone **Agent Test Template**. The runner shuts down the template before
-cloning it and deletes the clone after testing. Use **Agent Manual** for [manual testing](../development/README.md#simulator).
+cloning it and deletes each clone after testing. Use **Agent Manual** for [manual testing](../development/README.md#simulator).
 
 ```sh
 cargo test --lib service::screen_gallery::iphone:: -- --list
@@ -45,7 +53,7 @@ cargo test --lib service::screen_gallery::iphone:: -- --list
 Replace `TEST_NAME` with the full name of an iPhone test from the list.
 
 ```sh
-AGENT_TEST_LOCAL_SIMULATOR=1 cargo test --lib TEST_NAME -- --exact
+cargo test --lib TEST_NAME -- --exact
 ```
 
 ## Lint
@@ -54,42 +62,42 @@ AGENT_TEST_LOCAL_SIMULATOR=1 cargo test --lib TEST_NAME -- --exact
 tests/lint/run.sh
 ```
 
-## Test desktop setup
+## Mac VM setup
 
-1. **In your usual login**, complete [docs/setup](../setup/README.md).
+Use an Apple silicon Mac running macOS Tahoe or later for host-only networking. Keep the Tahoe
+base image in Tart's default store, `~/.tart`. Clone it for Agent so other projects can reuse it.
+On a fresh installation, run:
 
-2. Open **System Settings → Users & Groups → Add User**. Choose **Standard**. Set the account
-   name to exactly `tests` and give it a password.
+```sh
+brew install openai/tools/tart
+tart clone ghcr.io/cirruslabs/macos-tahoe-base:latest macos-tahoe-base
+tart clone macos-tahoe-base agent-mac-gallery
+tart set agent-mac-gallery --cpu 2 --memory 6144 --display 1440x900pt
+```
 
-3. Sign into `tests` and finish macOS onboarding. **While signed into this account**, open
-   **System Settings → Privacy & Security**. Enable **Terminal** in both **Accessibility** and
-   **Screen & System Audio Recording**. If Terminal is missing, use **+** to add
-   `/System/Applications/Utilities/Terminal.app`. Quit and reopen Terminal if macOS asks.
-
-4. Use Fast User Switching to return to your usual account **while keeping `tests` logged in**.
-   If the switcher is missing, search System Settings for **Fast User Switching** and add it to
-   the menu bar. [Apple’s user switching instructions](https://support.apple.com/guide/mac-help/mchlp2439/mac)
-
-On the first run, enter your administrator password if `sudo` prompts. Leave the worker’s
-Terminal window open. After a restart or logout, sign into `tests` and switch back to your
-usual account before running the suite.
+For the first boot, run `tart run agent-mac-gallery`. In the guest's System Settings,
+choose Appearance → Dark, then shut down the guest. The runner boots it headlessly thereafter.
+The Cirrus base image includes the guest agent and command line tools. The guest driver needs
+Accessibility and Screen Recording. The runner selects a 2× display mode and Display P3.
+Gallery review uses the existing 2000 × 1480 references.
 
 ## Test runner
 
-Your usual account builds and signs the apps. It runs the Rust and iPhone simulator tests.
-The background `tests` account needs read access to the checkout and build products.
+The host builds Agent and runs the Rust and iPhone simulator tests. For the Mac gallery,
+it starts the Agent VM with a read-only input directory and a writable capture directory.
+The guest uses its own graphical login and clipboard. Mac tests that open windows belong
+in a Rust module with `::mac_ui::` in its path.
 
-The worker runs Mac UI tests on the background desktop. Put tests that open Mac windows in a
-Rust module with `::mac_ui::` in its path so the runner sends them to the worker.
-Switching to the test desktop during a run cancels the worker command.
+The Mac gallery, iPhone gallery, and non-UI tests start concurrently. The iPhone gallery builds
+its XCTest bundle once. One disposable simulator tests Welcome and Save key while another
+tests Join workspace. Each has its own app data, clipboard, and test service. XCTest writes
+a separate result bundle for each test under the run's `iphone-results` directory.
 
-For a failure, open `mac.log` or `local.log` in the dated `test-suite` folder printed by the
-suite under `.scratch/`. The worker prints the path to its live output and keeps it on failure.
+The non-UI group runs at background priority during a full run so the MacBook can schedule
+desktop work first. A standalone `tests/run.sh non-ui` keeps its usual priority.
 
-To check the worker from your usual login, run
+The host measures WindowServer response time throughout the full suite. A missed 350 ms
+deadline stops the suite's process group with status 75 and cleans up its registered simulators.
 
-```sh
-python3 tests/ui/worker/command_worker.py /usr/bin/id -un
-```
-
-It should print `tests`.
+For a failure, inspect `mac.log`, `local.log`, or `iphone.log` in the dated test-suite
+directory printed by the runner.

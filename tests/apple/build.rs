@@ -4,7 +4,7 @@ use std::sync::OnceLock;
 use std::time::Instant;
 
 pub(super) fn mac_app() -> &'static Path {
-    require_tests_desktop();
+    require_guest_desktop();
     static APP: OnceLock<Result<PathBuf, String>> = OnceLock::new();
     APP.get_or_init(|| app("macos", "AGENT_TEST_MAC_APP"))
         .as_deref()
@@ -18,15 +18,15 @@ pub(super) fn simulator_app() -> &'static Path {
         .unwrap()
 }
 
-pub(super) fn require_tests_desktop() {
-    // static SESSION: OnceLock<bool> = OnceLock::new();
-    // let isolated = SESSION.get_or_init(|| {
-    //     Command::new("swift")
-    //         .arg("tests/ui/worker/require_background_desktop.swift")
-    //         .status()
-    //         .is_ok_and(|status| status.success())
-    // });
-    // assert!(*isolated, "Run UI tests with tests/run.sh");
+fn require_guest_desktop() {
+    static SESSION: OnceLock<bool> = OnceLock::new();
+    let isolated = SESSION.get_or_init(|| {
+        Command::new("swift")
+            .arg("tests/ui/mac_vm/require_guest_desktop.swift")
+            .status()
+            .is_ok_and(|status| status.success())
+    });
+    assert!(*isolated, "Run UI tests with tests/run.sh");
 }
 
 fn app(platform: &str, bundle_variable: &str) -> Result<PathBuf, String> {

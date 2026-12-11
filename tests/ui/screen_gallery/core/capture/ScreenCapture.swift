@@ -52,3 +52,14 @@ class ScreenCapture: XCTestCase {
         } == true
     }
 }
+
+extension XCUIElement {
+    // XCTest waits a polling interval before its first check.
+    func appears(within timeout: TimeInterval) -> Bool {
+        exists || waitForExistence(timeout: timeout)
+    }
+
+    func disappears(within timeout: TimeInterval) -> Bool {
+        !exists || waitForNonExistence(timeout: timeout)
+    }
+}
