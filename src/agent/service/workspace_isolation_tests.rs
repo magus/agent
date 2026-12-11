@@ -248,16 +248,22 @@ fn enrolled_devices_retain_only_their_workspace_access_after_reload() {
     let reloaded = load();
     let second_tools = reloaded.tools_for(&second, directory.join("second-transfers"));
     let job_id = Uuid::new_v4().to_string();
-    let probe = json!({"tool":"shell","command":"printf ready","cwd":"/","timeout_seconds":5});
+    // This checks access after reload. Allow a login shell to start under full-suite load.
+    let shell_timeout = std::time::Duration::from_secs(30);
+    let probe = json!({
+        "tool": "shell", "command": "printf ready", "cwd": "/",
+        "timeout_seconds": shell_timeout.as_secs()
+    });
     second_tools.submit(&target_id, &job_id, probe).unwrap();
-    let started = std::time::Instant::now();
+    let deadline = std::time::Instant::now() + shell_timeout + std::time::Duration::from_secs(5);
     loop {
         let job = second_tools.status(&target_id, &job_id).unwrap();
         if job["status"] != "running" {
-            assert_eq!(job["result"]["stdout"], "ready");
+            assert_eq!(job["status"], "completed", "{job}");
+            assert_eq!(job["result"]["stdout"], "ready", "{job}");
             break;
         }
-        assert!(started.elapsed() < std::time::Duration::from_secs(5));
+        assert!(std::time::Instant::now() < deadline, "{job}");
         std::thread::sleep(std::time::Duration::from_millis(25));
     }
     assert!(

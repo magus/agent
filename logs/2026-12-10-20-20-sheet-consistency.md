@@ -42,3 +42,9 @@ and comparison settings stay the same.
 - Four more full runs took 79, 80, 82, and 97 seconds. Both previews had zero changed pixels
   against the previous batch in all four. The first three full suites passed. On the fourth,
   both galleries passed and the Rust workspace isolation test failed at line 257.
+- The saved job from the fourth run recorded a timeout with no exit code. The isolation test
+  gave the login shell five seconds. It now allows 30 seconds and checks both completion and
+  exact stdout. A six-second delay in a temporary login profile passed in the focused test.
+- After that change, four consecutive full suites passed in 78, 78, 80, and 82 seconds.
+  Both decoded previews matched the previous batch exactly in every run. Lint and gallery
+  freshness passed. Both review apps were verified.
