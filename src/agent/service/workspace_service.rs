@@ -88,7 +88,29 @@ impl WorkspaceService {
                     .migrated_workspace_id
                     .as_ref()
                     .filter(|id| ids.contains(id));
-                Ok(json!({"workspace_list": ids, "migrated_workspace_id": migrated_id}))
+                let mut memberships = Vec::new();
+                for (id, workspace) in &registry.workspace_by_id {
+                    let Some(access) = workspace.access_by_device.get(&sender.id) else {
+                        continue;
+                    };
+                    let device_name = workspace
+                        .name_by_device
+                        .get(&sender.id)
+                        .unwrap_or(&sender.name);
+                    memberships.push(json!({
+                        "id": id,
+                        "name": workspace.name,
+                        "admin": access.admin,
+                        "tool": access.tool,
+                        "device_name": device_name
+                    }));
+                }
+
+                Ok(json!({
+                    "workspace_list": ids,
+                    "migrated_workspace_id": migrated_id,
+                    "memberships": memberships
+                }))
             }
             WorkspaceRequest::Create {
                 workspace_id,
@@ -218,7 +240,7 @@ impl WorkspaceService {
                         (!access.admin || grant.admin) && (!access.tool || grant.tool)
                     });
                 if already_linked {
-                    return Ok(json!({"status":"approved"}));
+                    return Ok(json!({"status":"approved","workspace_id":workspace_id}));
                 }
                 if let Some((id, link)) = links.iter().find(|(_, link)| {
                     link.workspace_id == workspace_id
@@ -866,9 +888,24 @@ mod link_tests {
         assert_eq!(fs::read(&registry_file).unwrap(), original);
 
         let pending = service.handle(guest.clone(), begin.clone()).unwrap();
+        let memberships = json!({"workspace_action":"memberships"});
+        assert_eq!(
+            service.handle(guest.clone(), memberships.clone()).unwrap()["memberships"],
+            json!([])
+        );
+
         let decision = json!({"workspace_action":"decide_link","workspace_id":workspace,
             "request_id":pending["request_id"],"approve":true});
         service.handle(admin, decision).unwrap();
+        let joined = service.handle(guest.clone(), memberships).unwrap();
+        assert_eq!(joined["workspace_list"], json!([]));
+        assert_eq!(
+            joined["memberships"],
+            json!([{
+                "id":workspace, "name":super::super::default_workspace_name::default_workspace_name(&workspace),
+                "admin":false, "tool":false, "device_name":"Guest"
+            }])
+        );
         assert_eq!(service.handle(guest, begin).unwrap()["status"], "approved");
         fs::remove_dir_all(directory).unwrap();
     }
@@ -914,7 +951,7 @@ mod link_tests {
 
         assert_eq!(
             service.handle(bob.clone(), admin_request).unwrap(),
-            json!({"status":"approved"})
+            json!({"status":"approved","workspace_id":workspace})
         );
         let inbox = json!({"workspace_action":"pending_links","workspace_id":workspace});
         assert_eq!(

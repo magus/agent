@@ -1,3 +1,4 @@
+use super::member_service::{self, MemberAccess};
 use super::simulator;
 use std::{fs, io, path::Path};
 
@@ -30,6 +31,7 @@ fn capture_creation(path: &Path) -> io::Result<()> {
     let save_key_passed = simulator.check("SaveKeyTests/test_save_key", &endpoint);
     let save_key_images = collect_images(&simulator, path, super::SAVE_KEY);
 
+    collect_images(&simulator, path, &super::WORKSPACE[..1])?;
     retired_link.and(welcome_images).and(save_key_images)?;
     if save_key_passed {
         creations.check(simulator.clipboard()?);
@@ -51,6 +53,15 @@ fn capture_join(path: &Path) -> io::Result<()> {
         collect_images(&simulator, path, column)?;
     }
 
+    for access in [MemberAccess::Tool, MemberAccess::NoRoles] {
+        member_service::start(&home.0, &endpoint, access, "iPhone")?;
+
+        let test = format!("WorkspaceTests/test_{}", access.gallery_state());
+        if !simulator.check(&test, &endpoint) {
+            return Err(io::Error::other("iPhone workspace role check failed"));
+        }
+    }
+    collect_images(&simulator, path, &super::WORKSPACE[1..])?;
     if !join_passed {
         return Err(io::Error::other("iPhone gallery UI checks failed"));
     }

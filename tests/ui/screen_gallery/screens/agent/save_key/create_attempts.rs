@@ -38,7 +38,19 @@ pub(super) fn start(directory: &Path, endpoint: &Path) -> io::Result<Arc<Creatio
     let attempts = Arc::new(Creations::default());
     let creations = Arc::clone(&attempts);
 
-    isolated_service::start(directory, endpoint, move |request| {
+    isolated_service::start(directory, endpoint, move |request, reply| {
+        // The creation capture needs a fixed display name across randomly generated workspace IDs.
+        if request["workspace_action"] == "memberships"
+            && let Some(list) = reply["memberships"].as_array_mut()
+        {
+            for workspace in list {
+                workspace["name"] = super::super::default_workspace_name::default_workspace_name(
+                    super::GALLERY_WORKSPACE_ID,
+                )
+                .into();
+            }
+        }
+
         if request["workspace_action"] == "create" {
             let mut saved = creations.attempts.lock().unwrap();
             saved.push(request);

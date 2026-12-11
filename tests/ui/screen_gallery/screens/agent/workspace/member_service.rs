@@ -1,0 +1,60 @@
+use super::isolated_service;
+use crate::protocol::Target;
+use serde_json::json;
+use std::{fs, io, path::Path};
+
+#[derive(Clone, Copy)]
+pub(super) enum MemberAccess {
+    Tool,
+    NoRoles,
+}
+
+impl MemberAccess {
+    pub(super) fn gallery_state(self) -> &'static str {
+        match self {
+            Self::Tool => "tool",
+            Self::NoRoles => "member",
+        }
+    }
+}
+
+pub(super) fn start(
+    directory: &Path,
+    endpoint: &Path,
+    access: MemberAccess,
+    device_name: &'static str,
+) -> io::Result<()> {
+    let home = directory.join(access.gallery_state());
+    fs::create_dir(&home)?;
+
+    let workspace = super::GALLERY_WORKSPACE_ID;
+    let invite = uuid::Uuid::new_v4().to_string();
+    let tool = matches!(access, MemberAccess::Tool);
+    let stored = json!({
+        "workspace_by_id": { workspace: {
+            "recovery_verifier":"a".repeat(64),
+            "access_by_device":{"owner":{"admin":true,"tool":false}}
+        }},
+        "invite_by_id": { &invite: {"workspace_id":workspace,"access":{"admin":false,"tool":tool}} }
+    });
+    fs::write(home.join("workspaces.json"), serde_json::to_vec(&stored)?)?;
+
+    // The Mac gallery uses a fresh device identity per launch. Enroll the actual caller.
+    isolated_service::serve(&home, endpoint, move |service, mut sender, request| {
+        if request["workspace_action"] == "memberships" {
+            sender.name = device_name.into();
+            let pending = service.handle(
+                sender.clone(),
+                json!({"workspace_action":"begin_link","invite_id":invite}),
+            )?;
+            if let Some(id) = pending["request_id"].as_str() {
+                let owner = Target {
+                    id: "owner".into(),
+                    name: "Owner".into(),
+                };
+                service.handle(owner, json!({"workspace_action":"decide_link","workspace_id":workspace,"request_id":id,"approve":true}))?;
+            }
+        }
+        service.handle(sender, request)
+    })
+}

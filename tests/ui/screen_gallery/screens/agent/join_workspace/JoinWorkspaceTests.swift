@@ -114,7 +114,7 @@ final class JoinWorkspaceTests: ScreenCapture {
 
         link_failure.tap()
         link.tap()
-        XCTAssertTrue(join.appears(within: 5))
+        XCTAssertTrue(app.buttons["Devices"].appears(within: 5))
         XCTAssertFalse(link.exists)
     }
 

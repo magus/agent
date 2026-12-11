@@ -62,4 +62,5 @@ func check_save_key(in directory: URL) async throws {
     _ = wait_for("confirmation to dismiss") { element in
         role(element) == "AXWindow" && !elements(element).contains { labels($0).contains("Workspace created") }
     }
+    try await capture_screen(to: directory.deletingLastPathComponent().appendingPathComponent("workspace/admin/macos.png"))
 }

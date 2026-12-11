@@ -32,14 +32,14 @@ enum JoinCredential: Equatable {
     }
 
     @MainActor
-    func join() async -> Bool {
+    func join() async -> JoinReply? {
         switch self {
         case .invite(let id):
-            let reply: InviteReply? = await workspace_request(["action": "begin_link", "invite_id": id])
-            return reply?.status == "approved" || reply?.request_id != nil
+            let reply: JoinReply? = await workspace_request(["action": "begin_link", "invite_id": id])
+            return reply?.status == "approved" || reply?.request_id != nil ? reply : nil
         case .key(let secret):
-            let reply: KeyReply? = await workspace_request(["action": "link_workspace_with_key", "secret_key": secret])
-            return reply != nil
+            let reply: JoinReply? = await workspace_request(["action": "link_workspace_with_key", "secret_key": secret])
+            return reply?.workspace_id == nil ? nil : reply
         }
     }
 
@@ -53,12 +53,10 @@ enum JoinCredential: Equatable {
         let tool: Bool
     }
 
-    private struct InviteReply: Decodable {
+    struct JoinReply: Decodable {
+        let workspace_id: String?
         let request_id: String?
         let status: String?
     }
 
-    private struct KeyReply: Decodable {
-        let workspace_id: String
-    }
 }

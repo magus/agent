@@ -1,4 +1,5 @@
 use super::mac;
+use super::member_service::{self, MemberAccess};
 use std::{fs, io, path::Path};
 
 #[test]
@@ -43,5 +44,16 @@ fn capture(path: &Path) -> io::Result<()> {
             path.join("agent/join_workspace").to_str().unwrap(),
         ],
     )?;
+
+    for access in [MemberAccess::Tool, MemberAccess::NoRoles] {
+        member_service::start(&home.0, &endpoint, access, "Studio Mac")?;
+
+        let state = access.gallery_state();
+        let screenshot = path.join("agent/workspace").join(state).join("macos.png");
+
+        let app = mac::Mac::launch(&home)?;
+        app.check_and_quit(&driver, &[state, screenshot.to_str().unwrap()])?;
+    }
+
     welcome.and(legacy)
 }

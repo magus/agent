@@ -4,7 +4,7 @@ use std::{io, path::Path};
 
 pub(super) fn start(directory: &Path, endpoint: &Path) -> io::Result<()> {
     let first_membership = AtomicBool::new(true);
-    isolated_service::start(directory, endpoint, move |request| {
+    isolated_service::start(directory, endpoint, move |request, _| {
         if request["workspace_action"] == "memberships"
             && first_membership.swap(false, Ordering::SeqCst)
         {

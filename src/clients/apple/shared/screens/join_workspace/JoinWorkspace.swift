@@ -2,6 +2,7 @@ import SwiftUI
 
 struct JoinWorkspace: View {
     let back: () -> Void
+    let joined: (String?) -> Void
 
     @Environment(ToastPresenter.self) private var toast
     @State private var input: String
@@ -13,9 +14,10 @@ struct JoinWorkspace: View {
     @State private var sheet_height: CGFloat?
     #endif
 
-    init(invite: String, back: @escaping () -> Void) {
+    init(invite: String, back: @escaping () -> Void, joined: @escaping (String?) -> Void) {
         _input = State(initialValue: invite)
         self.back = back
+        self.joined = joined
     }
 
     var body: some View {
@@ -202,8 +204,8 @@ struct JoinWorkspace: View {
         editing = false
 
         Task {
-            if await credential.join() {
-                back()
+            if let result = await credential.join() {
+                joined(result.workspace_id)
             } else {
                 submitting = false
                 toast.show(using_key ? "Failed to link device" : "Failed to request access", kind: .error)

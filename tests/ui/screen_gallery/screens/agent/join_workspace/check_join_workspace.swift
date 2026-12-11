@@ -99,8 +99,5 @@ func check_join_workspace(in directory: URL) async throws {
     try await capture("key_failed")
     press("Failed to link device")
     press("Link device")
-    _ = wait_for("Welcome after linking") { element in
-        role(element) == "AXWindow" && !elements(element).contains { role($0) == "AXSheet" }
-            && elements(element).contains { role($0) == "AXButton" && labels($0).contains("Join workspace") }
-    }
+    _ = button("Devices")
 }

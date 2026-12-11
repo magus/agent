@@ -4,8 +4,8 @@ struct Welcome: View {
     var create_workspace: () -> Void = {}
     var join_workspace: () -> Void = {}
 
-    @State private var availability = Availability.checking
-    @State private var attempt = 0
+    let availability: Availability
+    let retry: () -> Void
     #if os(macOS)
     @ScaledMetric(relativeTo: .largeTitle) private var title_size = 34.0
     #endif
@@ -67,10 +67,7 @@ struct Welcome: View {
                         Text("Service unavailable")
                             .frame(minHeight: 44)
 
-                        ActionButton("Retry") {
-                            availability = .checking
-                            attempt += 1
-                        }
+                        ActionButton("Retry", action: retry)
                     }
                 }
                 .frame(maxWidth: 320, minHeight: 96)
@@ -78,15 +75,9 @@ struct Welcome: View {
             .padding(24)
         }
         .background { WelcomeBackground() }
-        .task(id: attempt) {
-            guard availability == .checking else { return }
-            let available = await check_workspace_service()
-            guard !Task.isCancelled else { return }
-            availability = available ? .available : .unavailable
-        }
     }
 
-    private enum Availability {
+    enum Availability {
         case checking, available, unavailable
     }
 }

@@ -31,6 +31,11 @@ struct UIDriver {
             try await check_save_key(in: URL(fileURLWithPath: CommandLine.arguments[3]))
         case "join-workspace":
             try await check_join_workspace(in: URL(fileURLWithPath: CommandLine.arguments[3]))
+        case "tool", "member":
+            let expects_tool_badge = CommandLine.arguments[2] == "tool"
+            let screenshot = URL(fileURLWithPath: CommandLine.arguments[3])
+
+            try await check_workspace_member(expects_tool_badge: expects_tool_badge, screenshot: screenshot)
         case "legacy-link":
             let event = NSAppleEventDescriptor(
                 eventClass: AEEventClass(kInternetEventClass),

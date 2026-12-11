@@ -13,7 +13,7 @@ pub(super) fn start(directory: &Path, endpoint: &Path) -> io::Result<()> {
     let first_key_preview = AtomicBool::new(true);
     let first_request = AtomicBool::new(true);
     let first_link = AtomicBool::new(true);
-    isolated_service::start(&home, endpoint, move |request| {
+    isolated_service::start(&home, endpoint, move |request, _| {
         let tool_preview = request["workspace_action"] == "preview_invite"
             && request["invite_id"] == "00000000-0000-4000-8000-000000000002";
         if tool_preview && first_tool_preview.swap(false, Ordering::Relaxed) {

@@ -60,7 +60,10 @@ final class SaveKeyTests: ScreenCapture {
 
         confirmation.swipeUp()
         XCTAssertTrue(confirmation.disappears(within: 2))
-        XCTAssertTrue(create.isHittable)
+        XCTAssertTrue(app.buttons["Devices"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Devices"].isEnabled)
+        app.buttons["Devices"].tap()
+        try save("agent/workspace", "admin")
     }
 
     private func capture(_ state: String, key: XCUIElement) throws {

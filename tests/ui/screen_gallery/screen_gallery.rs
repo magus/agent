@@ -15,6 +15,8 @@ mod iphone;
 mod isolated_service;
 #[path = "screens/agent/join_workspace/join_service.rs"]
 mod join_service;
+#[path = "screens/agent/workspace/member_service.rs"]
+mod member_service;
 #[path = "screens/agent/splash/welcome_service.rs"]
 mod welcome_service;
 
@@ -64,12 +66,22 @@ const JOIN_WORKSPACE: &[Column] = &[
     ],
 ];
 
+// Fixed random UUID keeps the generated name stable across gallery runs.
+const GALLERY_WORKSPACE_ID: &str = "94141740-8b4a-4f22-8521-d8051a7863e7";
+
+const WORKSPACE: Column = &[
+    ("agent/workspace/admin", "Admin", ""),
+    ("agent/workspace/tool", "Tool only", ""),
+    ("agent/workspace/member", "Neither role", ""),
+];
+
 const SECTIONS: &[(&str, &[Flow])] = &[(
     "Agent",
     &[
         ("splash", "Welcome", &[WELCOME]),
         ("save_key", "Secret key", &[SAVE_KEY]),
         ("join_workspace", "Join workspace", JOIN_WORKSPACE),
+        ("workspace", "Workspace", &[WORKSPACE]),
     ],
 )];
 
@@ -81,7 +93,8 @@ fn check_entry_captures(
     let states = WELCOME
         .iter()
         .chain(SAVE_KEY)
-        .chain(JOIN_WORKSPACE.iter().flat_map(|column| column.iter()));
+        .chain(JOIN_WORKSPACE.iter().flat_map(|column| column.iter()))
+        .chain(WORKSPACE);
     for (path, _, _) in states.clone() {
         let state_dir = directory.join(path);
         fs::create_dir_all(&state_dir)?;
