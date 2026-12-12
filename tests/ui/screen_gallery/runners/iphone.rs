@@ -1,6 +1,6 @@
 use super::member_service::{self, MemberAccess};
 use super::simulator;
-use std::{fs, io, path::Path};
+use std::{io, path::Path, process::Command};
 
 #[test]
 fn workspace_entry() -> io::Result<()> {
@@ -10,29 +10,24 @@ fn workspace_entry() -> io::Result<()> {
 fn capture(path: &Path) -> io::Result<()> {
     simulator::Simulator::build_ui_tests()?;
     std::thread::scope(|scope| {
-        let join = scope.spawn(|| capture_join(path));
-        let creation = capture_creation(path);
+        let join = scope.spawn(|| run_on_simulator(path, capture_join));
+        let creation = run_on_simulator(path, capture_creation);
         creation.and(join.join().expect("Join workspace capture panicked"))
     })
 }
 
-fn capture_creation(path: &Path) -> io::Result<()> {
-    let simulator = simulator::Simulator::new(path);
-    simulator.set_gallery_appearance();
+fn capture_creation(simulator: &simulator::Simulator) -> io::Result<()> {
     let home = super::mac::Home::new()?;
     let endpoint = simulator.home("com.iamnoah.agent")?.join("service.json");
     super::welcome_service::start(&home.0, &endpoint)?;
 
     let retired_link = simulator.verify_retired_link();
     let welcome_passed = simulator.check("Splash/test_splash", &endpoint);
-    let welcome_images = collect_images(&simulator, path, super::WELCOME);
 
     let creations = super::create_attempts::start(&home.0, &endpoint)?;
     let save_key_passed = simulator.check("SaveKeyTests/test_save_key", &endpoint);
-    let save_key_images = collect_images(&simulator, path, super::SAVE_KEY);
 
-    collect_images(&simulator, path, &super::WORKSPACE[..1])?;
-    retired_link.and(welcome_images).and(save_key_images)?;
+    retired_link?;
     if save_key_passed {
         creations.check(simulator.clipboard()?);
     }
@@ -42,16 +37,11 @@ fn capture_creation(path: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn capture_join(path: &Path) -> io::Result<()> {
-    let simulator = simulator::Simulator::new(path);
-    simulator.set_gallery_appearance();
+fn capture_join(simulator: &simulator::Simulator) -> io::Result<()> {
     let home = super::mac::Home::new()?;
     let endpoint = simulator.home("com.iamnoah.agent")?.join("service.json");
     super::join_service::start(&home.0, &endpoint)?;
     let join_passed = simulator.check("JoinWorkspaceTests/test_join_workspace", &endpoint);
-    for column in super::JOIN_WORKSPACE {
-        collect_images(&simulator, path, column)?;
-    }
 
     for access in [MemberAccess::Tool, MemberAccess::NoRoles] {
         member_service::start(&home.0, &endpoint, access, "iPhone")?;
@@ -61,32 +51,31 @@ fn capture_join(path: &Path) -> io::Result<()> {
             return Err(io::Error::other("iPhone workspace role check failed"));
         }
     }
-    collect_images(&simulator, path, &super::WORKSPACE[1..])?;
     if !join_passed {
         return Err(io::Error::other("iPhone gallery UI checks failed"));
     }
     Ok(())
 }
 
-fn collect_images(
-    simulator: &simulator::Simulator,
+fn run_on_simulator(
     path: &Path,
-    states: super::Column,
+    run: fn(&simulator::Simulator) -> io::Result<()>,
 ) -> io::Result<()> {
-    let documents = simulator
-        .home("com.iamnoah.agent.layout-tests.xctrunner")?
-        .join("Documents/gallery");
-    for (state, _, _) in states {
-        let file = documents.join(format!("{state}.png"));
-        match fs::copy(file, path.join(state).join("iphone.png")) {
-            Ok(_) => {}
-            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
-            Err(error) => return Err(error),
-        }
-        let bounds = documents.join(format!("{state}.key.json"));
-        if bounds.exists() {
-            fs::copy(bounds, path.join(state).join("iphone.key.json"))?;
+    let simulator = simulator::Simulator::new(path);
+    simulator.set_gallery_appearance();
+
+    let result = run(&simulator);
+    let container = simulator.home("com.iamnoah.agent.layout-tests.xctrunner")?;
+    let captures = container.join("Documents/gallery");
+    if captures.is_dir() {
+        let status = Command::new("/usr/bin/ditto")
+            .arg(captures)
+            .arg(path)
+            .status()?;
+        if !status.success() {
+            return Err(io::Error::other("Could not copy iPhone gallery captures"));
         }
     }
-    Ok(())
+
+    result
 }

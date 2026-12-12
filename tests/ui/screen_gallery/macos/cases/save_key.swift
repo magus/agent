@@ -2,7 +2,9 @@ import AppKit
 import ApplicationServices
 
 @MainActor
-func check_save_key(in directory: URL) async throws {
+func save_key(in gallery: URL) async throws {
+    let directory = gallery.appendingPathComponent("agent/save_key")
+
     func press(_ title: String) {
         let button = wait_for(title) { role($0) == "AXButton" && labels($0).contains(title) }
         check(AXUIElementPerformAction(button, kAXPressAction as CFString), "press " + title)
@@ -62,5 +64,5 @@ func check_save_key(in directory: URL) async throws {
     _ = wait_for("confirmation to dismiss") { element in
         role(element) == "AXWindow" && !elements(element).contains { labels($0).contains("Workspace created") }
     }
-    try await capture_screen(to: directory.deletingLastPathComponent().appendingPathComponent("workspace/admin/macos.png"))
+    try await capture_screen(to: gallery.appendingPathComponent("agent/workspace/workspace_role_admin/macos.png"))
 }

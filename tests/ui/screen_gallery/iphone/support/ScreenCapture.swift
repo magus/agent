@@ -11,9 +11,9 @@ class ScreenCapture: XCTestCase {
 
     func save(_ screen: String, _ state: String) throws {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let group = docs.appendingPathComponent("gallery/" + screen)
+        let group = docs.appendingPathComponent("gallery/" + screen + "/" + state)
         try FileManager.default.createDirectory(at: group, withIntermediateDirectories: true)
-        let path = group.appendingPathComponent(state + ".png")
+        let path = group.appendingPathComponent("iphone.png")
         // A sheet can enter the accessibility tree while it is still sliding into place.
         var screenshot = XCUIScreen.main.screenshot()
         var png = screenshot.pngRepresentation

@@ -1,7 +1,8 @@
 use super::{mac, simulator};
 use std::{fs, io, path::Path};
 mod gallery_test;
-mod mac_ui;
+#[path = "runners/macos.rs"]
+mod macos;
 
 #[path = "core/compare/compare.rs"]
 mod compare;
@@ -9,7 +10,7 @@ mod compare;
 mod create_attempts;
 #[path = "core/capture/gallery_index.rs"]
 mod gallery_index;
-#[path = "core/capture/iphone.rs"]
+#[path = "runners/iphone.rs"]
 mod iphone;
 #[path = "core/start_isolated_service.rs"]
 mod isolated_service;
@@ -70,9 +71,9 @@ const JOIN_WORKSPACE: &[Column] = &[
 const GALLERY_WORKSPACE_ID: &str = "94141740-8b4a-4f22-8521-d8051a7863e7";
 
 const WORKSPACE: Column = &[
-    ("agent/workspace/admin", "Admin", ""),
-    ("agent/workspace/tool", "Tool only", ""),
-    ("agent/workspace/member", "Neither role", ""),
+    ("agent/workspace/workspace_role_admin", "Admin", ""),
+    ("agent/workspace/workspace_role_tool", "Tool only", ""),
+    ("agent/workspace/workspace_role_none", "Neither role", ""),
 ];
 
 const SECTIONS: &[(&str, &[Flow])] = &[(
@@ -90,11 +91,11 @@ fn check_entry_captures(
     capture: impl FnOnce(&Path) -> io::Result<()> + std::panic::UnwindSafe,
 ) -> io::Result<()> {
     let directory = gallery_index::output_dir();
-    let states = WELCOME
+    let states = SECTIONS
         .iter()
-        .chain(SAVE_KEY)
-        .chain(JOIN_WORKSPACE.iter().flat_map(|column| column.iter()))
-        .chain(WORKSPACE);
+        .flat_map(|(_, flows)| flows.iter())
+        .flat_map(|(_, _, columns)| columns.iter())
+        .flat_map(|column| column.iter());
     for (path, _, _) in states.clone() {
         let state_dir = directory.join(path);
         fs::create_dir_all(&state_dir)?;
@@ -128,7 +129,7 @@ fn check_entry_captures(
                 None,
             )?;
             comparison = Err(io::Error::other(format!(
-                "Missing {platform} {path} capture"
+                "Missing gallery capture: {path}/{platform}.png"
             )));
         }
     }

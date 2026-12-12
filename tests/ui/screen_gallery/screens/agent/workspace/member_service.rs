@@ -12,8 +12,8 @@ pub(super) enum MemberAccess {
 impl MemberAccess {
     pub(super) fn gallery_state(self) -> &'static str {
         match self {
-            Self::Tool => "tool",
-            Self::NoRoles => "member",
+            Self::Tool => "workspace_role_tool",
+            Self::NoRoles => "workspace_role_none",
         }
     }
 }

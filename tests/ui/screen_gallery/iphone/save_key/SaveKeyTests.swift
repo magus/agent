@@ -63,7 +63,7 @@ final class SaveKeyTests: ScreenCapture {
         XCTAssertTrue(app.buttons["Devices"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Devices"].isEnabled)
         app.buttons["Devices"].tap()
-        try save("agent/workspace", "admin")
+        try save("agent/workspace", "workspace_role_admin")
     }
 
     private func capture(_ state: String, key: XCUIElement) throws {
@@ -73,7 +73,7 @@ final class SaveKeyTests: ScreenCapture {
         let scale = UIScreen.main.scale
         let bounds = [frame.minX, frame.minY, frame.width, frame.height].map { $0 * scale }
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let file = docs.appendingPathComponent("gallery/agent/save_key/" + state + ".key.json")
+        let file = docs.appendingPathComponent("gallery/agent/save_key/" + state + "/iphone.key.json")
         try JSONEncoder().encode(bounds).write(to: file)
     }
 }

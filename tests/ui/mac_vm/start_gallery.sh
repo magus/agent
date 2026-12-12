@@ -7,9 +7,9 @@ name=agent-mac-gallery
 
 mkdir -p "$input/tests/apple/mac" "$input/tests/ui/mac_vm" "$input/tests/ui/screen_gallery"
 ditto .build/native/macos/Agent.app "$input/Agent.app"
-cp tests/apple/mac/{loopback.sb,ui_driver.swift} "$input/tests/apple/mac/"
+cp tests/apple/mac/loopback.sb "$input/tests/apple/mac/"
 cp tests/ui/mac_vm/{require_guest_desktop.swift,run_gallery.sh} "$input/tests/ui/mac_vm/"
-for tree in core screens; do
+for tree in core screens macos; do
     ditto "tests/ui/screen_gallery/$tree" "$input/tests/ui/screen_gallery/$tree"
 done
 

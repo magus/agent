@@ -40,15 +40,21 @@ impl Mac {
         Ok(Self { process })
     }
 
-    pub(super) fn check_and_quit(mut self, driver: &Path, args: &[&str]) -> io::Result<()> {
+    pub(super) fn check_and_quit(
+        mut self,
+        driver: &Path,
+        case: &str,
+        gallery: &Path,
+    ) -> io::Result<()> {
         let status = Command::new(driver)
             .arg(self.process.id().to_string())
-            .args(args)
+            .arg(case)
+            .arg(gallery)
             .status()
-            .map_err(|error| io::Error::other(format!("Run {args:?}: {error}")))?;
+            .map_err(|error| io::Error::other(format!("Run {case}: {error}")))?;
         if !status.success() {
             return Err(io::Error::other(format!(
-                "UI check exited {status}: {args:?}"
+                "UI check exited {status}: {case}"
             )));
         }
         let exit = self.process.wait()?;
@@ -61,15 +67,8 @@ impl Mac {
 
 pub(super) fn build_driver(home: &Home) -> io::Result<PathBuf> {
     let path = home.0.join("ui_driver");
-    let status = Command::new("swiftc")
-        .args([
-            "tests/apple/mac/ui_driver.swift",
-            "tests/ui/screen_gallery/screens/agent/save_key/check_save_key.swift",
-            "tests/ui/screen_gallery/screens/agent/join_workspace/check_join_workspace.swift",
-            "tests/ui/screen_gallery/screens/agent/workspace/check_workspace_member.swift",
-            "tests/ui/screen_gallery/core/capture/capture_screen.swift",
-        ])
-        .arg("-o")
+    let status = Command::new("python3")
+        .arg("tests/ui/screen_gallery/macos/build_driver.py")
         .arg(&path)
         .status()?;
     if !status.success() {

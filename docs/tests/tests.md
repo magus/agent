@@ -86,7 +86,7 @@ Gallery review uses the existing 2000 × 1480 references.
 The host builds Agent and runs the Rust and iPhone simulator tests. For the Mac gallery,
 it starts the Agent VM with a read-only input directory and a writable capture directory.
 The guest uses its own graphical login and clipboard. Mac tests that open windows belong
-in a Rust module with `::mac_ui::` in its path.
+in a Rust module with `::screen_gallery::macos::` in its path.
 
 The Mac gallery, iPhone gallery, and non-UI tests start concurrently. The iPhone gallery builds
 its XCTest bundle once. One disposable simulator tests Welcome and Save key while another

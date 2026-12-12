@@ -2,7 +2,9 @@ import AppKit
 import ApplicationServices
 
 @MainActor
-func check_join_workspace(in directory: URL) async throws {
+func join_workspace(in gallery: URL) async throws {
+    let directory = gallery.appendingPathComponent("agent/join_workspace")
+
     func button(_ title: String) -> AXUIElement {
         wait_for(title) { role($0) == "AXButton" && labels($0).contains(title) }
     }
