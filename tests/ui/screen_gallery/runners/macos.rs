@@ -1,5 +1,7 @@
+use super::build_driver::build_driver;
 use super::mac;
 use super::member_service::{self, MemberAccess};
+use super::test_home::TestHome;
 use std::{fs, io, path::Path};
 
 #[test]
@@ -8,7 +10,7 @@ fn workspace_entry() -> io::Result<()> {
 }
 
 fn capture(path: &Path) -> io::Result<()> {
-    let home = mac::Home::new()?;
+    let home = TestHome::new()?;
     let preferences = home.0.join("Library/Preferences");
     fs::create_dir_all(&preferences)?;
     fs::copy(
@@ -19,9 +21,9 @@ fn capture(path: &Path) -> io::Result<()> {
     let endpoint = home.0.join("service.json");
     super::welcome_service::start(&home.0, &endpoint)?;
 
-    let driver = mac::build_driver(&home)?;
+    let driver = build_driver(&home.0)?;
     let run_case = |name: &str| {
-        let app = mac::Mac::launch(&home)?;
+        let app = mac::Mac::launch(&home.0)?;
         app.check_and_quit(&driver, name, path)
     };
 

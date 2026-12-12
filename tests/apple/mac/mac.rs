@@ -1,40 +1,21 @@
 use super::test_build;
-use std::fs;
 use std::io;
-use std::os::unix::fs::DirBuilderExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Child, Command};
-use uuid::Uuid;
-
-pub(super) struct Home(pub(super) PathBuf);
-
-impl Home {
-    pub(super) fn new() -> io::Result<Self> {
-        let path = Path::new("/tmp").join(format!("ag-{}", Uuid::new_v4().simple()));
-        fs::DirBuilder::new().mode(0o700).create(&path)?;
-        Ok(Self(path))
-    }
-}
-
-impl Drop for Home {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
 
 pub(super) struct Mac {
     process: Child,
 }
 
 impl Mac {
-    pub(super) fn launch(home: &Home) -> io::Result<Self> {
+    pub(super) fn launch(home: &Path) -> io::Result<Self> {
         let executable = test_build::mac_app().join("Contents/MacOS/AgentApp");
         let process = Command::new("/usr/bin/sandbox-exec")
             .args(["-f", "tests/apple/mac/loopback.sb"])
             .arg(executable)
-            .env("HOME", &home.0)
-            .env("CFFIXED_USER_HOME", &home.0)
-            .env("AGENT_LOCAL_WORKSPACE_SERVICE", home.0.join("service.json"))
+            .env("HOME", home)
+            .env("CFFIXED_USER_HOME", home)
+            .env("AGENT_LOCAL_WORKSPACE_SERVICE", home.join("service.json"))
             .spawn()
             .map_err(|error| io::Error::other(format!("Launch Mac app: {error}")))?;
         Ok(Self { process })
@@ -63,18 +44,6 @@ impl Mac {
         }
         Ok(())
     }
-}
-
-pub(super) fn build_driver(home: &Home) -> io::Result<PathBuf> {
-    let path = home.0.join("ui_driver");
-    let status = Command::new("python3")
-        .arg("tests/ui/screen_gallery/macos/build_driver.py")
-        .arg(&path)
-        .status()?;
-    if !status.success() {
-        return Err(io::Error::other(format!("Build shell driver: {status}")));
-    }
-    Ok(path)
 }
 
 impl Drop for Mac {

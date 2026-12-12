@@ -1,5 +1,6 @@
 use super::member_service::{self, MemberAccess};
 use super::simulator;
+use super::test_home::TestHome;
 use std::{io, path::Path, process::Command};
 
 #[test]
@@ -17,7 +18,7 @@ fn capture(path: &Path) -> io::Result<()> {
 }
 
 fn capture_creation(simulator: &simulator::Simulator) -> io::Result<()> {
-    let home = super::mac::Home::new()?;
+    let home = TestHome::new()?;
     let endpoint = simulator.home("com.iamnoah.agent")?.join("service.json");
     super::welcome_service::start(&home.0, &endpoint)?;
 
@@ -38,7 +39,7 @@ fn capture_creation(simulator: &simulator::Simulator) -> io::Result<()> {
 }
 
 fn capture_join(simulator: &simulator::Simulator) -> io::Result<()> {
-    let home = super::mac::Home::new()?;
+    let home = TestHome::new()?;
     let endpoint = simulator.home("com.iamnoah.agent")?.join("service.json");
     super::join_service::start(&home.0, &endpoint)?;
     let join_passed = simulator.check("JoinWorkspaceTests/test_join_workspace", &endpoint);

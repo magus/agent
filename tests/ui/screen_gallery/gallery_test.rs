@@ -1,3 +1,4 @@
+use super::test_home::TestHome;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -5,7 +6,7 @@ use std::process::Command;
 
 #[test]
 fn check_rejects_uncommitted_changes() -> io::Result<()> {
-    let fixture = super::mac::Home::new()?;
+    let fixture = TestHome::new()?;
     let root = &fixture.0;
     let cli = Path::new("tests/ui/screen_gallery/gallery.py");
     let build_inputs = Path::new("packaging/apple/build_inputs.py");

@@ -1,8 +1,13 @@
 use super::{mac, simulator};
 use std::{fs, io, path::Path};
 mod gallery_test;
+
+#[path = "macos/build_driver.rs"]
+mod build_driver;
 #[path = "runners/macos.rs"]
 mod macos;
+#[path = "core/test_home.rs"]
+mod test_home;
 
 #[path = "core/compare/compare.rs"]
 mod compare;
