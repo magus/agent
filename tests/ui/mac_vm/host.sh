@@ -81,7 +81,7 @@ while (( SECONDS < deadline )); do
             "AGENT_GALLERY_SOURCE_FINGERPRINT=$AGENT_GALLERY_SOURCE_FINGERPRINT" \
             /bin/bash '/Volumes/My Shared Files/input/tests/ui/mac_vm/guest.sh' || status=$?
 
-        if [[ ! -s "$output/report.js" ]]; then
+        if [[ ! -s "$output/report.json" ]]; then
             echo "The guest did not write a Mac gallery report to $output." >&2
             exit 1
         fi

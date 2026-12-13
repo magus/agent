@@ -56,7 +56,7 @@ def publish_gallery(destination, platform_dirs, *, repo):
     available_dirs = []
     missing_platforms = []
     for platform, directory in zip(("macos", "iphone"), platform_dirs, strict=True):
-        report = directory / "report.js"
+        report = directory / "report.json"
         if report.is_file() and report.stat().st_size:
             available_dirs.append(directory)
         else:
@@ -98,7 +98,7 @@ def merge_gallery(output, *, platform_dirs, missing_platforms):
     captures = {}
     source_fingerprint = None
     for platform_dir in platform_dirs:
-        report = read_report(platform_dir)
+        report = json.loads((platform_dir / "report.json").read_text())
         if sections is None:
             sections = report["sections"]
             source_fingerprint = report.get("source_fingerprint")

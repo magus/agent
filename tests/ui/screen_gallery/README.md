@@ -65,7 +65,8 @@ and files used by the screenshot tests. It calculates one value from their names
 Saving an edit to the Copy icon changes that value immediately, even before a Git commit.
 
 The Mac tests write screenshots and a report listing the Mac images. The iPhone tests do the
-same for their images. Each report includes the value calculated before the build.
+same for their images. Each platform writes `report.json` with the value from before the build.
+Only the combined gallery wraps the data in `report.js` so a local file can load it directly.
 The runner calls `gallery.py publish` with those two directories. It combines the images into
 one gallery and checks that both reports match the files on disk before replacing the gallery.
 

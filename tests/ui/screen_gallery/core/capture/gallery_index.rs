@@ -81,9 +81,9 @@ pub(super) fn record(
         "captures": *captures,
         "source_fingerprint": std::env::var("AGENT_GALLERY_SOURCE_FINGERPRINT").ok(),
     });
-    let temporary = output.join("report.js.tmp");
-    fs::write(&temporary, format!("window.gallery_report = {report};"))?;
-    fs::rename(temporary, output.join("report.js"))
+    let temporary = output.join("report.json.tmp");
+    fs::write(&temporary, serde_json::to_vec(&report)?)?;
+    fs::rename(temporary, output.join("report.json"))
 }
 
 #[derive(Serialize)]

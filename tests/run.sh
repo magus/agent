@@ -161,11 +161,11 @@ for ((run=1; run<=count; run++)); do
         grep '^test result:' "$out/$group.log" || true
         if (( status )); then tail -15 "$out/$group.log"; fi
     done
-    if [[ ! -s "$out/mac/report.js" || ! -s "$out/iphone/report.js" ]]; then
+    if [[ ! -s "$out/mac/report.json" || ! -s "$out/iphone/report.json" ]]; then
         echo "The suite is missing a platform gallery report." >&2
         status=1
     fi
-    if (( run == count || status )) && [[ -s "$out/mac/report.js" || -s "$out/iphone/report.js" ]]; then
+    if (( run == count || status )) && [[ -s "$out/mac/report.json" || -s "$out/iphone/report.json" ]]; then
         publish_start=$SECONDS
         python3 tests/ui/screen_gallery/gallery.py publish "$out/mac" "$out/iphone"
         echo "Gallery publication: $((SECONDS-publish_start))s"
