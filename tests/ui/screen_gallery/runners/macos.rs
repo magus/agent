@@ -1,6 +1,5 @@
-use super::build_driver::build_driver;
-use super::mac;
-use super::member_service::{self, MemberAccess};
+use super::mac::Mac;
+use super::scenarios::{Device, Scenarios};
 use super::test_home::TestHome;
 use std::{fs, io, path::Path};
 
@@ -10,6 +9,17 @@ fn workspace_entry() -> io::Result<()> {
 }
 
 fn capture(path: &Path) -> io::Result<()> {
+    Mac::build_ui_tests()?;
+
+    let result = run_tests();
+    let home = std::env::home_dir().ok_or_else(|| io::Error::other("Missing guest home"))?;
+    let container = home.join("Library/Containers/com.iamnoah.agent.gallery-tests.xctrunner/Data");
+    super::copy_captures(&container, path)?;
+
+    result
+}
+
+fn run_tests() -> io::Result<()> {
     let home = TestHome::new()?;
     let preferences = home.0.join("Library/Preferences");
     fs::create_dir_all(&preferences)?;
@@ -19,29 +29,34 @@ fn capture(path: &Path) -> io::Result<()> {
     )?;
 
     let endpoint = home.0.join("service.json");
-    super::welcome_service::start(&home.0, &endpoint)?;
-
-    let driver = build_driver(&home.0)?;
-    let run_case = |name: &str| {
-        let app = mac::Mac::launch(&home.0)?;
-        app.check_and_quit(&driver, name, path)
+    let scenarios = Scenarios {
+        home: &home.0,
+        endpoint: &endpoint,
+        device: &Guest { home: &home.0 },
     };
 
-    let welcome = run_case("welcome");
-    let legacy = run_case("legacy_link");
+    let creation = scenarios.creation();
+    creation.and(scenarios.join())
+}
 
-    let creations = super::create_attempts::start(&home.0, &endpoint)?;
-    run_case("save_key")?;
-    let clipboard = std::process::Command::new("/usr/bin/pbpaste").output()?;
-    creations.check(clipboard);
+struct Guest<'a> {
+    home: &'a Path,
+}
 
-    super::join_service::start(&home.0, &endpoint)?;
-    run_case("join_workspace")?;
-
-    for access in [MemberAccess::Tool, MemberAccess::NoRoles] {
-        member_service::start(&home.0, &endpoint, access, "Studio Mac")?;
-        run_case(access.gallery_state())?;
+impl Device for Guest<'_> {
+    fn check(&self, test: &str) -> io::Result<()> {
+        Mac::check(self.home, test)
     }
 
-    welcome.and(legacy)
+    fn verify_retired_link(&self) -> io::Result<()> {
+        self.check("WelcomeTests/test_legacy_link")
+    }
+
+    fn clipboard(&self) -> io::Result<std::process::Output> {
+        std::process::Command::new("/usr/bin/pbpaste").output()
+    }
+
+    fn name(&self) -> &'static str {
+        "Studio Mac"
+    }
 }

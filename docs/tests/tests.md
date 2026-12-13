@@ -71,27 +71,30 @@ On a fresh installation, run:
 ```sh
 brew install openai/tools/tart
 tart clone ghcr.io/cirruslabs/macos-tahoe-base:latest macos-tahoe-base
-tart clone macos-tahoe-base agent-mac-gallery
-tart set agent-mac-gallery --cpu 2 --memory 6144 --display 1440x900pt
+tart clone macos-tahoe-base agent-mac-xctest
+tart set agent-mac-xctest --cpu 2 --memory 6144 --display 1440x900pt
 ```
 
-For the first boot, run `tart run agent-mac-gallery`. In the guest's System Settings,
-choose Appearance → Dark, then shut down the guest. The runner boots it headlessly thereafter.
-The Cirrus base image includes the guest agent and command line tools. The guest driver needs
-Accessibility and Screen Recording. The runner selects a 2× display mode and Display P3.
-Gallery review uses the existing 2000 × 1480 references.
+Run `tart run agent-mac-xctest` once to prepare the template. In the guest, choose
+Appearance → Dark and install full Xcode in Applications. Select it with
+`sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`. Open Xcode, review the
+license and finish first launch. Verify with `xcodebuild -checkFirstLaunchStatus`.
+The gallery uses Accessibility to position the window. Keep the template free of test data.
+Shut it down before running tests.
 
 ## Test runner
 
-The host builds Agent and runs the Rust and iPhone simulator tests. For the Mac gallery,
-it starts the Agent VM with a read-only input directory and a writable capture directory.
-The guest uses its own graphical login and clipboard. Mac tests that open windows belong
-in a Rust module with `::screen_gallery::macos::` in its path.
+The host builds Agent. Each Mac run boots a disposable clone of `agent-mac-xctest` with a
+read-only input directory and a writable capture directory. The guest has its own desktop and
+clipboard. It selects a 2× display and Display P3, then builds the `macos` XCTest target once.
+Rust launches Agent with a temporary home and limits network connections to localhost.
+XCTest attaches to that instance. The runner deletes the clone after the run.
 
-The Mac gallery, iPhone gallery, and non-UI tests start concurrently. The iPhone gallery builds
-its XCTest bundle once. One disposable simulator tests Welcome and Save key while another
-tests Join workspace. Each has its own app data, clipboard, and test service. XCTest writes
-a separate result bundle for each test under the run's `iphone-results` directory.
+The full suite starts all three groups concurrently. The iPhone gallery builds
+its XCTest bundle once. One disposable simulator tests Welcome and Secret key while another
+tests Join workspace and Workspace roles. Each has its own app data, clipboard, and test service.
+
+XCTest writes a separate result bundle for each test under the run's `iphone-results` directory.
 
 The non-UI group runs at background priority during a full run so the MacBook can schedule
 desktop work first. A standalone `tests/run.sh non-ui` keeps its usual priority.

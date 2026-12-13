@@ -138,7 +138,7 @@ impl Simulator {
                 "-project",
                 "tests/ui/UITests.xcodeproj",
                 "-scheme",
-                "UITests",
+                "iphone",
                 "-destination",
                 "generic/platform=iOS Simulator",
                 "-derivedDataPath",
@@ -166,7 +166,7 @@ impl Simulator {
                 "-project",
                 "tests/ui/UITests.xcodeproj",
                 "-scheme",
-                "UITests",
+                "iphone",
                 "-destination",
                 &destination,
                 "-parallel-testing-enabled",
@@ -176,7 +176,7 @@ impl Simulator {
             ])
             .arg("-resultBundlePath")
             .arg(bundle)
-            .arg(format!("-only-testing:UITests/{test}"))
+            .arg(format!("-only-testing:iphone/{test}"))
             .status()
             .unwrap();
         result.success()

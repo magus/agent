@@ -26,8 +26,8 @@ case "$count" in
     1|4) ;;
     *) echo "Usage: tests/run.sh [1|4|non-ui]" >&2; exit 2 ;;
 esac
-if ! tart get agent-mac-gallery >/dev/null; then
-    echo "Set up the local agent-mac-gallery VM as described in docs/tests/tests.md." >&2
+if ! tart get agent-mac-xctest >/dev/null; then
+    echo "Set up the local agent-mac-xctest VM as described in docs/tests/tests.md." >&2
     exit 1
 fi
 
@@ -82,7 +82,7 @@ for row in map(json.loads, sys.stdin):
         cp "$test_binary" "$batch/input/gallery-tests"
         echo "Mac build ready after ${SECONDS}s"
     fi
-    "$vm/start_gallery.sh" "$batch/input" "$out/mac"
+    "$vm/host.sh" "$batch/input" "$out/mac"
 }
 
 run_iphone() {

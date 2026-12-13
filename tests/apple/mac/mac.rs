@@ -8,7 +8,7 @@ pub(super) struct Mac {
 }
 
 impl Mac {
-    pub(super) fn launch(home: &Path) -> io::Result<Self> {
+    fn launch(home: &Path) -> io::Result<Self> {
         let executable = test_build::mac_app().join("Contents/MacOS/AgentApp");
         let process = Command::new("/usr/bin/sandbox-exec")
             .args(["-f", "tests/apple/mac/loopback.sb"])
@@ -21,29 +21,58 @@ impl Mac {
         Ok(Self { process })
     }
 
-    pub(super) fn check_and_quit(
-        mut self,
-        driver: &Path,
-        case: &str,
-        gallery: &Path,
-    ) -> io::Result<()> {
-        let status = Command::new(driver)
-            .arg(self.process.id().to_string())
-            .arg(case)
-            .arg(gallery)
-            .status()
-            .map_err(|error| io::Error::other(format!("Run {case}: {error}")))?;
+    pub(super) fn build_ui_tests() -> io::Result<()> {
+        // Verify the guest desktop before starting Xcode or opening Agent.
+        test_build::mac_app();
+        let status = xcodebuild()
+            .args(["-quiet", "build-for-testing"])
+            .status()?;
         if !status.success() {
-            return Err(io::Error::other(format!(
-                "UI check exited {status}: {case}"
-            )));
+            return Err(io::Error::other(format!("Build Mac UI tests: {status}")));
         }
-        let exit = self.process.wait()?;
-        if !exit.success() {
-            return Err(io::Error::other(format!("Agent exited {exit}")));
-        }
+
         Ok(())
     }
+
+    pub(super) fn check(home: &Path, test: &str) -> io::Result<()> {
+        let app = Self::launch(home)?;
+        let ready = Command::new("./prepare_window")
+            .arg(app.process.id().to_string())
+            .status()?;
+        if !ready.success() {
+            return Err(io::Error::other(format!(
+                "Prepare window for {test}: {ready}"
+            )));
+        }
+
+        let status = xcodebuild()
+            .env("TEST_RUNNER_AGENT_TEST_MAC_APP", test_build::mac_app())
+            .arg("test-without-building")
+            .arg(format!("-only-testing:macos/{test}"))
+            .status()?;
+        if !status.success() {
+            return Err(io::Error::other(format!("Mac UI test {test}: {status}")));
+        }
+
+        Ok(())
+    }
+}
+
+fn xcodebuild() -> Command {
+    let mut command = Command::new("xcodebuild");
+    command.args([
+        "-project",
+        "tests/ui/UITests.xcodeproj",
+        "-scheme",
+        "macos",
+        "-destination",
+        "platform=macOS,arch=arm64",
+        "-derivedDataPath",
+        "derived",
+        "-parallel-testing-enabled",
+        "NO",
+    ]);
+    command
 }
 
 impl Drop for Mac {

@@ -161,7 +161,7 @@ def source_fingerprint(repo):
     # Git lists source paths, including new files. Hash their working contents.
     path_list = [
         "Cargo.toml", "Cargo.lock", "src", "assets", "packaging", "tests/apple",
-        "tests/ui/UITests.xcodeproj", "tests/ui/screen_gallery",
+        "tests/ui/UITests.xcodeproj", "tests/ui/screen_gallery", "tests/ui/mac_vm",
         ":(exclude)tests/ui/screen_gallery/gallery.py",
         ":(exclude)tests/ui/screen_gallery/gallery_test.rs",
         ":(exclude)tests/ui/screen_gallery/viewer", ":(exclude)**/__pycache__/**",

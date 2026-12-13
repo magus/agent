@@ -73,14 +73,19 @@ reports through `core/capture/gallery_index.rs`. The web page and its build scri
 Start with the test that already reaches the state. Assert what should be visible, then save the
 capture there. For example, Create workspace captures `workspace_role_admin` on arrival.
 
-- Mac cases live in `macos/cases/`. Name the Swift file and its function after the case, such as
-  `workspace_role_tool`. The build discovers the files and compiles a lookup by function name.
-- iPhone XCTest cases live in `iphone/`, grouped by screen. Xcode includes new files in that
-  directory automatically. Use the same case name with XCTest’s `test_` prefix.
-- For a new test that needs its own service setup, add its invocation in `runners/macos.rs` and
-  `runners/iphone.rs`. An extra capture inside an existing test needs no runner edit.
+- Put XCTest cases under `macos/<screen>/` and `iphone/<screen>/`. The two targets in
+  `tests/ui/UITests.xcodeproj` discover Swift files in their platform directories.
+  Use the same class and method names, such as `WorkspaceTests/test_workspace_role_tool`.
+- Call `try save("agent/workspace", "workspace_role_tool")` after checking the state.
+  The Mac test attaches to the app Rust launched. The iPhone test launches the simulator app.
+- Define each starting condition once in `screens/agent/<screen>/service.rs`. Use the real
+  isolated service and simulate only the responses needed for the scenario.
+- Put the service setup, XCTest calls and service checks in `runners/scenarios/<screen>.rs`.
+  Group screens in `runners/scenarios/mod.rs` for both platforms. Keep device operations in
+  the platform runners. An extra capture in an existing test needs no runner edit.
 - Add a new visible state to its screen’s column in `screen_gallery.rs`. That entry sets its
   position and label in the gallery and requires a capture from each platform.
+  For another product, add its own entry in `SECTIONS`. The folder name alone adds no group.
 
 Both platforms write `agent/<screen>/<state>/<platform>.png`. Each simulator writes its own
 gallery directory, which the runner copies before deleting the simulator.

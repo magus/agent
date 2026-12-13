@@ -1,9 +1,9 @@
 use super::{mac, simulator};
 use std::{fs, io, path::Path};
 mod gallery_test;
+#[path = "runners/scenarios/mod.rs"]
+mod scenarios;
 
-#[path = "macos/build_driver.rs"]
-mod build_driver;
 #[path = "runners/macos.rs"]
 mod macos;
 #[path = "core/test_home.rs"]
@@ -11,33 +11,33 @@ mod test_home;
 
 #[path = "core/compare/compare.rs"]
 mod compare;
-#[path = "screens/agent/save_key/create_attempts.rs"]
-mod create_attempts;
 #[path = "core/capture/gallery_index.rs"]
 mod gallery_index;
 #[path = "runners/iphone.rs"]
 mod iphone;
 #[path = "core/start_isolated_service.rs"]
 mod isolated_service;
-#[path = "screens/agent/join_workspace/join_service.rs"]
-mod join_service;
-#[path = "screens/agent/workspace/member_service.rs"]
-mod member_service;
-#[path = "screens/agent/splash/welcome_service.rs"]
-mod welcome_service;
+#[path = "screens/agent/join_workspace/service.rs"]
+mod join_workspace;
+#[path = "screens/agent/secret_key/service.rs"]
+mod secret_key;
+#[path = "screens/agent/welcome/service.rs"]
+mod welcome;
+#[path = "screens/agent/workspace/service.rs"]
+mod workspace;
 
 type Column = &'static [(&'static str, &'static str, &'static str)];
 type Flow = (&'static str, &'static str, &'static [Column]);
 
 const WELCOME: Column = &[
-    ("agent/splash/initial", "Welcome", ""),
-    ("agent/splash/startup_error", "Service unavailable", ""),
+    ("agent/welcome/initial", "Welcome", ""),
+    ("agent/welcome/startup_error", "Service unavailable", ""),
 ];
-const SAVE_KEY: Column = &[
-    ("agent/save_key/initial", "Before saved key", ""),
-    ("agent/save_key/ready", "After saved key", ""),
-    ("agent/save_key/created", "Create workspace success", ""),
-    ("agent/save_key/failed", "Create workspace failed", ""),
+const SECRET_KEY: Column = &[
+    ("agent/secret_key/initial", "Before saved key", ""),
+    ("agent/secret_key/ready", "After saved key", ""),
+    ("agent/secret_key/created", "Create workspace success", ""),
+    ("agent/secret_key/failed", "Create workspace failed", ""),
 ];
 const JOIN_WORKSPACE: &[Column] = &[
     &[
@@ -84,12 +84,32 @@ const WORKSPACE: Column = &[
 const SECTIONS: &[(&str, &[Flow])] = &[(
     "Agent",
     &[
-        ("splash", "Welcome", &[WELCOME]),
-        ("save_key", "Secret key", &[SAVE_KEY]),
+        ("welcome", "Welcome", &[WELCOME]),
+        ("secret_key", "Secret key", &[SECRET_KEY]),
         ("join_workspace", "Join workspace", JOIN_WORKSPACE),
         ("workspace", "Workspace", &[WORKSPACE]),
     ],
 )];
+
+// Keep captures from completed steps even when a later assertion fails.
+fn copy_captures(container: &Path, destination: &Path) -> io::Result<()> {
+    let captures = container.join("Documents/gallery");
+    if !captures.exists() {
+        return Ok(());
+    }
+
+    let status = std::process::Command::new("/usr/bin/ditto")
+        .arg(&captures)
+        .arg(destination)
+        .status()?;
+    if !status.success() {
+        return Err(io::Error::other(format!(
+            "Copy {}: {status}",
+            captures.display()
+        )));
+    }
+    Ok(())
+}
 
 fn check_entry_captures(
     platform: &str,
