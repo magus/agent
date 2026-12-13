@@ -5,7 +5,7 @@ use syn::{Item, spanned::Spanned};
 
 // Inspect source before conditional compilation so every platform follows the same rule.
 #[test]
-fn module_indexes_only_declare_modules_and_import_names() -> io::Result<()> {
+fn rust_modules_follow_layout_rules() -> io::Result<()> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let roots = crate_roots(root)?;
     let mut errors = Vec::new();
@@ -14,13 +14,7 @@ fn module_indexes_only_declare_modules_and_import_names() -> io::Result<()> {
     }
 
     errors.sort();
-    assert!(
-        errors.is_empty(),
-        "\n{}\n\nKeep module declarations, imports and re-exports in mod.rs.\n\
-         Move implementations into named files. Put shared code outside collection directories.\n\
-         Renaming the index does not fix this violation.",
-        errors.join("\n\n"),
-    );
+    assert!(errors.is_empty(), "\n{}", errors.join("\n\n"));
     Ok(())
 }
 
@@ -68,29 +62,37 @@ fn check_directory(
             continue;
         }
         let rust_file = kind.is_file() && path.extension().is_some_and(|ext| ext == "rs");
-        if rust_file && !roots.contains(&path) {
-            let source = fs::read_to_string(&path)?;
-            if let Some(error) = check_file(&path, &source) {
-                errors.push(error);
+        if !rust_file {
+            continue;
+        }
+
+        let source = fs::read_to_string(&path)?;
+        let file = match syn::parse_file(&source) {
+            Ok(file) => file,
+            Err(error) => {
+                let line = error.span().start().line;
+                errors.push(format!("{}:{line}: {error}", path.display()));
+                continue;
             }
+        };
+
+        super::module_paths::check(&path, &file.items, errors);
+        if !roots.contains(&path)
+            && let Some(error) = check_index(&path, &source, &file)
+        {
+            errors.push(error);
         }
     }
     Ok(())
 }
 
 fn check_file(path: &Path, source: &str) -> Option<String> {
-    let name = path.file_name()?.to_str()?;
+    let file = syn::parse_file(source).unwrap();
+    check_index(path, source, &file)
+}
 
-    let file = match syn::parse_file(source) {
-        Ok(file) => file,
-        Err(error) => {
-            return Some(format!(
-                "{}:{}: {error}",
-                path.display(),
-                error.span().start().line
-            ));
-        }
-    };
+fn check_index(path: &Path, source: &str, file: &syn::File) -> Option<String> {
+    let name = path.file_name()?.to_str()?;
     let child = file.items.iter().find(|item| declares_child(item));
     if name != "mod.rs" && child.is_none() {
         return None;
@@ -108,7 +110,10 @@ fn check_file(path: &Path, source: &str) -> Option<String> {
 
     if !lines.is_empty() {
         return Some(format!(
-            "{}: module index contains implementation\n{}",
+            "{}: module index contains implementation\n{}\n\
+             Keep module declarations, imports and re-exports in mod.rs.\n\
+             Move implementations into named files. Put shared code outside collection directories.\n\
+             Renaming the index does not fix this violation.",
             path.display(),
             lines.join("\n"),
         ));

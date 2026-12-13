@@ -1165,4 +1165,4 @@ mod link_tests {
 
 #[cfg(test)]
 #[path = "workspace_isolation_tests.rs"]
-mod isolation_tests;
+mod workspace_isolation_tests;

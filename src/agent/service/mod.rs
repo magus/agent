@@ -20,7 +20,7 @@ pub(crate) use service_store::ServiceStore;
 
 #[cfg(test)]
 #[path = "../../../tests/apple/build.rs"]
-mod test_build;
+mod build;
 
 #[cfg(test)]
 #[path = "../../../tests/apple/mac/mac.rs"]

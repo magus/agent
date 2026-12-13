@@ -1,4 +1,5 @@
-use super::isolated_service;
+use crate::service::default_workspace_name::default_workspace_name;
+use crate::service::screen_gallery::{GALLERY_WORKSPACE_ID, isolated_service};
 use sha2::{Digest, Sha256};
 use std::io;
 use std::path::Path;
@@ -6,12 +7,12 @@ use std::sync::Arc;
 use std::sync::Mutex;
 
 #[derive(Default)]
-pub(super) struct Creations {
+pub(in super::super) struct Creations {
     attempts: Mutex<Vec<serde_json::Value>>,
 }
 
 impl Creations {
-    pub(super) fn check(&self, clipboard: std::process::Output) {
+    pub(in super::super) fn check(&self, clipboard: std::process::Output) {
         assert!(clipboard.status.success(), "Could not read test clipboard");
         let key = std::str::from_utf8(&clipboard.stdout).unwrap().trim_end();
         assert_eq!(key.len(), 22, "Copy must include the full secret key");
@@ -34,7 +35,7 @@ impl Creations {
     }
 }
 
-pub(super) fn start(directory: &Path, endpoint: &Path) -> io::Result<Arc<Creations>> {
+pub(in super::super) fn start(directory: &Path, endpoint: &Path) -> io::Result<Arc<Creations>> {
     let attempts = Arc::new(Creations::default());
     let creations = Arc::clone(&attempts);
 
@@ -44,10 +45,7 @@ pub(super) fn start(directory: &Path, endpoint: &Path) -> io::Result<Arc<Creatio
             && let Some(list) = reply["memberships"].as_array_mut()
         {
             for workspace in list {
-                workspace["name"] = super::super::default_workspace_name::default_workspace_name(
-                    super::GALLERY_WORKSPACE_ID,
-                )
-                .into();
+                workspace["name"] = default_workspace_name(GALLERY_WORKSPACE_ID).into();
             }
         }
 

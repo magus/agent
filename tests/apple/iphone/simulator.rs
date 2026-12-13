@@ -53,7 +53,7 @@ impl Simulator {
         assert!(boot.success(), "Simulator boot failed");
 
         // Prepare the signed app while the simulator finishes booting.
-        let bundle = super::test_build::simulator_app();
+        let bundle = super::build::simulator_app();
         let ready = simctl().args(["bootstatus", id, "-b"]).status().unwrap();
         assert!(ready.success(), "Simulator boot did not finish");
 

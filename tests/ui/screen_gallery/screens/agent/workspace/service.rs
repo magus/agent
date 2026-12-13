@@ -1,16 +1,16 @@
-use super::isolated_service;
 use crate::protocol::Target;
+use crate::service::screen_gallery::{GALLERY_WORKSPACE_ID, isolated_service};
 use serde_json::json;
 use std::{fs, io, path::Path};
 
 #[derive(Clone, Copy)]
-pub(super) enum MemberAccess {
+pub(in super::super) enum MemberAccess {
     Tool,
     NoRoles,
 }
 
 impl MemberAccess {
-    pub(super) fn gallery_state(self) -> &'static str {
+    pub(in super::super) fn gallery_state(self) -> &'static str {
         match self {
             Self::Tool => "workspace_role_tool",
             Self::NoRoles => "workspace_role_none",
@@ -18,7 +18,7 @@ impl MemberAccess {
     }
 }
 
-pub(super) fn start(
+pub(in super::super) fn start(
     directory: &Path,
     endpoint: &Path,
     access: MemberAccess,
@@ -27,7 +27,7 @@ pub(super) fn start(
     let home = directory.join(access.gallery_state());
     fs::create_dir(&home)?;
 
-    let workspace = super::GALLERY_WORKSPACE_ID;
+    let workspace = GALLERY_WORKSPACE_ID;
     let invite = uuid::Uuid::new_v4().to_string();
     let tool = matches!(access, MemberAccess::Tool);
     let stored = json!({

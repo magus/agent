@@ -1,8 +1,8 @@
-use super::isolated_service;
+use crate::service::screen_gallery::isolated_service;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{io, path::Path};
 
-pub(super) fn start(directory: &Path, endpoint: &Path) -> io::Result<()> {
+pub(in super::super) fn start(directory: &Path, endpoint: &Path) -> io::Result<()> {
     let first_membership = AtomicBool::new(true);
     isolated_service::start(directory, endpoint, move |request, _| {
         if request["workspace_action"] == "memberships"

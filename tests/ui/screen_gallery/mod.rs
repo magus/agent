@@ -24,13 +24,13 @@ mod device;
 #[path = "core/runner/temp_dir.rs"]
 mod temp_dir;
 
-#[path = "screens/agent/join_workspace/service.rs"]
+#[path = "screens/agent/join_workspace/mod.rs"]
 mod join_workspace;
-#[path = "screens/agent/secret_key/service.rs"]
+#[path = "screens/agent/secret_key/mod.rs"]
 mod secret_key;
-#[path = "screens/agent/welcome/service.rs"]
+#[path = "screens/agent/welcome/mod.rs"]
 mod welcome;
-#[path = "screens/agent/workspace/service.rs"]
+#[path = "screens/agent/workspace/mod.rs"]
 mod workspace;
 
 use workspace_id::GALLERY_WORKSPACE_ID;

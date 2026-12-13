@@ -1,8 +1,8 @@
-use super::isolated_service;
+use crate::service::screen_gallery::isolated_service;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{fs, io, path::Path};
 
-pub(super) fn start(directory: &Path, endpoint: &Path) -> io::Result<()> {
+pub(in super::super) fn start(directory: &Path, endpoint: &Path) -> io::Result<()> {
     let home = directory.join("join");
     fs::create_dir(&home)?;
     fs::write(

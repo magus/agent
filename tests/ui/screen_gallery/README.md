@@ -83,7 +83,8 @@ capture there. For example, Create workspace captures `workspace_role_admin` on 
   Use the same class and method names, such as `WorkspaceTests/test_workspace_role_tool`.
 - Call `try save("agent/workspace", "workspace_role_tool")` after checking the state.
   The Mac test attaches to the app Rust launched. The iPhone test launches the simulator app.
-- Define each starting condition once in `screens/agent/<screen>/service.rs`. Use the real
+- Expose `service.rs` from each screen's `mod.rs` so scenarios can call `welcome::service::start()`.
+  Define each starting condition once in `screens/agent/<screen>/service.rs`. Use the real
   isolated service and simulate only the responses needed for the scenario.
 - Put the service setup, XCTest calls and service checks in `runners/scenarios/<screen>.rs`.
   Each platform runner schedules its scenarios. Keep shared device and context code in

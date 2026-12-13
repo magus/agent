@@ -33,6 +33,10 @@ and re-exports. Move implementations to files named after their responsibilities
 Renaming an index does not change this rule. Crate roots and implementation files that
 declare only `#[cfg(test)]` companion modules are exceptions.
 
+When using `#[path]` for a Rust module, match the module name to the filename without
+`.rs`. For `mod.rs`, use the containing directory name. For example, declare
+`welcome/mod.rs` as `mod welcome;` and expose `service.rs` inside it as `mod service;`.
+
 ## Product simplicity
 
 Start with the simplest flow that serves the user's task. Reuse an existing entry point when it
