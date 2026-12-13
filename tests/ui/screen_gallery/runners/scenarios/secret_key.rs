@@ -1,9 +1,9 @@
-use super::super::secret_key as service;
-use super::Scenarios;
+use super::super::Context;
+use crate::service::screen_gallery::secret_key as service;
 use std::io;
 
-impl Scenarios<'_> {
-    pub(super) fn secret_key(&self) -> io::Result<()> {
+impl Context<'_> {
+    pub(in super::super) fn secret_key(&self) -> io::Result<()> {
         let creations = service::start(self.home, self.endpoint)?;
 
         self.device.check("SecretKeyTests/test_secret_key")?;

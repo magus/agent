@@ -86,13 +86,14 @@ capture there. For example, Create workspace captures `workspace_role_admin` on 
 - Define each starting condition once in `screens/agent/<screen>/service.rs`. Use the real
   isolated service and simulate only the responses needed for the scenario.
 - Put the service setup, XCTest calls and service checks in `runners/scenarios/<screen>.rs`.
-  Keep shared sequences in `runners/scenarios/scenarios.rs`. Each platform runner schedules them.
+  Each platform runner schedules its scenarios. Keep shared device and context code in
+  `core/runner/` and shared workspace data and service setup in `core/service/`.
   An extra capture in an existing test needs no runner edit.
 - Keep screen tests in `iphone/` and `macos/`. Each target also includes `core/xctest/shared/`
   and its own platform folder under `core/xctest/`.
 - Use `appears(within:)` and `disappears(within:)` from `core/xctest/shared/` to check an element
   immediately and wait only if needed. Keep assertions and the screenshot stability checks.
-- Add a new visible state to its screen’s column in `screen_gallery.rs`. That entry sets its
+- Add a new visible state to its screen’s column in `core/capture/sections.rs`. That entry sets its
   position and label in the gallery and requires a capture from each platform.
   For another product, add its own entry in `SECTIONS`. The folder name alone adds no group.
 

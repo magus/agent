@@ -31,5 +31,5 @@ mod mac;
 mod simulator;
 
 #[cfg(test)]
-#[path = "../../../tests/ui/screen_gallery/screen_gallery.rs"]
+#[path = "../../../tests/ui/screen_gallery/mod.rs"]
 mod screen_gallery;

@@ -5,7 +5,7 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use super::SECTIONS;
+use super::sections::SECTIONS;
 
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]

@@ -9,7 +9,7 @@ export RUST_TEST_THREADS=${RUST_TEST_THREADS:-2}
 
 non_ui_command=(
     /usr/bin/nice -n 10 cargo test --workspace --no-fail-fast --
-    --skip ::screen_gallery::macos:: --skip ::screen_gallery::iphone::
+    --skip ::screen_gallery::runners::macos:: --skip ::screen_gallery::runners::iphone::
 )
 if [[ ${1:-} == non-ui && $# == 1 ]]; then
     exec "${non_ui_command[@]}"
@@ -124,7 +124,7 @@ run_iphone() {
     fi
     echo "iPhone app ready after ${SECONDS}s"
     AGENT_GALLERY_DIR="$out/iphone" /usr/bin/nice -n 10 \
-        "$batch/input/gallery-tests" ::screen_gallery::iphone:: --nocapture
+        "$batch/input/gallery-tests" ::screen_gallery::runners::iphone:: --nocapture
 }
 
 time_group() (

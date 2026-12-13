@@ -1,8 +1,8 @@
-use super::super::join_workspace as service;
-use super::Scenarios;
+use super::super::Context;
+use crate::service::screen_gallery::join_workspace as service;
 use std::io;
 
-impl Scenarios<'_> {
+impl Context<'_> {
     pub(in super::super) fn join_workspace(&self) -> io::Result<()> {
         service::start(self.home, self.endpoint)?;
 

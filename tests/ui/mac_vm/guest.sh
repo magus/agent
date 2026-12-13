@@ -15,4 +15,4 @@ ditto Agent.app "$AGENT_TEST_MAC_APP"
 
 cd "$workspace"
 export AGENT_GALLERY_DIR='/Volumes/My Shared Files/output'
-'/Volumes/My Shared Files/input/gallery-tests' ::screen_gallery::macos:: --test-threads=1 --nocapture
+'/Volumes/My Shared Files/input/gallery-tests' ::screen_gallery::runners::macos:: --test-threads=1 --nocapture

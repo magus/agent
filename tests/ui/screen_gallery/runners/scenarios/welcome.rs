@@ -1,9 +1,9 @@
-use super::super::welcome as service;
-use super::Scenarios;
+use super::super::Context;
+use crate::service::screen_gallery::welcome as service;
 use std::io;
 
-impl Scenarios<'_> {
-    pub(super) fn welcome(&self) -> io::Result<()> {
+impl Context<'_> {
+    pub(in super::super) fn welcome(&self) -> io::Result<()> {
         service::start(self.home, self.endpoint)?;
 
         let welcome = self.device.check("WelcomeTests/test_welcome");

@@ -1,6 +1,5 @@
-use super::scenarios::{Device, Scenarios};
-use super::simulator;
-use super::test_home::TestHome;
+use super::{Context, Device, TempDir};
+use crate::service::simulator;
 use std::{io, path::Path};
 
 #[test]
@@ -25,21 +24,24 @@ fn capture(path: &Path) -> io::Result<()> {
     })
 }
 
-fn creation_and_roles(tests: &Scenarios) -> io::Result<()> {
-    let created = tests.creation();
-    created.and(tests.workspace())
+fn creation_and_roles(context: &Context) -> io::Result<()> {
+    let welcome = context.welcome();
+    let secret_key = context.secret_key();
+    let workspace = context.workspace();
+
+    welcome.and(secret_key).and(workspace)
 }
 
 fn run_on_simulator(
     simulator: simulator::Simulator,
     path: &Path,
-    run: fn(&Scenarios) -> io::Result<()>,
+    run: fn(&Context) -> io::Result<()>,
 ) -> io::Result<()> {
     simulator.set_gallery_appearance();
 
-    let home = TestHome::new()?;
+    let home = TempDir::new()?;
     let endpoint = simulator.home("com.iamnoah.agent")?.join("service.json");
-    let result = run(&Scenarios {
+    let result = run(&Context {
         home: &home.0,
         endpoint: &endpoint,
         device: &Phone {
