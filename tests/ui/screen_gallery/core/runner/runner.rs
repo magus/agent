@@ -14,14 +14,22 @@ pub(super) fn run<'a>(
     result
 }
 
+pub(super) fn focused_scenario() -> Option<String> {
+    std::env::var("AGENT_GALLERY_SCENARIO")
+        .ok()
+        .filter(|name| !name.is_empty())
+}
+
 pub(super) struct Scenario {
+    pub name: &'static str,
     run: fn(&Context) -> io::Result<()>,
     pub second_simulator: bool,
 }
 
 impl Scenario {
-    pub(super) const fn new(run: fn(&Context) -> io::Result<()>) -> Self {
+    pub(super) const fn new(name: &'static str, run: fn(&Context) -> io::Result<()>) -> Self {
         Self {
+            name,
             run,
             second_simulator: false,
         }

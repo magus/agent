@@ -8,12 +8,18 @@ fn workspace_entry() -> io::Result<()> {
 }
 
 fn capture(path: &Path) -> io::Result<()> {
-    simulator::Simulator::build_ui_tests()?;
+    let (primary, secondary): (Vec<_>, Vec<_>) = scenario_list::selected()?
+        .iter()
+        .partition(|scenario| !scenario.second_simulator);
 
-    let (primary, secondary) = scenario_list::iphone_groups();
+    simulator::Simulator::build_ui_tests()?;
 
     // Boot one at a time. Start the longer group while the second simulator boots.
     let first = simulator::Simulator::new(path);
+    if primary.is_empty() || secondary.is_empty() {
+        return run_on_simulator(first, path, [primary, secondary].concat());
+    }
+
     std::thread::scope(|scope| {
         let first_run = scope.spawn(move || run_on_simulator(first, path, primary));
 

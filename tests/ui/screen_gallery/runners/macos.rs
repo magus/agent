@@ -32,7 +32,7 @@ fn run_tests() -> io::Result<()> {
         device: &Guest { home: &home.0 },
     };
 
-    runner::run(&context, scenario_list::ALL)
+    runner::run(&context, scenario_list::selected()?)
 }
 
 struct Guest<'a> {

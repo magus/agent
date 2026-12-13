@@ -1,4 +1,4 @@
-use super::{compare, gallery_index, sections::SECTIONS};
+use super::{compare, gallery_index, runner, sections::SECTIONS};
 use std::{fs, io, path::Path};
 
 pub(super) fn check_entry_captures(
@@ -26,6 +26,8 @@ pub(super) fn check_entry_captures(
     }
 
     let capture_result = std::panic::catch_unwind(|| capture(&directory));
+    let focused = runner::focused_scenario().is_some();
+    let mut captured = false;
     let mut comparison = Ok(());
     for (path, _, _) in states {
         let (screen, state) = path.rsplit_once('/').unwrap();
@@ -34,8 +36,9 @@ pub(super) fn check_entry_captures(
             .join(format!("{platform}.png"))
             .is_file()
         {
+            captured = true;
             comparison = comparison.and(compare::compare(platform, screen, state, None));
-        } else {
+        } else if !focused {
             gallery_index::record(
                 platform,
                 screen,
@@ -47,6 +50,10 @@ pub(super) fn check_entry_captures(
                 "Missing gallery capture: {path}/{platform}.png"
             )));
         }
+    }
+
+    if focused && !captured {
+        comparison = Err(io::Error::other("No gallery images captured"));
     }
 
     match capture_result {

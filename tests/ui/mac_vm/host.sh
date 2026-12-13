@@ -116,6 +116,7 @@ if [[ $template == "$snapshot" ]]; then
 fi
 status=0
 tart exec "$name" /usr/bin/env \
+    "AGENT_GALLERY_SCENARIO=${AGENT_GALLERY_SCENARIO:-}" \
     "AGENT_GALLERY_SOURCE_FINGERPRINT=$AGENT_GALLERY_SOURCE_FINGERPRINT" \
     /bin/bash '/Volumes/My Shared Files/input/tests/ui/mac_vm/guest.sh' || status=$?
 

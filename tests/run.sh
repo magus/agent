@@ -22,7 +22,13 @@ fi
 shift
 
 mode=${1:-1}
-if (( $# > 1 )); then exit 2; fi
+if (( $# > 1 )); then
+    if [[ $# != 2 || -z $2 || ( $mode != mac && $mode != iphone ) ]]; then
+        echo "Usage: tests/run.sh mac|iphone [scenario]" >&2
+        exit 2
+    fi
+fi
+export AGENT_GALLERY_SCENARIO=${2:-}
 case "$mode" in
     1|4) count=$mode ;;
     mac|prepare-mac|iphone|gallery) count=1 ;;

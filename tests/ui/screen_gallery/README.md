@@ -16,6 +16,14 @@
    Before publishing the gallery from this run, it checks whether the app or capture inputs
    changed during testing. If they changed, the suite fails and keeps the previous gallery.
 
+   To run one scenario, use `tests/run.sh mac join_workspace` or
+   `tests/run.sh iphone join_workspace`. Choose `welcome`, `secret_key`, `join_workspace`
+   or `workspace`. A focused iPhone run uses one disposable simulator. The command
+   prints the dated output directory. Find the images and report under `run-1/mac`
+   or `run-1/iphone`. Secret key also checks the Admin image captured after creation.
+   Workspace checks the Tool and no-role states. Focused runs compare the registered images
+   they produce and fail if none appear. Run the whole platform to check for missing images.
+
 2. **Open the [current gallery](../../../.scratch/gallery/index.html).** A completed capture
    run replaces this page, including when the screenshots differ from their references.
 
@@ -89,7 +97,7 @@ capture there. For example, Create workspace captures `workspace_role_admin` on 
 - Add captures to an existing scenario when it already reaches the state. For a new scenario,
   put the service setup, XCTest calls and service checks in `runners/scenarios/<screen>.rs`.
   Name its entry point `run`. Declare the module in `runners/scenarios/mod.rs` and add
-  `Scenario::new(<screen>::run)` to `runners/scenario_list.rs`.
+  `scenario!(<screen>)` to `runners/scenario_list.rs`.
   Mac runs the list in order. iPhone runs the same list on
   the first simulator except for entries marked `.on_second_simulator()`.
   Keep shared device and context code in `core/runner/` and service setup in `core/service/`.

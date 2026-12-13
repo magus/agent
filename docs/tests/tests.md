@@ -96,6 +96,10 @@ boots a fresh clone of `agent-mac-xctest`.
 | `tests/run.sh gallery` | Mac, then iPhone                     | Publish the gallery and leave review apps alone |
 | `tests/run.sh non-ui`  | Rust tests outside the two UI groups | Print results in the terminal                   |
 
+Append a scenario to either single-platform command to run it alone. For example,
+`tests/run.sh iphone join_workspace` uses one simulator. See the
+[gallery guide](../../tests/ui/screen_gallery/README.md) for the scenario names.
+
 Single-platform runs leave the combined gallery intact. The runner prints the dated run folder.
 
 While the disposable VM starts, the host builds the `macos` XCTest target with two build
