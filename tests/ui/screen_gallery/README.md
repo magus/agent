@@ -88,8 +88,9 @@ capture there. For example, Create workspace captures `workspace_role_admin` on 
   isolated service and simulate only the responses needed for the scenario.
 - Add captures to an existing scenario when it already reaches the state. For a new scenario,
   put the service setup, XCTest calls and service checks in `runners/scenarios/<screen>.rs`.
-  Declare the module and re-export its function in `runners/scenarios/mod.rs`. Add one entry
-  to `runners/scenario_list.rs`. Mac runs the list in order. iPhone runs the same list on
+  Name its entry point `run`. Declare the module in `runners/scenarios/mod.rs` and add
+  `Scenario::new(<screen>::run)` to `runners/scenario_list.rs`.
+  Mac runs the list in order. iPhone runs the same list on
   the first simulator except for entries marked `.on_second_simulator()`.
   Keep shared device and context code in `core/runner/` and service setup in `core/service/`.
 - Keep screen tests in `iphone/` and `macos/`. Each target also includes `core/xctest/shared/`

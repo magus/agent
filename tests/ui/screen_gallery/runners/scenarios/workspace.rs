@@ -3,7 +3,7 @@ use crate::service::screen_gallery::workspace;
 use crate::service::screen_gallery::workspace::service::MemberAccess;
 use std::io;
 
-pub(in super::super) fn workspace(context: &Context<'_>) -> io::Result<()> {
+pub(in super::super) fn run(context: &Context<'_>) -> io::Result<()> {
     for access in [MemberAccess::Tool, MemberAccess::NoRoles] {
         workspace::service::start(
             context.home,
