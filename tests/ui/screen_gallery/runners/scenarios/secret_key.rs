@@ -2,14 +2,12 @@ use super::super::Context;
 use crate::service::screen_gallery::secret_key;
 use std::io;
 
-impl Context<'_> {
-    pub(in super::super) fn secret_key(&self) -> io::Result<()> {
-        let creations = secret_key::service::start(self.home, self.endpoint)?;
+pub(in super::super) fn secret_key(context: &Context<'_>) -> io::Result<()> {
+    let creations = secret_key::service::start(context.home, context.endpoint)?;
 
-        self.device.check("SecretKeyTests/test_secret_key")?;
+    context.device.check("SecretKeyTests/test_secret_key")?;
 
-        let clipboard = self.device.clipboard()?;
-        creations.check(clipboard);
-        Ok(())
-    }
+    let clipboard = context.device.clipboard()?;
+    creations.check(clipboard);
+    Ok(())
 }

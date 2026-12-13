@@ -86,10 +86,12 @@ capture there. For example, Create workspace captures `workspace_role_admin` on 
 - Expose `service.rs` from each screen's `mod.rs` so scenarios can call `welcome::service::start()`.
   Define each starting condition once in `screens/agent/<screen>/service.rs`. Use the real
   isolated service and simulate only the responses needed for the scenario.
-- Put the service setup, XCTest calls and service checks in `runners/scenarios/<screen>.rs`.
-  Each platform runner schedules its scenarios. Keep shared device and context code in
-  `core/runner/` and shared workspace data and service setup in `core/service/`.
-  An extra capture in an existing test needs no runner edit.
+- Add captures to an existing scenario when it already reaches the state. For a new scenario,
+  put the service setup, XCTest calls and service checks in `runners/scenarios/<screen>.rs`.
+  Declare the module and re-export its function in `runners/scenarios/mod.rs`. Add one entry
+  to `runners/scenario_list.rs`. Mac runs the list in order. iPhone runs the same list on
+  the first simulator except for entries marked `.on_second_simulator()`.
+  Keep shared device and context code in `core/runner/` and service setup in `core/service/`.
 - Keep screen tests in `iphone/` and `macos/`. Each target also includes `core/xctest/shared/`
   and its own platform folder under `core/xctest/`.
 - Use `appears(within:)` and `disappears(within:)` from `core/xctest/shared/` to check an element

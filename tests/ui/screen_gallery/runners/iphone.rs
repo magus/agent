@@ -1,4 +1,4 @@
-use super::{Context, Device, TempDir};
+use super::{Context, Device, TempDir, runner, scenario_list};
 use crate::service::simulator;
 use std::{io, path::Path};
 
@@ -10,45 +10,39 @@ fn workspace_entry() -> io::Result<()> {
 fn capture(path: &Path) -> io::Result<()> {
     simulator::Simulator::build_ui_tests()?;
 
+    let (primary, secondary) = scenario_list::iphone_groups();
+
     // Boot one at a time. Start the longer group while the second simulator boots.
     let first = simulator::Simulator::new(path);
     std::thread::scope(|scope| {
-        let creation = scope.spawn(move || run_on_simulator(first, path, creation_and_roles));
+        let first_run = scope.spawn(move || run_on_simulator(first, path, primary));
 
         let second = simulator::Simulator::new(path);
-        let joined = run_on_simulator(second, path, |tests| tests.join_workspace());
-        creation
-            .join()
-            .expect("Workspace creation panicked")
-            .and(joined)
+        let second_result = run_on_simulator(second, path, secondary);
+        let first_result = first_run.join().expect("First simulator panicked");
+
+        first_result.and(second_result)
     })
-}
-
-fn creation_and_roles(context: &Context) -> io::Result<()> {
-    let welcome = context.welcome();
-    let secret_key = context.secret_key();
-    let workspace = context.workspace();
-
-    welcome.and(secret_key).and(workspace)
 }
 
 fn run_on_simulator(
     simulator: simulator::Simulator,
     path: &Path,
-    run: fn(&Context) -> io::Result<()>,
+    scenario_list: Vec<&runner::Scenario>,
 ) -> io::Result<()> {
     simulator.set_gallery_appearance();
 
     let home = TempDir::new()?;
     let endpoint = simulator.home("com.iamnoah.agent")?.join("service.json");
-    let result = run(&Context {
+    let context = Context {
         home: &home.0,
         endpoint: &endpoint,
         device: &Phone {
             simulator: &simulator,
             endpoint: &endpoint,
         },
-    });
+    };
+    let result = runner::run(&context, scenario_list);
 
     let container = simulator.home("com.iamnoah.agent.layout-tests.xctrunner")?;
     super::copy_captures(&container, path)?;

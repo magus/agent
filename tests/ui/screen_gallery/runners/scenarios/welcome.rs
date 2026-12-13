@@ -2,11 +2,9 @@ use super::super::Context;
 use crate::service::screen_gallery::welcome;
 use std::io;
 
-impl Context<'_> {
-    pub(in super::super) fn welcome(&self) -> io::Result<()> {
-        welcome::service::start(self.home, self.endpoint)?;
+pub(in super::super) fn welcome(context: &Context<'_>) -> io::Result<()> {
+    welcome::service::start(context.home, context.endpoint)?;
 
-        let welcome = self.device.check("WelcomeTests/test_welcome");
-        welcome.and(self.device.verify_retired_link())
-    }
+    let welcome = context.device.check("WelcomeTests/test_welcome");
+    welcome.and(context.device.verify_retired_link())
 }

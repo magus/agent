@@ -1,4 +1,4 @@
-use super::{Context, Device, TempDir};
+use super::{Context, Device, TempDir, runner, scenario_list};
 use crate::service::mac::Mac;
 use std::{fs, io, path::Path};
 
@@ -32,12 +32,7 @@ fn run_tests() -> io::Result<()> {
         device: &Guest { home: &home.0 },
     };
 
-    let welcome = context.welcome();
-    let secret_key = context.secret_key();
-    let join_workspace = context.join_workspace();
-    let workspace = context.workspace();
-
-    welcome.and(secret_key).and(join_workspace).and(workspace)
+    runner::run(&context, scenario_list::ALL)
 }
 
 struct Guest<'a> {

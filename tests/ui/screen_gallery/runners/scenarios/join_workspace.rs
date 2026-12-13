@@ -2,10 +2,10 @@ use super::super::Context;
 use crate::service::screen_gallery::join_workspace;
 use std::io;
 
-impl Context<'_> {
-    pub(in super::super) fn join_workspace(&self) -> io::Result<()> {
-        join_workspace::service::start(self.home, self.endpoint)?;
+pub(in super::super) fn join_workspace(context: &Context<'_>) -> io::Result<()> {
+    join_workspace::service::start(context.home, context.endpoint)?;
 
-        self.device.check("JoinWorkspaceTests/test_join_workspace")
-    }
+    context
+        .device
+        .check("JoinWorkspaceTests/test_join_workspace")
 }

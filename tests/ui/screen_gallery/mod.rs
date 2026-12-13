@@ -21,6 +21,8 @@ mod workspace_id;
 mod context;
 #[path = "core/runner/device.rs"]
 mod device;
+#[path = "core/runner/runner.rs"]
+mod runner;
 #[path = "core/runner/temp_dir.rs"]
 mod temp_dir;
 
