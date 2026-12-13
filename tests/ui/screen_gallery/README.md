@@ -8,7 +8,11 @@
    tests/run.sh
    ```
 
-   The suite tests that changing the Copy icon makes an old gallery fail the freshness check.
+   Use `tests/run.sh gallery` to refresh both platforms without installing review apps or running
+   unrelated tests. Use `tests/run.sh mac` or `tests/run.sh iphone` to inspect one platform
+   without replacing the combined gallery.
+
+   The full suite tests that changing the Copy icon makes an old gallery fail the freshness check.
    Before publishing the gallery from this run, it checks whether the app or capture inputs
    changed during testing. If they changed, the suite fails and keeps the previous gallery.
 
@@ -52,7 +56,7 @@ If you share the gallery later, check it against the files on disk at that time.
 python3 tests/ui/screen_gallery/gallery.py check
 ```
 
-If the check fails, run `tests/run.sh` for fresh screenshots.
+If the check fails, run `tests/run.sh gallery` for fresh screenshots.
 
 ## How the suite publishes the gallery
 

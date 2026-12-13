@@ -47,13 +47,7 @@ UI and capture tests clone **Agent Test Template**. The runner shuts down the te
 cloning it and deletes each clone after testing. Use **Agent Manual** for [manual testing](../development/README.md#simulator).
 
 ```sh
-cargo test --lib service::screen_gallery::iphone:: -- --list
-```
-
-Replace `TEST_NAME` with the full name of an iPhone test from the list.
-
-```sh
-cargo test --lib TEST_NAME -- --exact
+tests/run.sh iphone
 ```
 
 ## Lint
@@ -84,17 +78,36 @@ Shut it down before running tests.
 
 ## Test runner
 
+| Command                | What runs                            | Output                                          |
+| ---------------------- | ------------------------------------ | ----------------------------------------------- |
+| `tests/run.sh`         | Both UI platforms and non-UI tests   | Publish the gallery and verify review apps      |
+| `tests/run.sh mac`     | Mac only                             | Keep `run-1/mac` in the dated run folder        |
+| `tests/run.sh iphone`  | iPhone only                          | Keep `run-1/iphone` in the dated run folder     |
+| `tests/run.sh gallery` | Mac, then iPhone                     | Publish the gallery and leave review apps alone |
+| `tests/run.sh non-ui`  | Rust tests outside the two UI groups | Print results in the terminal                   |
+
+Single-platform runs leave the combined gallery intact. The runner prints the dated run folder.
+
 The host builds Agent. Each Mac run boots a disposable clone of `agent-mac-xctest` with a
 read-only input directory and a writable capture directory. The guest has its own desktop and
 clipboard. It selects a 2× display and Display P3, then builds the `macos` XCTest target once.
 Rust launches Agent with a temporary home and limits network connections to localhost.
 XCTest attaches to that instance. The runner deletes the clone after the run.
 
+The suite lock protects the fixed Tart name `agent-mac-test-run`. The host records the clone's
+MAC address in `.build/tests/`. Before cloning again it stops and deletes a leftover VM
+only if the address matches. If the record is absent or differs, inspect the VM before removing
+it. This includes a crash between cloning and recording the address.
+
 The full suite starts all three groups concurrently. The iPhone gallery builds
 its XCTest bundle once. One disposable simulator tests Welcome and Secret key while another
 tests Join workspace and Workspace roles. Each has its own app data, clipboard, and test service.
 
-XCTest writes a separate result bundle for each test under the run's `iphone-results` directory.
+XCTest writes iPhone results to `run-<number>/diagnostics/iphone/*.xcresult`. These bundles
+survive publication. Mac result bundles stay on the disposable guest and disappear on deletion.
+Before cloning, the runner registers a unique simulator name under
+`.build/tests/simulators/`. It checks these names on exit and before the next iPhone run.
+Use `tests/run.sh iphone` for crash recovery. Direct Cargo runs lack the suite lock and registry.
 
 The non-UI group runs at background priority during a full run so the MacBook can schedule
 desktop work first. A standalone `tests/run.sh non-ui` keeps its usual priority.
@@ -102,5 +115,5 @@ desktop work first. A standalone `tests/run.sh non-ui` keeps its usual priority.
 The host measures WindowServer response time throughout the full suite. A missed 350 ms
 deadline stops the suite's process group with status 75 and cleans up its registered simulators.
 
-For a failure, inspect `mac.log`, `local.log`, or `iphone.log` in the dated test-suite
-directory printed by the runner.
+For a failure, inspect `mac.log`, `local.log`, or `iphone.log` under
+`.scratch/YYYY-MM-DD-HH-mm-tests/run-<number>/`. The runner prints the path.

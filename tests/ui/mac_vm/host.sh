@@ -4,6 +4,32 @@ set -euo pipefail
 input=$(cd "$1" && pwd)
 output=$(cd "$2" && pwd)
 name=agent-mac-test-run
+owner="${AGENT_TEST_DIR:?}/$name.mac"
+
+# The suite lock covers both recovery and the new run.
+recover_vm() {
+    local inventory config address
+    inventory=$(tart list --format json)
+    if ! jq -e --arg name "$name" 'any(.[]; .Source == "local" and .Name == $name)' <<< "$inventory" >/dev/null; then
+        rm -f "$owner"
+        return
+    fi
+
+    config=$(tart get "$name" --format json)
+    address=$(jq -er '.MACAddress' <<< "$config")
+    if [[ ! -s "$owner" || "$address" != "$(cat "$owner")" ]]; then
+        echo "Cannot verify ownership of $name. Leaving it untouched." >&2
+        exit 1
+    fi
+
+    if jq -e '.Running' <<< "$config" >/dev/null; then
+        tart stop "$name"
+    fi
+    tart delete "$name"
+    rm -f "$owner"
+}
+
+recover_vm
 
 mkdir -p "$input/tests/apple/mac" "$input/tests/ui/mac_vm" "$input/tests/ui/screen_gallery"
 ditto .build/native/macos/Agent.app "$input/Agent.app"
@@ -14,7 +40,6 @@ for tree in core screens macos; do
     ditto "tests/ui/screen_gallery/$tree" "$input/tests/ui/screen_gallery/$tree"
 done
 
-tart clone agent-mac-xctest "$name"
 vm_pid=""
 cleanup() {
     local stop_start=$SECONDS
@@ -22,13 +47,16 @@ cleanup() {
         kill -TERM "$vm_pid" 2>/dev/null || true
     fi
     if [[ -n "$vm_pid" ]]; then wait "$vm_pid" 2>/dev/null || true; fi
-    tart delete "$name"
+    recover_vm
     echo "VM stopped in $((SECONDS-stop_start))s"
 }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+tart clone agent-mac-xctest "$name"
+tart get "$name" --format json | jq -er '.MACAddress' > "$owner.tmp"
+mv "$owner.tmp" "$owner"
 boot_start=$SECONDS
 echo "Gallery inputs ready in ${SECONDS}s"
 

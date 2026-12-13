@@ -33,17 +33,21 @@ impl Simulator {
     pub(super) fn new(gallery: &std::path::Path) -> Self {
         let start = Instant::now();
         let template = test_template();
-        let id = simctl_output(&["clone", &template, "Agent UI tests"]);
+        // Register the unique name before simctl can create a device.
+        let token = uuid::Uuid::new_v4().to_string();
+        let name = format!("Agent UI tests {token}");
         let registration = std::env::var_os("AGENT_TEST_SIMULATOR_DIR")
-            .map(|dir| std::path::PathBuf::from(dir).join(&id));
+            .map(|dir| std::path::PathBuf::from(dir).join(token));
+        if let Some(path) = &registration {
+            std::fs::File::create_new(path).expect("register disposable simulator");
+        }
+
+        let id = simctl_output(&["clone", &template, &name]);
         let simulator = Simulator {
             id,
             registration,
-            result_directory: gallery.with_file_name("iphone-results"),
+            result_directory: gallery.with_file_name("diagnostics").join("iphone"),
         };
-        if let Some(path) = &simulator.registration {
-            std::fs::write(path, []).expect("register disposable simulator before boot");
-        }
         let id = simulator.id.as_str();
         let boot = simctl().args(["boot", id]).status().unwrap();
         assert!(boot.success(), "Simulator boot failed");
