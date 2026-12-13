@@ -16,6 +16,7 @@ dependencies = [
  "clap",
  "jsonwebtoken",
  "libc",
+ "proc-macro2",
  "rcgen",
  "rustls",
  "security-framework",

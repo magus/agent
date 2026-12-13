@@ -21,6 +21,18 @@ explicit reset. Compatibility becomes a requirement only when explicitly agreed.
 Use snake_case for project-owned functions, methods, parameters, variables, and fields.
 Use PascalCase for types and React components. Preserve names required by external APIs.
 
+## Directory organization
+
+Keep each collection directory limited to its members and its module index. For example,
+a scenarios directory contains only scenarios and the index. Put shared code in a folder
+under `core/` named for its purpose. Readers should be able to identify every member by
+scanning filenames.
+
+Keep Rust module indexes in `mod.rs`. They may contain only module declarations, imports
+and re-exports. Move implementations to files named after their responsibilities.
+Renaming an index does not change this rule. Crate roots and implementation files that
+declare only `#[cfg(test)]` companion modules are exceptions.
+
 ## Product simplicity
 
 Start with the simplest flow that serves the user's task. Reuse an existing entry point when it
