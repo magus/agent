@@ -2,16 +2,18 @@ use super::{Context, Device, TempDir, runner, scenario_list};
 use crate::service::mac::Mac;
 use std::{fs, io, path::Path};
 
+const PLATFORM: &str = "macos";
+
 #[test]
 fn workspace_entry() -> io::Result<()> {
-    super::check_entry_captures("macos", capture)
+    super::verify_captures(PLATFORM, capture)
 }
 
 fn capture(path: &Path) -> io::Result<()> {
     let result = run_tests();
     let home = std::env::home_dir().ok_or_else(|| io::Error::other("Missing guest home"))?;
     let container = home.join("Library/Containers/com.iamnoah.agent.gallery-tests.xctrunner/Data");
-    super::copy_captures(&container, path)?;
+    super::copy_captures(PLATFORM, &container, path)?;
 
     result
 }

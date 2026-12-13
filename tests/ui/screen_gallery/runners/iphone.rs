@@ -2,9 +2,11 @@ use super::{Context, Device, TempDir, runner, scenario_list};
 use crate::service::simulator;
 use std::{io, path::Path};
 
+const PLATFORM: &str = "iphone";
+
 #[test]
 fn workspace_entry() -> io::Result<()> {
-    super::check_entry_captures("iphone", capture)
+    super::verify_captures(PLATFORM, capture)
 }
 
 fn capture(path: &Path) -> io::Result<()> {
@@ -51,7 +53,7 @@ fn run_on_simulator(
     let result = runner::run(&context, scenario_list);
 
     let container = simulator.home("com.iamnoah.agent.layout-tests.xctrunner")?;
-    super::copy_captures(&container, path)?;
+    super::copy_captures(PLATFORM, &container, path)?;
 
     result
 }

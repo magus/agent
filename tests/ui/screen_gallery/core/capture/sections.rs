@@ -59,3 +59,12 @@ pub(super) const SECTIONS: &[(&str, &[Flow])] = &[(
         ("workspace", "Workspace", &[WORKSPACE]),
     ],
 )];
+
+pub(super) fn capture_paths() -> impl Iterator<Item = &'static str> {
+    SECTIONS
+        .iter()
+        .flat_map(|(_, flows)| flows.iter())
+        .flat_map(|(_, _, columns)| columns.iter())
+        .flat_map(|column| column.iter())
+        .map(|(path, _, _)| *path)
+}

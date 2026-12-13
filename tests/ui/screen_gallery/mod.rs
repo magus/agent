@@ -1,8 +1,6 @@
 mod gallery_test;
 mod runners;
 
-#[path = "core/capture/check_entry_captures.rs"]
-mod check_entry_captures;
 #[path = "core/compare/compare.rs"]
 mod compare;
 #[path = "core/capture/copy_captures.rs"]
@@ -11,6 +9,8 @@ mod copy_captures;
 mod gallery_index;
 #[path = "core/capture/sections.rs"]
 mod sections;
+#[path = "core/capture/verify_captures.rs"]
+mod verify_captures;
 
 #[path = "core/service/isolated_service.rs"]
 mod isolated_service;

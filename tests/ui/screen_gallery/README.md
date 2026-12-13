@@ -23,6 +23,8 @@
    or `run-1/iphone`. Secret key also checks the Admin image captured after creation.
    Workspace checks the Tool and no-role states. Focused runs compare the registered images
    they produce and fail if none appear. Run the whole platform to check for missing images.
+   Both modes reject unregistered screenshots. Correct the path in the Swift test or add the
+   new state to `core/capture/sections.rs`.
 
 2. **Open the [current gallery](../../../.scratch/gallery/index.html).** A completed capture
    run replaces this page, including when the screenshots differ from their references.
