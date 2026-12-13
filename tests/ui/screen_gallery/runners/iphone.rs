@@ -10,15 +10,31 @@ fn workspace_entry() -> io::Result<()> {
 
 fn capture(path: &Path) -> io::Result<()> {
     simulator::Simulator::build_ui_tests()?;
+
+    // Boot one at a time. Start the longer group while the second simulator boots.
+    let first = simulator::Simulator::new(path);
     std::thread::scope(|scope| {
-        let join = scope.spawn(|| run_on_simulator(path, |tests| tests.join()));
-        let creation = run_on_simulator(path, |tests| tests.creation());
-        creation.and(join.join().expect("Join workspace capture panicked"))
+        let creation = scope.spawn(move || run_on_simulator(first, path, creation_and_roles));
+
+        let second = simulator::Simulator::new(path);
+        let joined = run_on_simulator(second, path, |tests| tests.join_workspace());
+        creation
+            .join()
+            .expect("Workspace creation panicked")
+            .and(joined)
     })
 }
 
-fn run_on_simulator(path: &Path, run: fn(&Scenarios) -> io::Result<()>) -> io::Result<()> {
-    let simulator = simulator::Simulator::new(path);
+fn creation_and_roles(tests: &Scenarios) -> io::Result<()> {
+    let created = tests.creation();
+    created.and(tests.workspace())
+}
+
+fn run_on_simulator(
+    simulator: simulator::Simulator,
+    path: &Path,
+    run: fn(&Scenarios) -> io::Result<()>,
+) -> io::Result<()> {
     simulator.set_gallery_appearance();
 
     let home = TestHome::new()?;

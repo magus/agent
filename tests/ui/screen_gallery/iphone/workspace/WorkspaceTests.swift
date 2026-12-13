@@ -18,7 +18,7 @@ final class WorkspaceTests: ScreenCapture {
         app.launch()
 
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "iPhone", "Connected")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.appears(within: 5))
         XCTAssertEqual(row.label.contains("Tool"), expects_tool_badge)
         for action in ["Devices", "Clients", "Settings"] {
             XCTAssertFalse(app.buttons[action].exists)

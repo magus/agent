@@ -38,6 +38,10 @@ uuid = { version = "1", features = ["v4"] }
 [dev-dependencies]
 syn = { version = "2", features = ["full"] }
 
+# The transfer test hashes a 65 MiB file several times.
+[profile.test.package.sha2]
+opt-level = 3
+
 [profile.release]
 strip = true
 

@@ -28,6 +28,21 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		60BE1F16913C4CAABC07B5C5 /* Shared XCTest support */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = screen_gallery/core/xctest/shared;
+			sourceTree = "<group>";
+		};
+		C32D4C0CB31BE152D4018A21 /* iPhone XCTest support */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = screen_gallery/core/xctest/iphone;
+			sourceTree = "<group>";
+		};
+		49C1532CB7746F402E8ABF50 /* Mac XCTest support */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = screen_gallery/core/xctest/macos;
+			sourceTree = "<group>";
+		};
 		A841D091302A193000000003 /* Mac gallery tests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = screen_gallery/macos;
@@ -52,6 +67,9 @@
 		1F85D927A85F2A1DF6FFC6C3 = {
 			isa = PBXGroup;
 			children = (
+				60BE1F16913C4CAABC07B5C5 /* Shared XCTest support */,
+				C32D4C0CB31BE152D4018A21 /* iPhone XCTest support */,
+				49C1532CB7746F402E8ABF50 /* Mac XCTest support */,
 				A841D091302A193000000001 /* iPhone gallery tests */,
 				A841D091302A193000000003 /* Mac gallery tests */,
 				E4DABEC0CE7763339636BE2B /* Products */,
@@ -86,6 +104,8 @@
 			buildRules = ();
 			dependencies = ();
 			fileSystemSynchronizedGroups = (
+				60BE1F16913C4CAABC07B5C5 /* Shared XCTest support */,
+				49C1532CB7746F402E8ABF50 /* Mac XCTest support */,
 				A841D091302A193000000003 /* Mac gallery tests */,
 			);
 			name = macos;
@@ -106,6 +126,8 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
+				60BE1F16913C4CAABC07B5C5 /* Shared XCTest support */,
+				C32D4C0CB31BE152D4018A21 /* iPhone XCTest support */,
 				A841D091302A193000000001 /* iPhone gallery tests */,
 			);
 			name = iphone;

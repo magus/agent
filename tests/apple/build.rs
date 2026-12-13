@@ -21,8 +21,7 @@ pub(super) fn simulator_app() -> &'static Path {
 fn require_guest_desktop() {
     static SESSION: OnceLock<bool> = OnceLock::new();
     let isolated = SESSION.get_or_init(|| {
-        Command::new("swift")
-            .arg("tests/ui/mac_vm/require_guest_desktop.swift")
+        Command::new("./require_guest_desktop")
             .status()
             .is_ok_and(|status| status.success())
     });

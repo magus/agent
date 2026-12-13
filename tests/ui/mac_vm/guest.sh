@@ -4,14 +4,15 @@ set -euo pipefail
 cd '/Volumes/My Shared Files/input'
 
 defaults write com.apple.Accessibility PrefersNonBlinkingCursorIndicator -bool YES
-xcodebuild -checkFirstLaunchStatus
+xcodebuild -version | diff -u xcode-version -
 
 workspace=$(mktemp -d)
 ditto tests "$workspace/tests"
+ditto Debug "$workspace/Debug"
+cp macos.xctestrun prepare_window require_guest_desktop compare "$workspace/"
 export AGENT_TEST_MAC_APP=/private/tmp/Agent.app
 ditto Agent.app "$AGENT_TEST_MAC_APP"
 
 cd "$workspace"
 export AGENT_GALLERY_DIR='/Volumes/My Shared Files/output'
-swiftc tests/ui/mac_vm/prepare_window.swift -o prepare_window
 '/Volumes/My Shared Files/input/gallery-tests' ::screen_gallery::macos:: --test-threads=1 --nocapture

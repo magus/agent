@@ -23,9 +23,4 @@ impl Scenarios<'_> {
         let welcome = self.welcome();
         welcome.and(self.secret_key())
     }
-
-    pub(super) fn join(&self) -> io::Result<()> {
-        let joined = self.join_workspace();
-        joined.and(self.workspace())
-    }
 }

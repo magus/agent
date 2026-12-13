@@ -1,7 +1,7 @@
 use super::{mac, simulator};
 use std::{fs, io, path::Path};
 mod gallery_test;
-#[path = "runners/scenarios/mod.rs"]
+#[path = "runners/scenarios/scenarios.rs"]
 mod scenarios;
 
 #[path = "runners/macos.rs"]

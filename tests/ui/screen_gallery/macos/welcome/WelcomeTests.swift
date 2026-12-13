@@ -4,7 +4,7 @@ import XCTest
 @MainActor
 final class WelcomeTests: ScreenCapture {
     func test_welcome() throws {
-        XCTAssertTrue(app.staticTexts["Service unavailable"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Service unavailable"].appears(within: 10))
         try save("agent/welcome", "startup_error")
 
         app.buttons["Retry"].click()
@@ -21,7 +21,7 @@ final class WelcomeTests: ScreenCapture {
     }
 
     private func assert_welcome() {
-        XCTAssertTrue(app.buttons["Create workspace"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Create workspace"].appears(within: 10))
         XCTAssertEqual(app.windows.count, 1)
         XCTAssertTrue(app.windows["Agent"].exists)
         XCTAssertFalse(app.buttons["Retry"].exists)

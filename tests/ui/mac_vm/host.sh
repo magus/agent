@@ -31,14 +31,17 @@ recover_vm() {
 
 recover_vm
 
-mkdir -p "$input/tests/apple/mac" "$input/tests/ui/mac_vm" "$input/tests/ui/screen_gallery"
-ditto .build/native/macos/Agent.app "$input/Agent.app"
-cp tests/apple/mac/loopback.sb "$input/tests/apple/mac/"
-cp tests/ui/mac_vm/{require_guest_desktop.swift,prepare_window.swift,guest.sh} "$input/tests/ui/mac_vm/"
-ditto tests/ui/UITests.xcodeproj "$input/tests/ui/UITests.xcodeproj"
-for tree in core screens macos; do
-    ditto "tests/ui/screen_gallery/$tree" "$input/tests/ui/screen_gallery/$tree"
-done
+template=agent-mac-xctest
+snapshot=agent-mac-ready
+mode=${3:-test}
+if [[ $mode == prepare ]]; then
+    if tart get "$snapshot" >/dev/null 2>&1; then
+        echo "$snapshot already exists. See docs/tests/tests.md to refresh it." >&2
+        exit 1
+    fi
+elif tart get "$snapshot" --format json 2>/dev/null | jq -e '.State == "suspended"' >/dev/null; then
+    template=$snapshot
+fi
 
 vm_pid=""
 cleanup() {
@@ -54,40 +57,70 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-tart clone agent-mac-xctest "$name"
+tart clone "$template" "$name"
 tart get "$name" --format json | jq -er '.MACAddress' > "$owner.tmp"
 mv "$owner.tmp" "$owner"
 boot_start=$SECONDS
-echo "Gallery inputs ready in ${SECONDS}s"
+echo "Cloned $template in ${SECONDS}s"
 
 # Only the gallery files cross into the guest. It can write to the capture directory.
-tart run "$name" --no-graphics --no-audio --no-usb-accessories --no-clipboard --net-host \
+tart run "$name" --suspendable --no-graphics --no-audio --no-usb-accessories --no-clipboard --net-host \
     --dir="input:$input:ro" --dir="output:$output" &
 vm_pid=$!
+if [[ $mode == test ]]; then
+    /usr/bin/nice -n 10 /bin/bash tests/ui/mac_vm/build_tests.sh "$input"
+fi
 
-deadline=$((SECONDS + 180))
-while (( SECONDS < deadline )); do
-    if ! kill -0 "$vm_pid" 2>/dev/null; then
-        echo "Tart exited before the guest was ready." >&2
-        exit 1
+wait_for_guest() {
+    local remaining
+    local probe='/Volumes/My Shared Files/input'
+    if [[ $mode == test ]]; then
+        probe="$probe/tests/ui/mac_vm/guest.sh"
     fi
-    # An unresponsive guest agent can leave tart exec waiting through the entire boot.
-    remaining=$((deadline - SECONDS))
-    if { /usr/bin/perl -e 'alarm shift; exec @ARGV' "$remaining" \
-        tart exec "$name" /bin/test -r '/Volumes/My Shared Files/input/gallery-tests'; } 2>/dev/null; then
-        echo "VM ready in $((SECONDS-boot_start))s"
-        status=0
-        tart exec "$name" /usr/bin/env \
-            "AGENT_GALLERY_SOURCE_FINGERPRINT=$AGENT_GALLERY_SOURCE_FINGERPRINT" \
-            /bin/bash '/Volumes/My Shared Files/input/tests/ui/mac_vm/guest.sh' || status=$?
 
-        if [[ ! -s "$output/report.json" ]]; then
-            echo "The guest did not write a Mac gallery report to $output." >&2
+    local deadline=$((SECONDS + 180))
+    while (( SECONDS < deadline )); do
+        if ! kill -0 "$vm_pid" 2>/dev/null; then
+            echo "Tart exited before the guest was ready." >&2
             exit 1
         fi
-        exit "$status"
-    fi
-    sleep 2
-done
-echo "The guest did not mount the gallery inputs before the timeout." >&2
-exit 1
+        # An unresponsive guest agent can leave tart exec waiting through the entire boot.
+        remaining=$((deadline - SECONDS))
+        if { /usr/bin/perl -e 'alarm shift; exec @ARGV' "$remaining" \
+            tart exec "$name" /bin/test -r "$probe"; } 2>/dev/null; then
+            echo "VM ready in $((SECONDS-boot_start))s"
+            return
+        fi
+        sleep 2
+    done
+    echo "The guest did not mount the gallery inputs before the timeout." >&2
+    exit 1
+}
+
+wait_for_guest
+
+if [[ $mode == prepare ]]; then
+    tart exec "$name" /usr/bin/xcodebuild -checkFirstLaunchStatus
+    tart exec "$name" /usr/bin/xcodebuild -version | diff -u <(xcodebuild -version) -
+    tart suspend "$name"
+    wait "$vm_pid"
+    vm_pid=""
+    tart rename "$name" "$snapshot"
+    echo "Prepared $snapshot"
+    exit
+fi
+
+# A suspended guest resumes at the time of the snapshot.
+if [[ $template == "$snapshot" ]]; then
+    tart exec "$name" /usr/bin/sudo -n /bin/date -u "$(date -u +%m%d%H%M%Y.%S)"
+fi
+status=0
+tart exec "$name" /usr/bin/env \
+    "AGENT_GALLERY_SOURCE_FINGERPRINT=$AGENT_GALLERY_SOURCE_FINGERPRINT" \
+    /bin/bash '/Volumes/My Shared Files/input/tests/ui/mac_vm/guest.sh' || status=$?
+
+if [[ ! -s "$output/report.json" ]]; then
+    echo "The guest did not write a Mac gallery report to $output." >&2
+    exit 1
+fi
+exit "$status"

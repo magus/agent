@@ -74,7 +74,17 @@ Appearance → Dark and install full Xcode in Applications. Select it with
 `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`. Open Xcode, review the
 license and finish first launch. Verify with `xcodebuild -checkFirstLaunchStatus`.
 The gallery uses Accessibility to position the window. Keep the template free of test data.
-Shut it down before running tests.
+Shut it down before running tests. Use the same Xcode build on the host and guest.
+
+Run `tests/run.sh prepare-mac` once to save a clean, suspended clone called
+`agent-mac-ready`. Setup uses empty shared folders. Each test run resumes a disposable
+copy and sets its clock from the host. This needs passwordless sudo for `/bin/date`
+inside the disposable guest. The original template stays stopped.
+
+After updating the template, or if Tart cannot restore the snapshot after a system
+update, remove only the generated snapshot with `tart delete agent-mac-ready` while
+tests are idle. Run `tests/run.sh prepare-mac` again. Without a snapshot the runner
+boots a fresh clone of `agent-mac-xctest`.
 
 ## Test runner
 
@@ -88,9 +98,11 @@ Shut it down before running tests.
 
 Single-platform runs leave the combined gallery intact. The runner prints the dated run folder.
 
-The host builds Agent. Each Mac run boots a disposable clone of `agent-mac-xctest` with a
-read-only input directory and a writable capture directory. The guest has its own desktop and
-clipboard. It selects a 2× display and Display P3, then builds the `macos` XCTest target once.
+While the disposable VM starts, the host builds the `macos` XCTest target with two build
+jobs and reuses Xcode's cache in `.build/xctest-macos`. It also compiles the window and
+comparison tools. The guest checks the Xcode version and copies the products from the
+read-only input folder. It uses its own desktop and clipboard, a 2× display and Display P3.
+Only the capture folder is writable on the host.
 Rust launches Agent with a temporary home and limits network connections to localhost.
 XCTest attaches to that instance. The runner deletes the clone after the run.
 
@@ -99,9 +111,12 @@ MAC address in `.build/tests/`. Before cloning again it stops and deletes a left
 only if the address matches. If the record is absent or differs, inspect the VM before removing
 it. This includes a crash between cloning and recording the address.
 
-The full suite starts all three groups concurrently. The iPhone gallery builds
-its XCTest bundle once. One disposable simulator tests Welcome and Secret key while another
-tests Join workspace and Workspace roles. Each has its own app data, clipboard, and test service.
+The full suite builds the shared Rust gallery runner once so both UI groups can start
+without waiting for Cargo to build the other tests. It then starts all three groups
+concurrently. The iPhone gallery builds its XCTest
+bundle once and boots one simulator at a time. The first runs Welcome, Secret key and Workspace
+roles while the second starts and runs Join workspace. Each has its own app data, clipboard
+and test service.
 
 XCTest writes iPhone results to `run-<number>/diagnostics/iphone/*.xcresult`. These bundles
 survive publication. Mac result bundles stay on the disposable guest and disappear on deletion.
@@ -117,3 +132,20 @@ deadline stops the suite's process group with status 75 and cleans up its regist
 
 For a failure, inspect `mac.log`, `local.log`, or `iphone.log` under
 `.scratch/YYYY-MM-DD-HH-mm-tests/run-<number>/`. The runner prints the path.
+
+## Suite timings
+
+Use `tests/run.sh` to measure normal development runs. The shared runner build happens
+first. The longest of the three parallel groups determines when gallery publication starts.
+Review app verification follows publication. The full suite time includes all these steps.
+The first run after a source change can include extra compilation. Keep warm runs separate.
+
+Use `tests/run.sh gallery` to measure each platform separately. The command prints elapsed
+times and the slowest completed WindowServer query. The latter measures how quickly macOS
+answered a window list request while the tests ran.
+
+Open `run-1/mac.log` and `run-1/iphone.log` in the printed folder. Each `xcodebuild` duration
+includes the XCTest case. Compare it with the duration on the corresponding `Test Case` line
+to estimate how much time the command spent outside the case. The Mac build overlaps VM startup.
+Mac launch times include window positioning. On iPhone, XCTest launches the app inside the case.
+Times from concurrent simulators overlap. Use the group elapsed time for the total.

@@ -2,6 +2,7 @@ use super::test_build;
 use std::io;
 use std::path::Path;
 use std::process::{Child, Command};
+use std::time::Instant;
 
 pub(super) struct Mac {
     process: Child,
@@ -21,35 +22,26 @@ impl Mac {
         Ok(Self { process })
     }
 
-    pub(super) fn build_ui_tests() -> io::Result<()> {
-        // Verify the guest desktop before starting Xcode or opening Agent.
-        test_build::mac_app();
-        let status = xcodebuild()
-            .args(["-quiet", "build-for-testing"])
-            .status()?;
-        if !status.success() {
-            return Err(io::Error::other(format!("Build Mac UI tests: {status}")));
-        }
-
-        Ok(())
-    }
-
     pub(super) fn check(home: &Path, test: &str) -> io::Result<()> {
+        let start = Instant::now();
         let app = Self::launch(home)?;
         let ready = Command::new("./prepare_window")
             .arg(app.process.id().to_string())
             .status()?;
+        eprintln!("Launch {test}: {:.2?}", start.elapsed());
         if !ready.success() {
             return Err(io::Error::other(format!(
                 "Prepare window for {test}: {ready}"
             )));
         }
 
+        let start = Instant::now();
         let status = xcodebuild()
             .env("TEST_RUNNER_AGENT_TEST_MAC_APP", test_build::mac_app())
             .arg("test-without-building")
             .arg(format!("-only-testing:macos/{test}"))
             .status()?;
+        eprintln!("xcodebuild {test}: {:.2?}", start.elapsed());
         if !status.success() {
             return Err(io::Error::other(format!("Mac UI test {test}: {status}")));
         }
@@ -61,14 +53,10 @@ impl Mac {
 fn xcodebuild() -> Command {
     let mut command = Command::new("xcodebuild");
     command.args([
-        "-project",
-        "tests/ui/UITests.xcodeproj",
-        "-scheme",
-        "macos",
+        "-xctestrun",
+        "macos.xctestrun",
         "-destination",
         "platform=macOS,arch=arm64",
-        "-derivedDataPath",
-        "derived",
         "-parallel-testing-enabled",
         "NO",
     ]);

@@ -25,8 +25,8 @@ mode=${1:-1}
 if (( $# > 1 )); then exit 2; fi
 case "$mode" in
     1|4) count=$mode ;;
-    mac|iphone|gallery) count=1 ;;
-    *) echo "Usage: tests/run.sh [1|4|mac|iphone|gallery|non-ui]" >&2; exit 2 ;;
+    mac|prepare-mac|iphone|gallery) count=1 ;;
+    *) echo "Usage: tests/run.sh [1|4|mac|prepare-mac|iphone|gallery|non-ui]" >&2; exit 2 ;;
 esac
 if [[ $mode != iphone ]] && ! tart get agent-mac-xctest >/dev/null; then
     echo "Set up the local agent-mac-xctest VM as described in docs/tests/tests.md." >&2
@@ -61,7 +61,7 @@ recover_simulators() {
 
 cleanup() {
     local status=$?
-    if [[ $mode != mac ]]; then
+    if [[ $mode != mac && $mode != prepare-mac ]]; then
         recover_simulators || status=1
     fi
     if [[ -n "$batch" ]]; then
@@ -84,27 +84,36 @@ done
 mkdir -m 700 "$candidate"
 batch=$candidate
 echo "Suite logs: $batch"
-if [[ $mode != mac ]]; then
+if [[ $mode != mac && $mode != prepare-mac ]]; then
     mkdir -p "$AGENT_TEST_SIMULATOR_DIR"
     recover_simulators
 fi
 export AGENT_TEST_SIMULATOR_APP="$repo/.build/native/simulator/Agent.app"
 
+if [[ $mode == prepare-mac ]]; then
+    mkdir "$batch/input" "$batch/output"
+    AGENT_TEST_DIR="$queue" "$vm/host.sh" "$batch/input" "$batch/output" prepare
+    exit
+fi
+
 gallery_fingerprint=$(python3 tests/ui/screen_gallery/gallery.py source-id)
 export AGENT_GALLERY_SOURCE_FINGERPRINT="$gallery_fingerprint"
 
+# Both platforms use the same Rust runner. Build it before the background workspace
+# tests take Cargo's build lock.
+build_start=$SECONDS
 mkdir "$batch/input"
+/usr/bin/nice -n 10 cargo test --lib --no-run --message-format=json > "$batch/build.json"
+test_binary=$(jq -er '
+    select(.target.name == "agent_client" and .profile.test and .executable) | .executable
+' "$batch/build.json")
+cp "$test_binary" "$batch/input/gallery-tests"
+echo "Gallery runner build: $((SECONDS-build_start))s"
 
 run_mac() {
     if (( run == 1 )); then
         /usr/bin/nice -n 10 python3 packaging/apple/build.py macos > "$batch/build-mac.log" 2>&1
-        cargo test --lib --no-run --message-format=json > "$batch/build.json"
-        test_binary=$(python3 -c 'import json,sys
-for row in map(json.loads, sys.stdin):
-    if row.get("target", {}).get("name") == "agent_client" and row.get("executable") and row["profile"]["test"]:
-        print(row["executable"])' < "$batch/build.json")
-        cp "$test_binary" "$batch/input/gallery-tests"
-        echo "Mac build ready after ${SECONDS}s"
+        echo "Mac app ready after ${SECONDS}s"
     fi
     AGENT_TEST_DIR="$queue" "$vm/host.sh" "$batch/input" "$out/mac"
 }
@@ -114,7 +123,8 @@ run_iphone() {
         /usr/bin/nice -n 10 python3 packaging/apple/build.py simulator > "$batch/build-simulator.log" 2>&1
     fi
     echo "iPhone app ready after ${SECONDS}s"
-    AGENT_GALLERY_DIR="$out/iphone" /usr/bin/nice -n 10 cargo test --lib ::screen_gallery::iphone:: -- --nocapture
+    AGENT_GALLERY_DIR="$out/iphone" /usr/bin/nice -n 10 \
+        "$batch/input/gallery-tests" ::screen_gallery::iphone:: --nocapture
 }
 
 time_group() (

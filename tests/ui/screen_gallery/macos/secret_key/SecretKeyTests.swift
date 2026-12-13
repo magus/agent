@@ -5,7 +5,7 @@ import XCTest
 final class SecretKeyTests: ScreenCapture {
     func test_secret_key() throws {
         let create = app.buttons["Create workspace"]
-        XCTAssertTrue(create.waitForExistence(timeout: 10))
+        XCTAssertTrue(create.appears(within: 10))
         create.click()
 
         let key = app.staticTexts["workspace-secret-key"]
@@ -27,23 +27,23 @@ final class SecretKeyTests: ScreenCapture {
         XCTAssertEqual(saved.count, 22)
         XCTAssertNotEqual(saved, discarded)
         XCTAssertEqual(key.value as? String, saved)
-        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        XCTAssertTrue(copy.appears(within: 5))
 
         confirm.click()
-        XCTAssertTrue(create.waitForExistence(timeout: 3))
+        XCTAssertTrue(create.appears(within: 3))
         try capture("ready", key: key)
         create.click()
 
-        XCTAssertTrue(app.buttons["Failed to create workspace"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["Failed to create workspace"].appears(within: 8))
         XCTAssertEqual(key.value as? String, saved)
         try capture("failed", key: key)
         create.click()
 
         let toast = app.buttons["Workspace created"]
-        XCTAssertTrue(toast.waitForExistence(timeout: 8))
+        XCTAssertTrue(toast.appears(within: 8))
         try save("agent/secret_key", "created")
 
-        XCTAssertTrue(toast.waitForNonExistence(timeout: 6))
+        XCTAssertTrue(toast.disappears(within: 6))
         for action in ["Devices", "Clients", "Settings"] {
             XCTAssertTrue(app.buttons[action].isEnabled)
         }

@@ -9,8 +9,6 @@ fn workspace_entry() -> io::Result<()> {
 }
 
 fn capture(path: &Path) -> io::Result<()> {
-    Mac::build_ui_tests()?;
-
     let result = run_tests();
     let home = std::env::home_dir().ok_or_else(|| io::Error::other("Missing guest home"))?;
     let container = home.join("Library/Containers/com.iamnoah.agent.gallery-tests.xctrunner/Data");
@@ -36,7 +34,8 @@ fn run_tests() -> io::Result<()> {
     };
 
     let creation = scenarios.creation();
-    creation.and(scenarios.join())
+    let joined = scenarios.join_workspace();
+    creation.and(joined).and(scenarios.workspace())
 }
 
 struct Guest<'a> {

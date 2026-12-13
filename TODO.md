@@ -2,13 +2,12 @@
 
 ## fix
 
-- Measure gallery performance after the XCTest migration lands. Record a baseline for each
-  platform on the same machine. Time each xcodebuild call, compilation, app launch, wait and
-  screenshot comparison. Separate the one swiftc build per platform from the process launched
-  for each image. Compare wall time, CPU, memory pressure and desktop responsiveness.
-  Try one change at a time in a separate follow-up. Check for elements before waiting, batch
-  cases in one XCTest session with isolated services, reuse compiled test products across VM
-  runs, and measure caching or batching the comparator. Verify the same captures and assertions.
+- Use the [full suite measurements](logs/2026-12-12-16-17-test-suite-performance.md) to
+  investigate CPU spikes during simulator startup. Compare the same rebuild with and
+  without building the shared runner first. Verify repeated iPhone sheet captures.
+  Measure one XCTest session against separate launches if more speed is needed. Preserve
+  service isolation, per-case failures, assertions and references. Check that the iPhone
+  swipe dismisses the creation toast before it expires automatically.
 
 - Evaluate removing Python from the build and test tooling. Move Apple builds, signing,
   review-app installation and gallery publication to Rust if that simplifies the toolchain.

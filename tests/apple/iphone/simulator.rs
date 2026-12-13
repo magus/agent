@@ -163,6 +163,7 @@ impl Simulator {
             .result_directory
             .join(format!("{name}-{}.xcresult", self.id));
         let destination = format!("id={}", self.id);
+        let start = Instant::now();
         let result = Command::new("xcodebuild")
             .env("TEST_RUNNER_AGENT_LOCAL_WORKSPACE_SERVICE", endpoint)
             .args([
@@ -183,6 +184,7 @@ impl Simulator {
             .arg(format!("-only-testing:iphone/{test}"))
             .status()
             .unwrap();
+        eprintln!("xcodebuild {test}: {:.2?}", start.elapsed());
         result.success()
     }
 }

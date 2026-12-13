@@ -122,7 +122,9 @@ final class JoinWorkspaceTests: ScreenCapture {
         // Both previews replace the active text field and dismiss the keyboard.
         // Bring the settled sheet back to the foreground before capturing its edge.
         XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
         app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
         try save("agent/join_workspace", state)
     }
 }
