@@ -1,76 +1,30 @@
+use serde_json::Value;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
-
-fn simctl() -> Command {
-    let mut command = Command::new("xcrun");
-    command.arg("simctl");
-    command
-}
+use std::{fs, io};
 
 pub(super) struct Simulator {
     id: String,
-    registration: Option<std::path::PathBuf>,
-    result_directory: std::path::PathBuf,
-}
-
-impl Drop for Simulator {
-    fn drop(&mut self) {
-        let start = Instant::now();
-        let result = simctl().args(["delete", &self.id]).status();
-        if result.is_ok_and(|status| status.success()) {
-            eprintln!("Deleted test simulator in {:.2?}", start.elapsed());
-            if let Some(path) = &self.registration {
-                let _ = std::fs::remove_file(path);
-            }
-        } else {
-            eprintln!("Could not delete test simulator {}", self.id);
-            assert!(std::thread::panicking(), "Simulator cleanup failed");
-        }
-    }
 }
 
 impl Simulator {
-    pub(super) fn new(gallery: &std::path::Path) -> Self {
+    pub(super) fn claim(slot: usize) -> Self {
         let start = Instant::now();
-        let template = test_template();
-        // Register the unique name before simctl can create a device.
-        let token = uuid::Uuid::new_v4().to_string();
-        let name = format!("Agent UI tests {token}");
-        let registration = std::env::var_os("AGENT_TEST_SIMULATOR_DIR")
-            .map(|dir| std::path::PathBuf::from(dir).join(token));
-        if let Some(path) = &registration {
-            std::fs::File::create_new(path).expect("register disposable simulator");
-        }
+        let id = claim_device(slot);
 
-        let id = simctl_output(&["clone", &template, &name]);
-        let simulator = Simulator {
-            id,
-            registration,
-            result_directory: gallery.with_file_name("diagnostics").join("iphone"),
-        };
-        let id = simulator.id.as_str();
-        let boot = simctl().args(["boot", id]).status().unwrap();
-        assert!(boot.success(), "Simulator boot failed");
-
-        // Prepare the signed app while the simulator finishes booting.
-        let bundle = super::build::simulator_app();
-        let ready = simctl().args(["bootstatus", id, "-b"]).status().unwrap();
-        assert!(ready.success(), "Simulator boot did not finish");
-
-        assert!(
-            simctl()
-                .args(["install", id])
-                .arg(bundle)
-                .status()
-                .unwrap()
-                .success(),
-            "Simulator install failed"
-        );
+        let install = simctl()
+            .args(["install", &id])
+            .arg(super::guest_app_paths::simulator_app())
+            .status()
+            .unwrap();
+        assert!(install.success(), "Simulator install failed");
         eprintln!("UI test simulator ready in {:.2?}", start.elapsed());
-        simulator
+
+        Self { id }
     }
 
-    pub(super) fn clipboard(&self) -> std::io::Result<std::process::Output> {
+    pub(super) fn clipboard(&self) -> io::Result<std::process::Output> {
         simctl().args(["pbpaste", &self.id]).output()
     }
 
@@ -104,21 +58,19 @@ impl Simulator {
         }
     }
 
-    pub(super) fn home(&self, app_id: &str) -> std::io::Result<std::path::PathBuf> {
+    pub(super) fn home(&self, app_id: &str) -> io::Result<PathBuf> {
         let id = self.id.as_str();
         let container = simctl()
             .args(["get_app_container", id, app_id, "data"])
             .output()?;
         if !container.status.success() {
-            return Err(std::io::Error::other(String::from_utf8_lossy(
-                &container.stderr,
-            )));
+            return Err(io::Error::other(String::from_utf8_lossy(&container.stderr)));
         }
-        let path = String::from_utf8(container.stdout).map_err(std::io::Error::other)?;
-        Ok(std::path::PathBuf::from(path.trim()))
+        let path = String::from_utf8(container.stdout).map_err(io::Error::other)?;
+        Ok(PathBuf::from(path.trim()))
     }
 
-    pub(super) fn verify_retired_link(&self) -> std::io::Result<()> {
+    pub(super) fn verify_retired_link(&self) -> io::Result<()> {
         let result = simctl()
             .args(["openurl", &self.id, "agent-workspace://link/old"])
             .output()?;
@@ -127,113 +79,122 @@ impl Simulator {
             && (error.contains("-10814")
                 || error.contains("LSApplicationWorkspaceErrorDomain, code=115"));
         if !unregistered {
-            return Err(std::io::Error::other(format!(
+            return Err(io::Error::other(format!(
                 "Expected an unregistered URL scheme: {error}"
             )));
         }
         Ok(())
     }
 
-    pub(super) fn build_ui_tests() -> std::io::Result<()> {
-        let start = Instant::now();
-        let status = Command::new("xcodebuild")
-            .args([
-                "build-for-testing",
-                "-project",
-                "tests/ui/UITests.xcodeproj",
-                "-scheme",
-                "iphone",
-                "-destination",
-                "generic/platform=iOS Simulator",
-                "-derivedDataPath",
-                ".build/UITests",
-            ])
-            .status()?;
-        if !status.success() {
-            return Err(std::io::Error::other("Could not build iPhone UI tests"));
-        }
-        eprintln!("XCTest bundle ready in {:.2?}", start.elapsed());
-        Ok(())
-    }
-
-    pub(super) fn check(&self, test: &str, endpoint: &std::path::Path) -> bool {
-        std::fs::create_dir_all(&self.result_directory).expect("create XCTest result directory");
+    pub(super) fn check(&self, test: &str, endpoint: &Path) -> io::Result<()> {
+        let directory = Path::new("diagnostics");
+        fs::create_dir_all(directory)?;
         let name = test.replace('/', "-");
-        let bundle = self
-            .result_directory
-            .join(format!("{name}-{}.xcresult", self.id));
+        let bundle = directory.join(format!("{name}-{}.xcresult", self.id));
         let destination = format!("id={}", self.id);
+
         let start = Instant::now();
         let result = Command::new("xcodebuild")
             .env("TEST_RUNNER_AGENT_LOCAL_WORKSPACE_SERVICE", endpoint)
+            .args(["test-without-building", "-xctestrun", "iphone.xctestrun"])
             .args([
-                "test-without-building",
-                "-project",
-                "tests/ui/UITests.xcodeproj",
-                "-scheme",
-                "iphone",
                 "-destination",
                 &destination,
                 "-parallel-testing-enabled",
                 "NO",
-                "-derivedDataPath",
-                ".build/UITests",
             ])
             .arg("-resultBundlePath")
             .arg(bundle)
             .arg(format!("-only-testing:iphone/{test}"))
-            .status()
-            .unwrap();
+            .status()?;
         eprintln!("xcodebuild {test}: {:.2?}", start.elapsed());
-        result.success()
+        if !result.success() {
+            return Err(io::Error::other(format!("iPhone UI test {test}: {result}")));
+        }
+        Ok(())
     }
 }
 
-fn test_template() -> String {
-    // A clone gets its own data directory. The template never contains Agent or its fixtures.
-    let name = "Agent Test Template";
-    let runtime = "com.apple.CoreSimulator.SimRuntime.iOS-26-5";
-    let model = "com.apple.CoreSimulator.SimDeviceType.iPhone-17e";
-    let lock_path = std::env::temp_dir().join("agent-iphone-17e-26.5-template.lock");
-    let lock = std::fs::File::create(lock_path).unwrap();
-    lock.lock().unwrap();
+#[derive(serde::Deserialize)]
+struct Device {
+    runtime: String,
+    model: String,
+}
 
-    let listing = simctl_output(&["list", "devices", "available", "-j"]);
-    let devices: serde_json::Value = serde_json::from_str(&listing).unwrap();
-    if let Some(list) = devices["devices"][runtime].as_array() {
-        // Reuse installations that still have the previous template name.
-        for template_name in [name, "Agent clean iPhone 17e (26.5)"] {
-            let template = list.iter().find(|device| {
-                device["name"] == template_name && device["deviceTypeIdentifier"] == model
-            });
+fn claim_device(slot: usize) -> String {
+    let model = Command::new("/usr/sbin/sysctl")
+        .args(["-n", "hw.model"])
+        .output()
+        .unwrap();
+    assert!(
+        model.status.success() && model.stdout.starts_with(b"VirtualMac"),
+        "Prepared simulators must be inside a disposable VM"
+    );
 
-            if let Some(device) = template {
-                let id = device["udid"].as_str().unwrap();
-                if device["state"] != "Shutdown" {
-                    simctl_output(&["shutdown", id]);
-                }
-                if template_name != name {
-                    simctl_output(&["rename", id, name]);
-                }
+    let template: Device = serde_json::from_str(include_str!("device.json")).unwrap();
+    let directory = std::env::home_dir()
+        .expect("Missing guest home")
+        .join("gallery-phones");
+    let device = fs::read_to_string(directory.join(slot.to_string())).unwrap();
+    let id = device.trim();
+    let inventory = simctl_output(&["list", "devices", "available", "-j"]);
+    let devices: Value = serde_json::from_str(&inventory).unwrap();
+    let name = format!("Agent UI tests guest {slot}");
+    let candidate = &devices["devices"][&template.runtime];
+    assert!(
+        matches_device(candidate, id, &name, &template.model),
+        "Missing or unexpected prepared iPhone {slot}"
+    );
 
-                return id.to_owned();
-            }
-        }
-    }
+    // A restored device belongs to one worker for the life of this VM.
+    fs::File::create_new(directory.join(format!("{id}.claimed"))).expect("claim prepared iPhone");
+    simctl_output(&["bootstatus", id]);
+    let applications = simctl_output(&["listapps", id]);
+    let inventory_path = directory.join(format!("{id}.plist"));
+    fs::write(&inventory_path, applications).unwrap();
 
-    let id = simctl_output(&["create", "Preparing Agent test simulator", model, runtime]);
-    let initialize = [
-        vec!["bootstatus", &id, "-b"],
-        vec!["shutdown", &id],
-        vec!["rename", &id, name],
-    ];
-    for args in initialize {
-        if !simctl().args(&args).status().unwrap().success() {
-            let _ = simctl().args(["delete", &id]).status();
-            panic!("simctl {args:?} failed while preparing the clean simulator");
-        }
-    }
-    id
+    let output = Command::new("plutil")
+        .args(["-convert", "json", "-o", "-"])
+        .arg(inventory_path)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "Cannot read simulator app inventory"
+    );
+    let app_by_id: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(
+        clean(&app_by_id),
+        "Expected a clean simulator with no Agent installation"
+    );
+    id.to_owned()
+}
+
+fn matches_device(list: &Value, id: &str, name: &str, model: &str) -> bool {
+    let Some(devices) = list.as_array() else {
+        return false;
+    };
+
+    devices.iter().any(|device| {
+        device["udid"] == id
+            && device["name"] == name
+            && device["deviceTypeIdentifier"] == model
+            && device["state"] == "Booted"
+    })
+}
+
+fn clean(app_by_id: &Value) -> bool {
+    app_by_id["com.apple.Preferences"].is_object()
+        && app_by_id.get("com.iamnoah.agent").is_none()
+        && app_by_id
+            .get("com.iamnoah.agent.layout-tests.xctrunner")
+            .is_none()
+}
+
+fn simctl() -> Command {
+    let mut command = Command::new("xcrun");
+    command.arg("simctl");
+    command
 }
 
 fn simctl_output(args: &[&str]) -> String {
@@ -245,3 +206,7 @@ fn simctl_output(args: &[&str]) -> String {
     );
     String::from_utf8(output.stdout).unwrap().trim().to_owned()
 }
+
+#[cfg(test)]
+#[path = "simulator_test.rs"]
+mod simulator_test;

@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
-vm="$repo/tests/ui/mac_vm"
+vm="$repo/tests/ui/vm"
 queue="$repo/.build/tests"
 export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-2}
 export RUST_TEST_THREADS=${RUST_TEST_THREADS:-2}
@@ -15,9 +15,10 @@ if [[ ${1:-} == non-ui && $# == 1 ]]; then
     exec "${non_ui_command[@]}"
 fi
 
-# Monitor one process group containing all builds and test workers.
+# The monitor starts this script again in a separate process group. It can then
+# stop the whole suite if the desktop stalls. --monitored prevents another restart.
 if [[ ${1:-} != --monitored ]]; then
-    exec python3 "$vm/watch_desktop.py" /bin/bash "$repo/tests/run.sh" --monitored "$@"
+    exec python3 "$repo/tests/core/monitor_host.py" /bin/bash "$repo/tests/run.sh" --monitored "$@"
 fi
 shift
 
@@ -31,45 +32,18 @@ fi
 export AGENT_GALLERY_SCENARIO=${2:-}
 case "$mode" in
     1|4) count=$mode ;;
-    mac|prepare-mac|iphone|gallery) count=1 ;;
-    *) echo "Usage: tests/run.sh [1|4|mac|prepare-mac|iphone|gallery|non-ui]" >&2; exit 2 ;;
+    mac|iphone|gallery|prepare) count=1 ;;
+    *) echo "Usage: tests/run.sh [1|4|mac|iphone|gallery|prepare|non-ui]" >&2; exit 2 ;;
 esac
-if [[ $mode != iphone ]] && ! tart get agent-mac-xctest >/dev/null; then
-    echo "Set up the local agent-mac-xctest VM as described in docs/tests/tests.md." >&2
-    exit 1
-fi
-
 (umask 077 && mkdir -p "$queue")
 if ! /usr/bin/shlock -p $$ -f "$queue/suite.lock"; then
     echo "Another suite is running." >&2
     exit 1
 fi
 batch=""
-export AGENT_TEST_SIMULATOR_DIR="$queue/simulators"
-
-recover_simulators() {
-    local registration token devices id
-    for registration in "$AGENT_TEST_SIMULATOR_DIR"/*; do
-        [[ -f "$registration" ]] || continue
-        token=${registration##*/}
-        [[ "$token" =~ ^[0-9a-f-]{36}$ ]] || return 1
-        devices=$(xcrun simctl list devices -j) || return 1
-        id=$(jq -r --arg name "Agent UI tests $token" '
-            [.devices[][] | select(.name == $name)] |
-            if length > 1 then error("Duplicate test simulator") else .[0].udid // empty end
-        ' <<< "$devices") || return 1
-        if [[ -n "$id" ]]; then
-            xcrun simctl delete "$id" || return 1
-        fi
-        rm -f "$registration" || return 1
-    done
-}
 
 cleanup() {
     local status=$?
-    if [[ $mode != mac && $mode != prepare-mac ]]; then
-        recover_simulators || status=1
-    fi
     if [[ -n "$batch" ]]; then
         rm -rf "$batch/input"
     fi
@@ -90,15 +64,10 @@ done
 mkdir -m 700 "$candidate"
 batch=$candidate
 echo "Suite logs: $batch"
-if [[ $mode != mac && $mode != prepare-mac ]]; then
-    mkdir -p "$AGENT_TEST_SIMULATOR_DIR"
-    recover_simulators
-fi
-export AGENT_TEST_SIMULATOR_APP="$repo/.build/native/simulator/Agent.app"
-
-if [[ $mode == prepare-mac ]]; then
-    mkdir "$batch/input" "$batch/output"
-    AGENT_TEST_DIR="$queue" "$vm/host.sh" "$batch/input" "$batch/output" prepare
+mkdir "$batch/input"
+if [[ $mode == prepare ]]; then
+    mkdir "$batch/output"
+    "$vm/host.sh" "$batch/input" "$batch/output" prepare
     exit
 fi
 
@@ -108,7 +77,6 @@ export AGENT_GALLERY_SOURCE_FINGERPRINT="$gallery_fingerprint"
 # Both platforms use the same Rust runner. Build it before the background workspace
 # tests take Cargo's build lock.
 build_start=$SECONDS
-mkdir "$batch/input"
 /usr/bin/nice -n 10 cargo test --lib --no-run --message-format=json > "$batch/build.json"
 test_binary=$(jq -er '
     select(.target.name == "agent_client" and .profile.test and .executable) | .executable
@@ -116,21 +84,21 @@ test_binary=$(jq -er '
 cp "$test_binary" "$batch/input/gallery-tests"
 echo "Gallery runner build: $((SECONDS-build_start))s"
 
-run_mac() {
-    if (( run == 1 )); then
-        /usr/bin/nice -n 10 python3 packaging/apple/build.py macos > "$batch/build-mac.log" 2>&1
-        echo "Mac app ready after ${SECONDS}s"
-    fi
-    AGENT_TEST_DIR="$queue" "$vm/host.sh" "$batch/input" "$out/mac"
-}
+run_guest() {
+    local platforms=$1
+    local result=0
+    local capture="$out/captured"
+    local item
 
-run_iphone() {
-    if (( run == 1 )); then
-        /usr/bin/nice -n 10 python3 packaging/apple/build.py simulator > "$batch/build-simulator.log" 2>&1
-    fi
-    echo "iPhone app ready after ${SECONDS}s"
-    AGENT_GALLERY_DIR="$out/iphone" /usr/bin/nice -n 10 \
-        "$batch/input/gallery-tests" ::screen_gallery::runners::iphone:: --nocapture
+    # Only this folder is writable from the guest. Keep host logs outside it.
+    mkdir "$capture" || return 1
+    "$vm/host.sh" "$batch/input" "$capture" "$platforms" || result=$?
+    for item in "$capture"/*; do
+        [[ -e "$item" ]] || continue
+        mv "$item" "$out/" || return 1
+    done
+    rmdir "$capture" || return 1
+    return "$result"
 }
 
 time_group() (
@@ -142,37 +110,39 @@ time_group() (
 for ((run=1; run<=count; run++)); do
     start=$SECONDS
     out="$batch/run-$run"
-    mkdir -p "$out/mac" "$out/iphone"
-    case "$mode" in
-        mac) time_group run_mac; exit ;;
-        iphone) time_group run_iphone; exit ;;
-        gallery)
-            status=0
-            time_group run_mac > "$out/mac.log" 2>&1 &
-            wait "$!" || status=1
-            time_group run_iphone > "$out/iphone.log" 2>&1 &
-            wait "$!" || status=1
-            group_list=(mac iphone)
-            ;;
-        1|4)
-            echo "Run $run/$count. Local output: $out/local.log"
-            time_group run_mac > "$out/mac.log" 2>&1 &
-            mac_pid=$!
-            time_group run_iphone > "$out/iphone.log" 2>&1 &
-            iphone_pid=$!
-            time_group /usr/sbin/taskpolicy -b "${non_ui_command[@]}" > "$out/local.log" 2>&1 &
-            local_pid=$!
+    mkdir "$out"
+    if [[ $mode == mac || $mode == iphone ]]; then
+        status=0
+        time_group run_guest "$mode" || status=$?
+        if [[ -s "$out/$mode.log" ]]; then cat "$out/$mode.log"; fi
+        if [[ ! -s "$out/$mode/report.json" || ! -s "$out/$mode.log" ]]; then
+            echo "Missing $mode gallery report or log in $out." >&2
+            exit 1
+        fi
+        exit "$status"
+    fi
 
-            status=0
-            wait "$mac_pid" || status=1
-            wait "$iphone_pid" || status=1
-            wait "$local_pid" || status=1
+    status=0
+    time_group run_guest gallery > "$out/vm.log" 2>&1 &
+    worker_list=($!)
+    group_list=(vm mac iphone)
+    if [[ $mode != gallery ]]; then
+        echo "Run $run/$count. Local output: $out/local.log"
+        time_group /usr/sbin/taskpolicy -b "${non_ui_command[@]}" > "$out/local.log" 2>&1 &
+        worker_list+=($!)
+        group_list+=(local)
+    fi
 
-            group_list=(mac local iphone)
-            ;;
-    esac
+    for pid in "${worker_list[@]}"; do
+        wait "$pid" || status=1
+    done
 
     for group in "${group_list[@]}"; do
+        if [[ ! -s "$out/$group.log" ]]; then
+            echo "Missing $group log." >&2
+            status=1
+            continue
+        fi
         echo "$group group: $(awk '/^Group elapsed: / { print $3 }' "$out/$group.log")"
         grep '^test result:' "$out/$group.log" || true
         if (( status )); then tail -15 "$out/$group.log"; fi

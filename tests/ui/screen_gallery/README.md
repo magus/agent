@@ -1,6 +1,7 @@
 # Screen gallery
 
-> For first-time setup, see [docs/tests/tests.md](../../../docs/tests/tests.md).
+> [Prepare the test VM](../../../docs/tests/tests.md#prepare-the-test-vm) once with
+> `tests/run.sh prepare`. Each UI command uses a fresh copy of this VM.
 
 1. **Run the tests** from the repository root in your usual macOS login.
 
@@ -112,4 +113,4 @@ capture there. For example, Create workspace captures `workspace_role_admin` on 
   For another product, add its own entry in `SECTIONS`. The folder name alone adds no group.
 
 Both platforms write `agent/<screen>/<state>/<platform>.png`. Each simulator writes its own
-gallery directory, which the runner copies before deleting the simulator.
+gallery directory, which the runner copies before the host deletes the VM.

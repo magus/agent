@@ -8,6 +8,17 @@ fn desktop_restart_delay() {
     ]);
 }
 
+#[test]
+fn vm_recovery() {
+    let output = Command::new("/bin/bash")
+        .arg("tests/ui/vm/host_test.sh")
+        .output()
+        .unwrap();
+
+    let diagnostic = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "VM recovery failed: {diagnostic}");
+}
+
 fn check(sources: &[&str]) {
     let executable = std::env::temp_dir().join(format!("agent-check-{}", uuid::Uuid::new_v4()));
     let compile = Command::new("swiftc")

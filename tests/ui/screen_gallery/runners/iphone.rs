@@ -1,5 +1,5 @@
 use super::{Context, Device, TempDir, runner, scenario_list};
-use crate::service::simulator;
+use crate::service::simulator::Simulator;
 use std::{io, path::Path};
 
 const PLATFORM: &str = "iphone";
@@ -14,27 +14,23 @@ fn capture(path: &Path) -> io::Result<()> {
         .iter()
         .partition(|scenario| !scenario.second_simulator);
 
-    simulator::Simulator::build_ui_tests()?;
-
-    // Boot one at a time. Start the longer group while the second simulator boots.
-    let first = simulator::Simulator::new(path);
+    let first = Simulator::claim(1);
     if primary.is_empty() || secondary.is_empty() {
-        return run_on_simulator(first, path, [primary, secondary].concat());
+        return run_on_simulator(&first, path, [primary, secondary].concat());
     }
 
     std::thread::scope(|scope| {
-        let first_run = scope.spawn(move || run_on_simulator(first, path, primary));
+        let first_run = scope.spawn(|| run_on_simulator(&first, path, primary));
 
-        let second = simulator::Simulator::new(path);
-        let second_result = run_on_simulator(second, path, secondary);
+        let second = Simulator::claim(2);
+        let second_result = run_on_simulator(&second, path, secondary);
         let first_result = first_run.join().expect("First simulator panicked");
-
         first_result.and(second_result)
     })
 }
 
 fn run_on_simulator(
-    simulator: simulator::Simulator,
+    simulator: &Simulator,
     path: &Path,
     scenario_list: Vec<&runner::Scenario>,
 ) -> io::Result<()> {
@@ -46,7 +42,7 @@ fn run_on_simulator(
         home: &home.0,
         endpoint: &endpoint,
         device: &Phone {
-            simulator: &simulator,
+            simulator,
             endpoint: &endpoint,
         },
     };
@@ -59,16 +55,13 @@ fn run_on_simulator(
 }
 
 struct Phone<'a> {
-    simulator: &'a simulator::Simulator,
+    simulator: &'a Simulator,
     endpoint: &'a Path,
 }
 
 impl Device for Phone<'_> {
     fn check(&self, test: &str) -> io::Result<()> {
-        if !self.simulator.check(test, self.endpoint) {
-            return Err(io::Error::other(format!("iPhone UI test failed: {test}")));
-        }
-        Ok(())
+        self.simulator.check(test, self.endpoint)
     }
 
     fn verify_retired_link(&self) -> io::Result<()> {

@@ -1,0 +1,5 @@
+{
+    "name": "Agent Test Template",
+    "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-26-5",
+    "model": "com.apple.CoreSimulator.SimDeviceType.iPhone-17e"
+}

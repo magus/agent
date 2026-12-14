@@ -46,13 +46,30 @@ fn check_rejects_uncommitted_changes() -> io::Result<()> {
     )?;
     assert!(gallery("check")?.status.success());
 
-    fs::write(icon, "square.on.square")?;
     let check_stale = || -> io::Result<()> {
         let result = gallery("check")?;
         assert_eq!(result.status.code(), Some(1));
         assert!(String::from_utf8_lossy(&result.stderr).contains("stale"));
         Ok(())
     };
+
+    for input in [
+        "tests/apple/iphone/device.json",
+        "tests/core/monitor_host.py",
+        "tests/ui/vm/guest.sh",
+        "tests/ui/vm/guest_app_paths.rs",
+        "tests/ui/vm/host_build_tests.sh",
+        "tests/ui/vm/host_guest_prepare.sh",
+    ] {
+        let path = root.join(input);
+        fs::create_dir_all(path.parent().unwrap())?;
+        fs::write(&path, "changed")?;
+        check_stale()?;
+        fs::remove_file(path)?;
+    }
+    assert!(gallery("check")?.status.success());
+
+    fs::write(icon, "square.on.square")?;
     check_stale()?;
     git(&["add", "src"])?;
     check_stale()

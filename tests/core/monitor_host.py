@@ -1,4 +1,10 @@
-"""Run the test suite while checking the host desktop's response time."""
+"""
+Keep the MacBook usable while the VM, builds and tests share its resources.
+
+Check how quickly WindowServer returns the IDs of visible windows. If a query
+takes longer than 350 ms, refuse to start the suite or stop its process group
+so the builds and test workers stop too.
+"""
 
 import ctypes
 import os

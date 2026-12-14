@@ -19,8 +19,8 @@ pub use run::run;
 pub(crate) use service_store::ServiceStore;
 
 #[cfg(test)]
-#[path = "../../../tests/apple/build.rs"]
-mod build;
+#[path = "../../../tests/ui/vm/guest_app_paths.rs"]
+mod guest_app_paths;
 
 #[cfg(test)]
 #[path = "../../../tests/apple/mac/mac.rs"]
