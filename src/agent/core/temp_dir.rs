@@ -4,10 +4,10 @@ use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
-pub(super) struct TempDir(pub(super) PathBuf);
+pub(crate) struct TempDir(pub(crate) PathBuf);
 
 impl TempDir {
-    pub(super) fn new() -> io::Result<Self> {
+    pub(crate) fn new() -> io::Result<Self> {
         let path = Path::new("/tmp").join(format!("ag-{}", Uuid::new_v4().simple()));
         fs::DirBuilder::new().mode(0o700).create(&path)?;
         Ok(Self(path))

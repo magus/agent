@@ -23,8 +23,6 @@ mod context;
 mod device;
 #[path = "core/runner/runner.rs"]
 mod runner;
-#[path = "core/runner/temp_dir.rs"]
-mod temp_dir;
 
 #[path = "screens/agent/join_workspace/mod.rs"]
 mod join_workspace;
@@ -35,4 +33,5 @@ mod welcome;
 #[path = "screens/agent/workspace/mod.rs"]
 mod workspace;
 
+use crate::core::temp_dir;
 use workspace_id::GALLERY_WORKSPACE_ID;
