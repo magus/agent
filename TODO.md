@@ -39,6 +39,9 @@
 
 ## features
 
+- [Invitation pearl](docs/plans/invitation-pearl/README.md). Add the animation in one commit
+  once Devices, Join workspace, Workspaces, and Workspace support the full invite flow.
+
 - [Workspace clients](docs/plans/workspace-clients/README.md). Pair clients with a workspace
   and choose which devices each client can use.
 
