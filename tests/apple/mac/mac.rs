@@ -25,22 +25,23 @@ impl Mac {
     pub(super) fn check(home: &Path, test: &str) -> io::Result<()> {
         let start = Instant::now();
         let app = Self::launch(home)?;
+        let mut xcode = xcodebuild()
+            .env("TEST_RUNNER_AGENT_TEST_MAC_APP", guest_app_paths::mac_app())
+            .arg("test-without-building")
+            .arg(format!("-only-testing:macos/{test}"))
+            .spawn()?;
         let ready = Command::new("./prepare_window")
             .arg(app.process.id().to_string())
-            .status()?;
+            .status();
         eprintln!("Launch {test}: {:.2?}", start.elapsed());
+
+        let status = xcode.wait()?;
+        let ready = ready?;
         if !ready.success() {
             return Err(io::Error::other(format!(
                 "Prepare window for {test}: {ready}"
             )));
         }
-
-        let start = Instant::now();
-        let status = xcodebuild()
-            .env("TEST_RUNNER_AGENT_TEST_MAC_APP", guest_app_paths::mac_app())
-            .arg("test-without-building")
-            .arg(format!("-only-testing:macos/{test}"))
-            .status()?;
         eprintln!("xcodebuild {test}: {:.2?}", start.elapsed());
         if !status.success() {
             return Err(io::Error::other(format!("Mac UI test {test}: {status}")));

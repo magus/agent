@@ -7,7 +7,7 @@ final class WelcomeTests: ScreenCapture {
         XCTAssertTrue(app.staticTexts["Service unavailable"].appears(within: 10))
         try save("agent/welcome", "startup_error")
 
-        app.buttons["Retry"].click()
+        app.buttons["Retry"].short_click()
         assert_welcome()
         try save("agent/welcome", "initial")
     }

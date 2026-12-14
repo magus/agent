@@ -1,6 +1,11 @@
 import XCTest
 
 extension XCUIElement {
+    // Mac tests use a shorter interval between mouse down and mouse up.
+    func short_click() {
+        press(forDuration: 0.02)
+    }
+
     func appears(within timeout: TimeInterval) -> Bool {
         wait_for_presence(true, within: timeout)
     }

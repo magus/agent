@@ -5,7 +5,7 @@ final class JoinWorkspaceTests: ScreenCapture {
     func test_join_workspace() async throws {
         let join = app.buttons["Join workspace"]
         XCTAssertTrue(join.appears(within: 10))
-        join.click()
+        join.short_click()
 
         let request = app.buttons["Request access"]
         XCTAssertFalse(request.isEnabled)
@@ -13,7 +13,7 @@ final class JoinWorkspaceTests: ScreenCapture {
 
         let field = app.textFields["Invite link"]
         let partial = "agent://workspace/invite/0000"
-        field.click()
+        field.short_click()
         field.typeText(partial)
         XCTAssertEqual(field.value as? String, partial)
         XCTAssertFalse(request.isEnabled)
@@ -41,21 +41,21 @@ final class JoinWorkspaceTests: ScreenCapture {
         XCTAssertFalse(app.staticTexts["Tool"].exists)
         try save("agent/join_workspace", "invite")
 
-        request.click()
+        request.short_click()
         XCTAssertTrue(app.buttons["Failed to request access"].appears(within: 5))
         try save("agent/join_workspace", "failed")
-        request.click()
+        request.short_click()
         XCTAssertTrue(request.disappears(within: 5))
 
-        join.click()
+        join.short_click()
         let use_key = app.buttons["Use a secret key"]
-        use_key.click()
+        use_key.short_click()
         let key = app.secureTextFields["Secret key"]
         let link = app.buttons["Link device"]
         XCTAssertFalse(link.isEnabled)
         try save("agent/join_workspace", "key_input")
 
-        key.click()
+        key.short_click()
         key.typeText("JoinGallery")
         XCTAssertFalse(link.isEnabled)
         try save("agent/join_workspace", "key_partial")
@@ -63,23 +63,23 @@ final class JoinWorkspaceTests: ScreenCapture {
         key.typeText("FixtureOnly")
         XCTAssertTrue(lookup_failure.appears(within: 5))
         try save("agent/join_workspace", "key_unavailable")
-        lookup_failure.click()
+        lookup_failure.short_click()
 
-        app.buttons["Use an invite"].click()
-        use_key.click()
-        key.click()
+        app.buttons["Use an invite"].short_click()
+        use_key.short_click()
+        key.short_click()
         key.typeText("JoinGalleryFixtureOnly")
         XCTAssertTrue(title.appears(within: 5))
         XCTAssertTrue(app.staticTexts["Admin"].exists)
         XCTAssertTrue(app.staticTexts["This device can join without approval."].exists)
         try save("agent/join_workspace", "key")
 
-        link.click()
+        link.short_click()
         let failure = app.buttons["Failed to link device"]
         XCTAssertTrue(failure.appears(within: 5))
         try save("agent/join_workspace", "key_failed")
-        failure.click()
-        link.click()
+        failure.short_click()
+        link.short_click()
         XCTAssertTrue(app.buttons["Devices"].appears(within: 5))
     }
 }
