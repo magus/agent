@@ -5,6 +5,8 @@
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
     "strict": true,
+    "incremental": true,
+    "tsBuildInfoFile": "../../../../.build/tests/gallery-viewer.tsbuildinfo",
     "skipLibCheck": true,
     "baseUrl": ".",
     "paths": { "@/*": ["src/*"] }
