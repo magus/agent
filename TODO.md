@@ -2,26 +2,23 @@
 
 ## fix
 
-- Use the [full suite measurements](logs/2026-12-12-16-17-test-suite-performance.md) to
-  investigate CPU spikes during simulator startup. Compare the same rebuild with and
-  without building the shared runner first. Verify repeated iPhone sheet captures.
-  Measure one XCTest session against separate launches if more speed is needed. Preserve
-  service isolation, per-case failures, assertions and references. Check that the iPhone
-  swipe dismisses the creation toast before it expires automatically.
+- Make `tests/run.sh prepare` create `agent-gallery-ready` directly from a clone of
+  `macos-tahoe-base`. Automate [Xcode and VM setup](docs/tests/tests.md#prepare-the-test-vm)
+  so we can stop maintaining `agent-mac-xctest`. Measure setup time and verify that both
+  platforms pass all 38 screenshot comparisons on the new snapshot.
+
+- Move simulator assignment from the
+  [shared scenario list](tests/ui/screen_gallery/runners/scenario_list.rs) to the
+  [iPhone runner](tests/ui/screen_gallery/runners/iphone.rs). Compare one and two simulators
+  in the same VM setup. If parallel runs are worthwhile, use measured durations to balance
+  scenarios across the available simulators. Register and run each scenario once. Keep Mac
+  tests in order on one desktop and focused iPhone runs on one simulator.
 
 - Evaluate removing Python from the build and test tooling. Move Apple builds, signing,
   review-app installation and gallery publication to Rust if that simplifies the toolchain.
   Share one implementation for hashing inputs. Verify incremental rebuilds, stale gallery
   detection and atomic publication. Inventory remaining Python entry points, including the
   desktop responsiveness monitor, before dropping the dependency.
-
-- Keep the MacBook responsive during tests. Measure builds, individual test groups, simulator
-  startup, and recording separately to find what causes stalls. Compare lower and higher
-  concurrency on the same workload. Record elapsed time, CPU use, memory pressure, and how
-  responsive the desktop feels. The MacBook became hard to use during the Mac gallery, before
-  the iPhone tests started, even with two threads. A blank AppKit window on the background
-  desktop reproduced a slow window-server reply before capture. The runner now cancels on a
-  350 ms timeout. Find a way to finish the Mac UI tests and verify ordinary desktop use.
 
 - Make the Mac UI tests work while the MacBook is locked. During a locked run, macOS
   returned the Agent and Finder applications as their own accessibility windows on the

@@ -137,6 +137,11 @@ deadline stops the suite's process group with status 75 and cleans up its regist
 For a failure, inspect `mac.log`, `local.log`, or `iphone.log` under
 `.scratch/YYYY-MM-DD-HH-mm-tests/run-<number>/`. The runner prints the path.
 
+If Tart reports `Failed to create a vmnet network for host-only networking: general failure`,
+pause VM launches for at least 65 seconds, then rerun the command. In
+[two benchmark series](../../logs/2026-12-13-20-56-tart-network-startup.md), macOS
+retired the network service about a minute after the last failed request.
+
 ## Suite timings
 
 Use `tests/run.sh` to measure normal development runs. The shared runner build happens
