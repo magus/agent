@@ -4,17 +4,20 @@ use crate::service::screen_gallery::workspace::service::MemberAccess;
 use std::io;
 
 pub(in super::super) fn run(context: &Context<'_>) -> io::Result<()> {
+    let mut result = Ok(());
+
     for access in [MemberAccess::Tool, MemberAccess::NoRoles] {
-        workspace::service::start(
+        let ready = workspace::service::start(
             context.home,
             context.endpoint,
             access,
             context.device.name(),
-        )?;
+        );
 
         let test = format!("WorkspaceTests/test_{}", access.gallery_state());
-        context.device.check(&test)?;
+        let outcome = ready.and_then(|()| context.device.check(&test));
+        result = result.and(outcome);
     }
 
-    Ok(())
+    result
 }

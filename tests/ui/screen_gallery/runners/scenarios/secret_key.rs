@@ -8,6 +8,5 @@ pub(in super::super) fn run(context: &Context<'_>) -> io::Result<()> {
     context.device.check("SecretKeyTests/test_secret_key")?;
 
     let clipboard = context.device.clipboard()?;
-    creations.check(clipboard);
-    Ok(())
+    creations.check(clipboard)
 }

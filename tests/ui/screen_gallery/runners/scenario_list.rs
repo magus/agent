@@ -9,9 +9,9 @@ macro_rules! scenario {
 }
 
 const ALL: &[Scenario] = &[
-    scenario!(welcome),
     scenario!(secret_key),
     scenario!(join_workspace).on_second_simulator(),
+    scenario!(welcome),
     scenario!(workspace),
 ];
 
@@ -20,9 +20,12 @@ pub(super) fn selected() -> io::Result<&'static [Scenario]> {
         return Ok(ALL);
     };
 
-    let scenario = ALL
-        .iter()
-        .find(|scenario| scenario.name == name)
-        .ok_or_else(|| io::Error::other(format!("Unknown gallery scenario: {name}")))?;
+    let scenario = scenario_named(&name)?;
     Ok(std::slice::from_ref(scenario))
+}
+
+pub(in super::super) fn scenario_named(name: &str) -> io::Result<&'static Scenario> {
+    ALL.iter()
+        .find(|scenario| scenario.name == name)
+        .ok_or_else(|| io::Error::other(format!("Unknown gallery scenario: {name}")))
 }

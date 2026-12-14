@@ -6,11 +6,19 @@ pub(super) fn run<'a>(
     scenario_list: impl IntoIterator<Item = &'a Scenario>,
 ) -> io::Result<()> {
     let mut result = Ok(());
+
     // Finish the remaining captures and return the first error.
     for scenario in scenario_list {
-        let outcome = (scenario.run)(context);
+        let home = context.home.join(scenario.name);
+        let case = Context {
+            home: &home,
+            ..*context
+        };
+
+        let outcome = std::fs::create_dir(&home).and_then(|()| (scenario.run)(&case));
         result = result.and(outcome);
     }
+
     result
 }
 
@@ -40,3 +48,7 @@ impl Scenario {
         self
     }
 }
+
+#[cfg(test)]
+#[path = "runner_test.rs"]
+mod runner_test;

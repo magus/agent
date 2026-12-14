@@ -3,8 +3,7 @@ use crate::service::screen_gallery::{GALLERY_WORKSPACE_ID, isolated_service};
 use sha2::{Digest, Sha256};
 use std::io;
 use std::path::Path;
-use std::sync::Arc;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 #[derive(Default)]
 pub(in super::super) struct Creations {
@@ -12,26 +11,41 @@ pub(in super::super) struct Creations {
 }
 
 impl Creations {
-    pub(in super::super) fn check(&self, clipboard: std::process::Output) {
-        assert!(clipboard.status.success(), "Could not read test clipboard");
-        let key = std::str::from_utf8(&clipboard.stdout).unwrap().trim_end();
-        assert_eq!(key.len(), 22, "Copy must include the full secret key");
+    pub(in super::super) fn check(&self, clipboard: std::process::Output) -> io::Result<()> {
+        if !clipboard.status.success() {
+            return Err(io::Error::other("Could not read test clipboard"));
+        }
+
+        let text = std::str::from_utf8(&clipboard.stdout).map_err(io::Error::other)?;
+        let key = text.trim_end();
+
+        if key.len() != 22 {
+            return Err(io::Error::other(format!(
+                "Expected 22 bytes in the copied key, got {}",
+                key.len()
+            )));
+        }
+
+        let attempts = self.attempts.lock().unwrap();
+        let [first, retry] = attempts.as_slice() else {
+            return Err(io::Error::other(format!(
+                "Expected Create workspace and its retry, got {} requests",
+                attempts.len()
+            )));
+        };
+
+        if first != retry {
+            return Err(io::Error::other(
+                "Retry must confirm the same workspace and key",
+            ));
+        }
 
         let verifier = format!("{:x}", Sha256::digest(key.as_bytes()));
-        let attempts = self.attempts.lock().unwrap();
-        assert_eq!(
-            attempts.len(),
-            2,
-            "Expected only Create workspace and its retry"
-        );
-        assert_eq!(
-            attempts[0], attempts[1],
-            "Retry must confirm the same workspace and key"
-        );
-        assert_eq!(
-            attempts[0]["recovery_verifier"], verifier,
-            "The saved key must recover the workspace"
-        );
+        if first["recovery_verifier"] != verifier {
+            return Err(io::Error::other("The saved key must recover the workspace"));
+        }
+
+        Ok(())
     }
 }
 
@@ -62,3 +76,7 @@ pub(in super::super) fn start(directory: &Path, endpoint: &Path) -> io::Result<A
     })?;
     Ok(attempts)
 }
+
+#[cfg(test)]
+#[path = "service_test.rs"]
+mod service_test;
