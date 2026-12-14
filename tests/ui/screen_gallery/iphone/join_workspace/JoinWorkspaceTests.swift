@@ -48,7 +48,7 @@ final class JoinWorkspaceTests: ScreenCapture {
         let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))
         grip.press(forDuration: 0.1, thenDragTo: bottom)
         XCTAssertTrue(title.disappears(within: 5))
-        XCTAssertTrue(join.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(join.isHittable || join.wait(for: \.isHittable, toEqual: true, timeout: 5))
         join.tap()
         XCTAssertTrue(field.appears(within: 5))
         XCTAssertFalse(request.isEnabled)
@@ -97,7 +97,8 @@ final class JoinWorkspaceTests: ScreenCapture {
         key.tap()
         key.typeText("JoinGalleryFixtureOnly")
         let link = app.buttons["Link device"]
-        XCTAssertTrue(link.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertTrue(link.appears(within: 5))
+        XCTAssertTrue(link.isEnabled || link.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         XCTAssertFalse(key.exists)
         XCTAssertFalse(app.buttons["Change secret key"].exists)
         XCTAssertFalse(app.buttons["Use an invite"].exists)
@@ -121,8 +122,19 @@ final class JoinWorkspaceTests: ScreenCapture {
     private func save_join_preview(_ state: String) throws {
         // Both previews replace the active text field and dismiss the keyboard.
         // Bring the settled sheet back to the foreground before capturing its edge.
+        XCTAssertTrue(app.keyboards.firstMatch.disappears(within: 2))
+
+        // Home can suspend the app before the button press returns.
+        let background = XCTKVOExpectation(
+            keyPath: #keyPath(XCUIApplication.state),
+            object: app,
+            expectedValue: NSNumber(value: XCUIApplication.State.runningBackground.rawValue)
+        )
         XCUIDevice.shared.press(.home)
-        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
+        XCTAssertEqual(XCTWaiter.wait(for: [background], timeout: 5), .completed)
+
+        // Let SpringBoard finish the transition before reactivating the app.
+        XCTAssertTrue(app.wait(for: .runningBackgroundSuspended, timeout: 5))
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
         try save("agent/join_workspace", state)

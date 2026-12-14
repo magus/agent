@@ -50,17 +50,27 @@ final class SecretKeyTests: ScreenCapture {
         XCTAssertTrue(back.isHittable)
         XCTAssertEqual(failure.frame.midY, back.frame.midY, accuracy: 1)
         failure.tap()
+
+        // The message leaves the accessibility tree before its overlay stops handling touches.
+        XCTAssertTrue(app.windows.element(boundBy: 1).disappears(within: 2))
         XCTAssertTrue(bar.staticTexts["Secret key"].appears(within: 3))
+
+        let retry = ContinuousClock.now
         create.tap()
 
         let confirmation = app.buttons["Workspace created"]
-        XCTAssertTrue(confirmation.waitForExistence(timeout: 10))
+        XCTAssertTrue(confirmation.appears(within: 10))
         XCTAssertFalse(key.exists)
         try save("agent/secret_key", "created")
 
+        XCTAssertTrue(confirmation.isHittable)
         confirmation.swipeUp()
         XCTAssertTrue(confirmation.disappears(within: 2))
-        XCTAssertTrue(app.buttons["Devices"].waitForExistence(timeout: 5))
+
+        let elapsed = retry.duration(to: .now)
+        XCTAssertLessThan(elapsed, .seconds(4), "The toast may have expired automatically")
+
+        XCTAssertTrue(app.buttons["Devices"].appears(within: 5))
         XCTAssertTrue(app.buttons["Devices"].isEnabled)
         app.buttons["Devices"].tap()
         try save("agent/workspace", "workspace_role_admin")

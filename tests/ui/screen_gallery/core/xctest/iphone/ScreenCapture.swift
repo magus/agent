@@ -10,33 +10,45 @@ class ScreenCapture: XCTestCase {
     }
 
     func save(_ screen: String, _ state: String) throws {
+        let start = ContinuousClock.now
+        defer { print("Capture \(screen)/\(state): \(start.duration(to: .now))") }
+
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         let group = docs.appendingPathComponent("gallery/" + screen + "/" + state)
         try FileManager.default.createDirectory(at: group, withIntermediateDirectories: true)
         let path = group.appendingPathComponent("iphone.png")
+
         // A sheet can enter the accessibility tree while it is still sliding into place.
         var screenshot = XCUIScreen.main.screenshot()
         var png = screenshot.pngRepresentation
-        var settled = false
-        let deadline = Date().addingTimeInterval(15)
-        while Date() < deadline {
-            Thread.sleep(forTimeInterval: 0.25)
+        let deadline = ProcessInfo.processInfo.systemUptime + 15
+
+        while ProcessInfo.processInfo.systemUptime < deadline {
+            // The banner check applies to both frames if they match byte for byte.
+            let next_frame = ProcessInfo.processInfo.systemUptime + 0.25
+            let display = try XCTUnwrap(screenshot.image.cgImage)
+            let banner = try has_setup_notification(display)
+            let remaining = next_frame - ProcessInfo.processInfo.systemUptime
+            if remaining > 0 {
+                Thread.sleep(forTimeInterval: remaining)
+            }
+
             let next = XCUIScreen.main.screenshot()
             let next_png = next.pngRepresentation
-            settled = next_png == png
+
+            if !banner && next_png == png {
+                XCTAssertEqual(display.width, 1170, "Expected the full iPhone 17e display")
+                XCTAssertEqual(display.height, 2532, "Expected the full iPhone 17e display")
+                try next_png.write(to: path)
+                return
+            }
+
             screenshot = next
             png = next_png
-            if settled {
-                let frame = try XCTUnwrap(next.image.cgImage)
-                if try !has_setup_notification(frame) { break }
-                settled = false
-            }
         }
-        XCTAssertTrue(settled, "The screen kept changing or showed a system notification: " + screen + "/" + state)
-        let display = try XCTUnwrap(screenshot.image.cgImage)
-        XCTAssertEqual(display.width, 1170, "Expected the full iPhone 17e display")
-        XCTAssertEqual(display.height, 2532, "Expected the full iPhone 17e display")
-        try png.write(to: path)
+
+        XCTFail("The screen kept changing or showed a system notification: " + screen + "/" + state)
+        throw CocoaError(.fileWriteUnknown)
     }
 
     // A new simulator can show this SpringBoard banner after the app is already idle.
