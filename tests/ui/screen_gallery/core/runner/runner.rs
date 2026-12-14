@@ -1,5 +1,6 @@
 use super::context::Context;
 use std::io;
+use std::time::Instant;
 
 pub(super) fn run<'a>(
     context: &Context,
@@ -9,6 +10,7 @@ pub(super) fn run<'a>(
 
     // Finish the remaining captures and return the first error.
     for scenario in scenario_list {
+        let start = Instant::now();
         let home = context.home.join(scenario.name);
         let case = Context {
             home: &home,
@@ -16,6 +18,9 @@ pub(super) fn run<'a>(
         };
 
         let outcome = std::fs::create_dir(&home).and_then(|()| (scenario.run)(&case));
+        let seconds = start.elapsed().as_secs_f64();
+        eprintln!("Scenario {}: {seconds:.2}s", scenario.name);
+
         result = result.and(outcome);
     }
 
@@ -30,23 +35,12 @@ pub(super) fn focused_scenario() -> Option<String> {
 
 pub(super) struct Scenario {
     pub name: &'static str,
-    run: fn(&Context) -> io::Result<()>,
-    pub second_simulator: bool,
+    pub estimated_seconds: EstimatedSeconds,
+    pub run: fn(&Context) -> io::Result<()>,
 }
 
-impl Scenario {
-    pub(super) const fn new(name: &'static str, run: fn(&Context) -> io::Result<()>) -> Self {
-        Self {
-            name,
-            run,
-            second_simulator: false,
-        }
-    }
-
-    pub(super) const fn on_second_simulator(mut self) -> Self {
-        self.second_simulator = true;
-        self
-    }
+pub(super) struct EstimatedSeconds {
+    pub iphone: u32,
 }
 
 #[cfg(test)]

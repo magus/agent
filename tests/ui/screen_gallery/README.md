@@ -99,10 +99,13 @@ capture there. For example, Create workspace captures `workspace_role_admin` on 
   isolated service and simulate only the responses needed for the scenario.
 - Add captures to an existing scenario when it already reaches the state. For a new scenario,
   put the service setup, XCTest calls and service checks in `runners/scenarios/<screen>.rs`.
-  Name its entry point `run`. Declare the module in `runners/scenarios/mod.rs` and add
+  Name its entry point `run`. Define `ESTIMATED_SECONDS` beside it with an iPhone estimate
+  for the whole scenario, including every role. Use a similar scenario for the first
+  estimate. Declare the module in `runners/scenarios/mod.rs` and add
   `scenario!(<screen>)` to `runners/scenario_list.rs`.
-  Mac runs the list in order. iPhone runs the same list on
-  the first simulator except for entries marked `.on_second_simulator()`.
+  Mac runs the list in order. The [iPhone runner](runners/iphone.rs) assigns the longest
+  remaining scenario to the simulator with the least work. To adjust an estimate, use
+  the median `Scenario` time in `run-1/iphone.log` across several successful full runs.
   Keep shared device and context code in `core/runner/` and service setup in `core/service/`.
 - Keep screen tests in `iphone/` and `macos/`. Each target also includes `core/xctest/shared/`
   and its own platform folder under `core/xctest/`.

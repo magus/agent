@@ -95,8 +95,10 @@ Only `prepare` runs the two setup scripts in `tests/ui/vm/`. On the MacBook,
 `host_vm_prepare.sh` copies the verified iOS simulator disk image, device settings and
 `vm_prepare.sh` into a temporary folder. The VM reads that folder through a read-only mount.
 Inside the clone, `vm_prepare.sh` imports the disk image into the VM's simulator library.
-It creates **Agent Test Template**, boots two copies and lists
-the available XCTest cases. It removes the iPhone test runners before suspension.
+It creates **Agent Test Template**, boots the number of copies set by `simulator_count`
+in `tests/apple/iphone/device.json` (currently two) and lists the available XCTest cases.
+It removes the iPhone test runners before suspension. Increasing the count requires
+a new snapshot.
 The resulting `agent-gallery-ready` snapshot contains no Agent installation or test
 results. The original VM and the host simulators stay untouched. Ordinary UI runs
 resume a disposable copy of the snapshot and run `vm.sh`. Each run supplies the current
@@ -135,9 +137,11 @@ directory. Both platforms run concurrently when selected together.
   Rust launches Agent with a temporary home and limits connections to localhost.
   XCTest attaches to that instance.
 - On iPhone, the VM verifies each simulator's identity, model, runtime, boot state
-  and absence of Agent and its test runner before installation. One phone runs Secret
-  key, Welcome and Workspace. The second runs Join workspace. Each has its own app
-  data and clipboard. A focused run uses one phone.
+  and absence of Agent and its test runner before installation. The
+  [iPhone runner](../../tests/ui/screen_gallery/runners/iphone.rs) uses measured durations
+  to balance the work. Currently one phone runs Join workspace while the other runs
+  Secret key, Welcome and Workspace. Each has its own app data and clipboard.
+  A focused run uses one phone.
 
 The host deletes the disposable VM and both simulators together. The suite lock
 protects the Tart name `agent-mac-test-run`. The host records the clone's MAC address
@@ -174,9 +178,13 @@ Use `tests/run.sh mac` or `tests/run.sh iphone` to measure one platform in isola
 The guard prints the slowest completed window list request. A request that times out can
 cancel a run even if all completed requests were fast.
 
-Open `run-1/mac.log` and `run-1/iphone.log` in the printed folder. Each `xcodebuild` duration
-includes the XCTest case. Compare it with the duration on the corresponding `Test Case` line
-to estimate how much time the command spent outside the case. Both builds overlap VM startup.
+Open `run-1/mac.log` and `run-1/iphone.log` in the printed folder. Each `Scenario` line
+includes service setup, all XCTest calls and service checks for that scenario. The runner
+logs elapsed time even on failure. Use successful runs to review the iPhone estimates.
+
+Each `xcodebuild` duration includes the XCTest case. Compare it with the corresponding
+`Test Case` line to estimate how much time the command spent outside the case.
+Both builds overlap VM startup.
 Mac launch includes window positioning and overlaps Xcode startup. On iPhone, XCTest
 launches the app inside the case. Capture times include the stability and banner checks.
 Times from concurrent simulators overlap. Use the group elapsed time for the total.

@@ -1,6 +1,6 @@
 use super::{Context, Device, TempDir, runner, scenario_list};
 use crate::service::simulator::Simulator;
-use std::{io, path::Path};
+use std::{cmp::Reverse, io, path::Path};
 
 const PLATFORM: &str = "iphone";
 
@@ -10,23 +10,45 @@ fn workspace_entry() -> io::Result<()> {
 }
 
 fn capture(path: &Path) -> io::Result<()> {
-    let (primary, secondary): (Vec<_>, Vec<_>) = scenario_list::selected()?
-        .iter()
-        .partition(|scenario| !scenario.second_simulator);
-
-    let first = Simulator::claim(1);
-    if primary.is_empty() || secondary.is_empty() {
-        return run_on_simulator(&first, path, [primary, secondary].concat());
-    }
+    let group_list = schedule(scenario_list::selected()?, Simulator::count());
 
     std::thread::scope(|scope| {
-        let first_run = scope.spawn(|| run_on_simulator(&first, path, primary));
+        let mut worker_list = Vec::new();
+        for (index, group) in group_list.into_iter().enumerate() {
+            let simulator = Simulator::claim(index + 1);
+            worker_list.push(scope.spawn(move || run_on_simulator(&simulator, path, group)));
+        }
 
-        let second = Simulator::claim(2);
-        let second_result = run_on_simulator(&second, path, secondary);
-        let first_result = first_run.join().expect("First simulator panicked");
-        first_result.and(second_result)
+        let mut result = Ok(());
+        for worker in worker_list {
+            let outcome = worker.join().expect("Simulator worker panicked");
+            result = result.and(outcome);
+        }
+        result
     })
+}
+
+pub(super) fn schedule(
+    scenario_list: &[runner::Scenario],
+    simulator_count: usize,
+) -> Vec<Vec<&runner::Scenario>> {
+    let count = simulator_count.min(scenario_list.len());
+    if count == 1 {
+        return vec![scenario_list.iter().collect()];
+    }
+
+    // Assign the longest remaining scenario to the least busy simulator.
+    let mut pending: Vec<_> = scenario_list.iter().collect();
+    pending.sort_by_key(|scenario| Reverse(scenario.estimated_seconds.iphone));
+
+    let mut group_list = vec![Vec::new(); count];
+    let mut seconds_by_slot = vec![0; count];
+    for scenario in pending {
+        let slot = (0..count).min_by_key(|&i| seconds_by_slot[i]).unwrap();
+        group_list[slot].push(scenario);
+        seconds_by_slot[slot] += scenario.estimated_seconds.iphone;
+    }
+    group_list
 }
 
 fn run_on_simulator(

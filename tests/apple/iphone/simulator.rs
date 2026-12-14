@@ -9,6 +9,10 @@ pub(super) struct Simulator {
 }
 
 impl Simulator {
+    pub(super) fn count() -> usize {
+        device_template().simulator_count.get()
+    }
+
     pub(super) fn claim(slot: usize) -> Self {
         let start = Instant::now();
         let id = claim_device(slot);
@@ -117,9 +121,14 @@ impl Simulator {
 
 #[derive(serde::Deserialize)]
 struct Device {
+    simulator_count: std::num::NonZeroUsize,
     clone_name_prefix: String,
     runtime: String,
     model: String,
+}
+
+fn device_template() -> Device {
+    serde_json::from_str(include_str!("device.json")).unwrap()
 }
 
 fn claim_device(slot: usize) -> String {
@@ -132,7 +141,7 @@ fn claim_device(slot: usize) -> String {
         "Prepared simulators must be inside a disposable VM"
     );
 
-    let template: Device = serde_json::from_str(include_str!("device.json")).unwrap();
+    let template = device_template();
     let directory = std::env::home_dir()
         .expect("Missing VM home")
         .join("gallery-phones");

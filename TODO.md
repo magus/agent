@@ -7,13 +7,6 @@
   so we can stop maintaining `agent-mac-xctest`. Measure setup time and verify that both
   platforms pass all 38 screenshot comparisons on the new snapshot.
 
-- Move simulator assignment from the
-  [shared scenario list](tests/ui/screen_gallery/runners/scenario_list.rs) to the
-  [iPhone runner](tests/ui/screen_gallery/runners/iphone.rs). Compare one and two simulators
-  in the same VM setup. If parallel runs are worthwhile, use measured durations to balance
-  scenarios across the available simulators. Register and run each scenario once. Keep Mac
-  tests in order on one desktop and focused iPhone runs on one simulator.
-
 - Evaluate removing Python from the build and test tooling. Move Apple builds, signing,
   review-app installation and gallery publication to Rust if that simplifies the toolchain.
   Share one implementation for hashing inputs. Verify incremental rebuilds, stale gallery

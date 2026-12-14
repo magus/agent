@@ -8,6 +8,12 @@ name=$(plutil -extract name raw device.json)
 clone_name_prefix=$(plutil -extract clone_name_prefix raw device.json)
 runtime=$(plutil -extract runtime raw device.json)
 model=$(plutil -extract model raw device.json)
+simulator_count=$(plutil -extract simulator_count raw device.json)
+if [[ ! $simulator_count =~ ^[1-9][0-9]*$ ]]; then
+    echo "Expected a positive simulator_count in device.json." >&2
+    exit 1
+fi
+
 directory="$HOME/gallery-phones"
 mkdir -m 700 "$directory"
 
@@ -28,7 +34,7 @@ template=$(xcrun simctl create "$name" "$model" "$runtime")
 xcrun simctl bootstatus "$template" -b
 xcrun simctl shutdown "$template"
 
-for slot in 1 2; do
+for ((slot = 1; slot <= simulator_count; slot++)); do
     id=$(xcrun simctl clone "$template" "$clone_name_prefix $slot")
     echo "$id" > "$directory/$slot"
     xcrun simctl bootstatus "$id" -b
@@ -52,7 +58,7 @@ list_tests() {
 }
 
 list_tests macos platform=macOS,arch=arm64
-for slot in 1 2; do
+for ((slot = 1; slot <= simulator_count; slot++)); do
     id=$(cat "$directory/$slot")
     list_tests iphone "id=$id"
     xcrun simctl uninstall "$id" com.iamnoah.agent.layout-tests.xctrunner

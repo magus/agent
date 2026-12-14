@@ -4,13 +4,17 @@ use std::io;
 
 macro_rules! scenario {
     ($screen:ident) => {
-        Scenario::new(stringify!($screen), $screen::run)
+        Scenario {
+            name: stringify!($screen),
+            estimated_seconds: $screen::ESTIMATED_SECONDS,
+            run: $screen::run,
+        }
     };
 }
 
-const ALL: &[Scenario] = &[
+pub(super) const ALL: &[Scenario] = &[
     scenario!(secret_key),
-    scenario!(join_workspace).on_second_simulator(),
+    scenario!(join_workspace),
     scenario!(welcome),
     scenario!(workspace),
 ];
