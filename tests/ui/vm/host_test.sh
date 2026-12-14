@@ -8,6 +8,15 @@ cd "$root"
 mkdir -p input output .build/tests
 receipt=.build/tests/agent-mac-test-run.mac
 
+expect_failure() {
+    set +e
+    # shellcheck source=tests/ui/vm/host.sh
+    (source "$host" input output "$1") > log 2>&1
+    local status=$?
+    set -e
+    test "$status" = 1
+}
+
 # Exercise the real recovery path without contacting Tart or touching any host VM.
 tart() {
     case "$*" in
@@ -26,11 +35,7 @@ for mode in mac iphone gallery; do
         if [[ $sample != missing ]]; then echo "$sample" > "$receipt"; fi
 
         # Even a recovered run must stop when the combined image is unavailable.
-        set +e
-        (source "$host" input output "$mode") > log 2>&1
-        status=$?
-        set -e
-        test "$status" = 1
+        expect_failure "$mode"
         if [[ $sample == owned ]]; then
             grep -q 'tests/run.sh prepare' log
             test "$(cat actions)" = $'stopped\ndeleted'
@@ -40,4 +45,27 @@ for mode in mac iphone gallery; do
             test ! -s actions
         fi
     done
+done
+
+# Stop at the clone request. No Xcode archive or real VM is needed.
+mkdir -p tests/ui/vm
+: > tests/ui/vm/host_vm_prepare.sh
+tart() {
+    case "$*" in
+        'list --format json') echo '[]' ;;
+        'get agent-gallery-ready') [[ $sample == existing ]] ;;
+        'get agent-mac-xctest --format json') printf '{"State":"%s"}\n' "$sample" ;;
+        *) echo "$*" >> actions; return 1 ;;
+    esac
+}
+
+for sample in existing running suspended stopped; do
+    : > actions
+    expect_failure prepare
+    case "$sample" in
+        existing) grep -q 'agent-gallery-ready already exists' log ;;
+        running|suspended) grep -q 'Expected a stopped agent-mac-xctest' log ;;
+        stopped) test "$(cat actions)" = 'clone agent-mac-xctest agent-mac-test-run'; continue ;;
+    esac
+    test ! -s actions
 done

@@ -95,7 +95,8 @@ Only `prepare` runs the two setup scripts in `tests/ui/vm/`. On the MacBook,
 `host_vm_prepare.sh` copies the verified iOS simulator disk image, device settings and
 `vm_prepare.sh` into a temporary folder. The VM reads that folder through a read-only mount.
 Inside the clone, `vm_prepare.sh` imports the disk image into the VM's simulator library.
-It creates **Agent Test Template**, boots the number of copies set by `simulator_count`
+It waits for the iOS shared library cache before booting **Agent Test Template**.
+It then boots the number of copies set by `simulator_count`
 in `tests/apple/iphone/device.json` (currently two) and lists the available XCTest cases.
 It removes the iPhone test runners before suspension. Increasing the count requires
 a new snapshot.
@@ -105,9 +106,11 @@ resume a disposable copy of the snapshot and run `vm.sh`. Each run supplies the 
 app and tests separately. Editing either does not require another `prepare`.
 
 Allow several minutes for setup. The VM uses eight CPU cores and 16 GiB of memory while
-running. A suspended image uses disk space and runs no workers. To refresh after an Xcode,
-runtime or template change, stop tests and remove only the generated image with
-`tart delete agent-gallery-ready`. Then run `tests/run.sh prepare` again.
+running. A suspended image uses disk space and runs no workers. Preparation requires a
+stopped template and refuses to overwrite an existing snapshot. To refresh after an
+Xcode, runtime or template change, stop tests and keep a fallback with
+`tart rename agent-gallery-ready agent-gallery-previous`. Run `tests/run.sh prepare`
+and then `tests/run.sh 4` to verify the replacement before removing the previous image.
 
 ## Test runner
 

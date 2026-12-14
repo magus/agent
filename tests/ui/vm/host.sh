@@ -39,8 +39,8 @@ if [[ $mode == prepare ]]; then
         echo "$snapshot already exists. See docs/tests/tests.md to refresh it." >&2
         exit 1
     fi
-    if ! tart get "$template" >/dev/null; then
-        echo "Set up $template as described in docs/tests/tests.md." >&2
+    if ! tart get "$template" --format json | jq -e '.State == "stopped"' >/dev/null; then
+        echo "Expected a stopped $template. See docs/tests/tests.md." >&2
         exit 1
     fi
     /bin/bash tests/ui/vm/host_vm_prepare.sh "$input"

@@ -2,10 +2,10 @@
 
 ## fix
 
-- Make `tests/run.sh prepare` create `agent-gallery-ready` directly from a clone of
-  `macos-tahoe-base`. Automate [Xcode and VM setup](docs/tests/tests.md#prepare-the-test-vm)
-  so we can stop maintaining `agent-mac-xctest`. Measure setup time and verify that both
-  platforms pass all 38 screenshot comparisons on the new snapshot.
+- Make `tests/run.sh prepare` build `agent-gallery-ready` directly from `macos-tahoe-base`.
+  Resolve the [Mac window edge mismatch](logs/2026-12-14-01-07-gallery-vm-prepare.md)
+  and verify all 38 comparisons repeatedly on two independent builds before retiring
+  `agent-mac-xctest`.
 
 - Evaluate removing Python from the build and test tooling. Move Apple builds, signing,
   review-app installation and gallery publication to Rust if that simplifies the toolchain.

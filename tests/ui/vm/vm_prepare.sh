@@ -24,6 +24,9 @@ defaults write com.apple.Accessibility PrefersNonBlinkingCursorIndicator -bool Y
 xcrun simctl runtime add Restore/*.dmg
 xcrun simctl list runtimes | grep -F "$runtime"
 
+# A simulator booted too early keeps loading separate copies of the system libraries.
+xcrun simctl runtime dyld_shared_cache update "$runtime"
+
 existing=$(xcrun simctl list devices)
 if grep -F "$name" <<< "$existing"; then
     echo "Expected a clean Mac template without test devices." >&2
