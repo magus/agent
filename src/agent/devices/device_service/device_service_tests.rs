@@ -1,6 +1,7 @@
 use super::device_pairing::Invitation;
 use super::device_service::DeviceService;
 use super::remote_request::*;
+use crate::core::temp_dir::TempDir;
 use crate::devices::device_store::DeviceStore;
 use crate::devices::identity::Identity;
 use crate::devices::tool_store::{Tool, ToolStore};
@@ -36,10 +37,28 @@ fn device_with_identity(
     execution_device: bool,
     identity: Identity,
 ) -> Arc<DeviceService> {
-    let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join(".scratch/2026-11-08-03-10-device-tools")
-        .join(uuid::Uuid::new_v4().to_string());
+    // Device listeners can outlive the test. Remove their files when the test thread exits.
+    thread_local! {
+        static ROOT: TempDir = TempDir::new().unwrap();
+    }
+
+    let id = uuid::Uuid::new_v4().to_string();
+    let directory = ROOT.with(|root| root.0.join(id));
     test_device_in(directory, name, execution_device, identity)
+}
+
+#[test]
+fn device_files_are_removed_when_the_test_thread_ends() {
+    let directory = std::thread::spawn(|| {
+        let device = device("temporary");
+        let directory = device.store_path.parent().unwrap().to_owned();
+        assert!(directory.is_dir());
+        directory
+    })
+    .join()
+    .unwrap();
+
+    assert!(!directory.exists());
 }
 
 fn test_device_in(
