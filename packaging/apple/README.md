@@ -5,14 +5,14 @@
 ## Mac
 
 ```sh
-packaging/apple/build.py macos
+packaging/apple/build_app.py macos
 open .build/native/macos/Agent.app
 ```
 
 Sign, notarize, and staple using the existing `apple-notary` Keychain profile
 
 ```sh
-packaging/apple/build.py macos --notarize
+packaging/apple/build_app.py macos --notarize
 ```
 
 ## Renderer tests
@@ -39,7 +39,7 @@ The profile must include the phone and have a matching signing certificate in Ke
 
 ```sh
 rustup target add aarch64-apple-ios
-packaging/apple/build.py iphone
+packaging/apple/build_app.py iphone
 xcrun devicectl device install app --device <device-id> .build/native/iphone/Agent.app
 xcrun devicectl device process launch --device <device-id> com.iamnoah.agent
 ```

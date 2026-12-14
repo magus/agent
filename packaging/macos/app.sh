@@ -2,4 +2,4 @@
 set -eu
 
 repo_dir="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
-exec python3 "$repo_dir/packaging/apple/build.py" macos --dist "$@"
+exec python3 "$repo_dir/packaging/apple/build_app.py" macos --dist "$@"

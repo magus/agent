@@ -44,7 +44,7 @@ after its tests pass.
 4. Build Agent for the simulator
 
    ```sh
-   packaging/apple/build.py simulator
+   packaging/apple/build_app.py simulator
    ```
 
 5. Find the identifier beside **Agent Manual**
@@ -86,7 +86,7 @@ after its tests pass.
 5. Build Agent for the phone
 
    ```sh
-   packaging/apple/build.py iphone
+   packaging/apple/build_app.py iphone
    ```
 
 6. Find your iPhone’s identifier in the paired device list

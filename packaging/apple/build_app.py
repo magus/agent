@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -170,34 +171,44 @@ def build(args, *, repo_dir, output_dir):
             snapshot = [compile_root / path for path in input_list]
             inputs = fixed_inputs | build_inputs.file_hashes(snapshot, root=compile_root)
 
-        compile_assets.compile_assets(
-            app_dir,
-            asset_list=asset_list,
-            sdk=sdk,
-            minimum_version=minimum_version,
-        )
-
         def run_swiftc(argument_list):
             command = [
-                "swiftc", "-sdk", sdk_path, "-target", swift_target,
+                "swiftc", "-whole-module-optimization", "-sdk", sdk_path, "-target", swift_target,
                 "-module-cache-path", str(repo_dir / ".build/module-cache"),
                 *argument_list,
             ]
             subprocess.run(command, check=True, env=build_env, cwd=compile_root)
 
-        executable_name = "AgentApp" if platform == "macos" else "agent"
-        compile_app(
-            executable_dir / executable_name,
-            run_swiftc=run_swiftc,
-            library=library,
-            source_list=source_list,
-            header=header,
-            entitlements=entitlements,
-        )
+        # The asset catalog, desktop helper and client write separate files. Sign after all finish.
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            assets = pool.submit(
+                compile_assets.compile_assets,
+                app_dir,
+                asset_list=asset_list,
+                sdk=sdk,
+                minimum_version=minimum_version,
+            )
+
+            if platform == "macos":
+                helper = executable_dir / "desktop_service"
+                desktop = pool.submit(run_swiftc, ["-O", *helper_source_list, "-o", helper])
+
+            executable_name = "AgentApp" if platform == "macos" else "agent"
+            compile_app(
+                executable_dir / executable_name,
+                run_swiftc=run_swiftc,
+                library=library,
+                source_list=source_list,
+                header=header,
+                entitlements=entitlements,
+            )
+
+            assets.result()
+            if platform == "macos":
+                desktop.result()
 
         if platform == "macos":
             shutil.copy2(compile_root / service, executable_dir / "agent")
-            run_swiftc(["-O", *helper_source_list, "-o", executable_dir / "desktop_service"])
             sign_mac(app_dir, executable_dir=executable_dir, identity=identity)
         elif platform == "iphone":
             sign_iphone.sign_iphone(app_dir)

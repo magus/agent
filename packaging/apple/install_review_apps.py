@@ -1,5 +1,6 @@
 """Build, install, and verify Agent on both manual review targets."""
 
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -8,13 +9,19 @@ import subprocess
 import sys
 import time
 
-import build
+import build_app
 
 
 def main():
     repo_dir = Path(__file__).resolve().parents[2]
-    for platform in ("macos", "simulator"):
-        subprocess.run([sys.executable, build.__file__, platform], cwd=repo_dir, check=True)
+
+    def prepare(platform):
+        subprocess.run([sys.executable, build_app.__file__, platform], cwd=repo_dir, check=True)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        simulator_build = pool.submit(prepare, "simulator")
+        prepare("macos")
+        simulator_build.result()
 
     native_dir = repo_dir / ".build/native"
     mac_app = native_dir / "macos/Agent.app"
@@ -30,15 +37,22 @@ def main():
     if len(manual_list) != 1:
         raise RuntimeError("Expected exactly one available simulator named Agent Manual")
 
-    install_mac(mac_app, repo_dir=repo_dir, expected=mac_signature)
-    install_simulator(simulator_app, device=manual_list[0], expected=simulator_signature)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        simulator_install = pool.submit(
+            install_simulator,
+            simulator_app,
+            device=manual_list[0],
+            expected=simulator_signature,
+        )
+        install_mac(mac_app, repo_dir=repo_dir, expected=mac_signature)
+        simulator_install.result()
 
 
 def install_mac(source, *, repo_dir, expected):
     app = repo_dir / "dist/Agent.app"
     executable = app / "Contents/MacOS/AgentApp"
     helper = executable.with_name("desktop_service")
-    installed, _ = build.verified_cdhash(app)
+    installed, _ = build_app.verified_cdhash(app)
     pid = process_for(executable)
 
     if pid and (installed != expected or not uses_file(pid, executable)):
@@ -46,7 +60,7 @@ def install_mac(source, *, repo_dir, expected):
         wait_until(lambda: process_for(executable) != pid, "Mac app to quit")
 
     if installed != expected:
-        build.publish_dist(source, repo_dir=repo_dir)
+        build_app.publish_dist(source, repo_dir=repo_dir)
     if signature(app) != expected:
         raise RuntimeError("MacBook app signature differs from the tested build")
 
@@ -68,7 +82,7 @@ def install_simulator(source, *, device, expected):
         return Path(simctl("get_app_container", udid, bundle_id, "app"))
 
     try:
-        installed, _ = build.verified_cdhash(container())
+        installed, _ = build_app.verified_cdhash(container())
     except subprocess.CalledProcessError:
         installed = None
 
@@ -93,7 +107,7 @@ def simctl(*args):
 
 
 def signature(app):
-    value, diagnostic = build.verified_cdhash(app)
+    value, diagnostic = build_app.verified_cdhash(app)
     if diagnostic:
         raise RuntimeError(diagnostic)
     return value
