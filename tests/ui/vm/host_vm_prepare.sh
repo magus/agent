@@ -1,5 +1,5 @@
 #!/bin/bash
-# Share the same local Apple runtime with the guest for this preparation only.
+# Share the same local Apple runtime with the VM for this preparation only.
 set -euo pipefail
 input=$1
 device=tests/apple/iphone/device.json
@@ -18,4 +18,4 @@ case "$image" in
         ;;
     *) echo "Expected a simulator runtime disk image." >&2; exit 1 ;;
 esac
-cp "$device" tests/ui/vm/guest_prepare.sh "$input/"
+cp "$device" tests/ui/vm/vm_prepare.sh "$input/"

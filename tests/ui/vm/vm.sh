@@ -1,5 +1,5 @@
 #!/bin/bash
-# The guest disk and XCTest containers belong to this run's disposable clone.
+# The VM disk and XCTest containers belong to this run's disposable clone.
 set -euo pipefail
 input='/Volumes/My Shared Files/input'
 output='/Volumes/My Shared Files/output'
@@ -22,7 +22,7 @@ run_platform() (
 if [[ -f macos.xctestrun ]]; then
     defaults write com.apple.Accessibility PrefersNonBlinkingCursorIndicator -bool YES
     ditto Debug "$workspace/Debug"
-    cp macos.xctestrun prepare_window guest_require_desktop "$workspace/"
+    cp macos.xctestrun prepare_window vm_require_desktop "$workspace/"
     export AGENT_TEST_MAC_APP=/private/tmp/Agent.app
     ditto Agent.app "$AGENT_TEST_MAC_APP"
 fi

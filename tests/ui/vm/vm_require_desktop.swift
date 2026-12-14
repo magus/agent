@@ -24,11 +24,11 @@ guard model.terminationStatus == 0, hardware.hasPrefix("VirtualMac") else {
 let session = CGSessionCopyCurrentDictionary() as? [String: Any]
 guard session?[kCGSessionOnConsoleKey] as? Bool == true,
       session?[kCGSessionUserNameKey] as? String == NSUserName() else {
-    fail("Run Mac UI tests in the guest user's graphical session.")
+    fail("Run Mac UI tests in the VM user's graphical session.")
 }
 
 guard AccessibilitySettings.prefersNonBlinkingTextInsertionIndicator else {
-    fail("The gallery guest needs a steady text cursor for captures.")
+    fail("The gallery VM needs a steady text cursor for captures.")
 }
 
 let display = CGMainDisplayID()
@@ -37,7 +37,7 @@ func fits_gallery(_ mode: CGDisplayMode) -> Bool {
 }
 
 guard let current = CGDisplayCopyDisplayMode(display) else {
-    fail("The gallery guest has no active display mode")
+    fail("The gallery VM has no active display mode")
 }
 
 if !fits_gallery(current) {
@@ -51,14 +51,14 @@ if !fits_gallery(current) {
 
     var config: CGDisplayConfigRef?
     guard CGBeginDisplayConfiguration(&config) == .success, let config else {
-        fail("Could not configure the guest display")
+        fail("Could not configure the VM display")
     }
     guard CGConfigureDisplayWithDisplayMode(config, display, suitable, nil) == .success else {
         CGCancelDisplayConfiguration(config)
-        fail("Could not select the guest display mode")
+        fail("Could not select the VM display mode")
     }
     guard CGCompleteDisplayConfiguration(config, .forSession) == .success else {
-        fail("Could not apply the guest display mode for the test session")
+        fail("Could not apply the VM display mode for the test session")
     }
 }
 
@@ -67,5 +67,5 @@ let profile = URL(fileURLWithPath: "/System/Library/ColorSync/Profiles/Display P
 let profiles = [kColorSyncDeviceDefaultProfileID.takeUnretainedValue() as String: profile] as CFDictionary
 guard let device = CGDisplayCreateUUIDFromDisplayID(display)?.takeRetainedValue(),
       ColorSyncDeviceSetCustomProfiles(kColorSyncDisplayDeviceClass.takeUnretainedValue(), device, profiles) else {
-    fail("Could not select the Display P3 profile in the guest")
+    fail("Could not select the Display P3 profile in the VM")
 }

@@ -1,5 +1,6 @@
 {
     "name": "Agent Test Template",
+    "clone_name_prefix": "Agent UI tests guest",
     "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-26-5",
     "model": "com.apple.CoreSimulator.SimDeviceType.iPhone-17e"
 }

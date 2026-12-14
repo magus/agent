@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 pub(super) fn mac_app() -> &'static Path {
     static APP: OnceLock<PathBuf> = OnceLock::new();
     APP.get_or_init(|| {
-        let status = Command::new("./guest_require_desktop").status();
+        let status = Command::new("./vm_require_desktop").status();
         assert!(
             status.is_ok_and(|s| s.success()),
             "Run Mac UI tests in the VM with tests/run.sh"

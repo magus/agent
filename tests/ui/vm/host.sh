@@ -43,7 +43,7 @@ if [[ $mode == prepare ]]; then
         echo "Set up $template as described in docs/tests/tests.md." >&2
         exit 1
     fi
-    /bin/bash tests/ui/vm/host_guest_prepare.sh "$input"
+    /bin/bash tests/ui/vm/host_vm_prepare.sh "$input"
 else
     template=$snapshot
     if ! tart get "$snapshot" --format json | jq -e '.State == "suspended"' >/dev/null; then
@@ -80,22 +80,22 @@ fi
 boot_start=$SECONDS
 echo "Cloned $template in $((boot_start-clone_start))s"
 
-# Only the gallery files cross into the guest. It can write to the capture directory.
+# Only the gallery files cross into the VM. It can write to the capture directory.
 tart run "$name" --suspendable --no-graphics --no-audio --no-usb-accessories --no-clipboard --net-host \
     --dir="input:$input:ro" --dir="output:$output" &
 vm_pid=$!
 /usr/bin/nice -n 10 /bin/bash tests/ui/vm/host_build_tests.sh "$input" "$mode"
 
-wait_for_guest() {
+wait_for_vm() {
     local remaining
     local probe="/Volumes/My Shared Files/input/$1"
     local deadline=$((SECONDS + 180))
     while (( SECONDS < deadline )); do
         if ! kill -0 "$vm_pid" 2>/dev/null; then
-            echo "Tart exited before the guest was ready." >&2
+            echo "Tart exited before the VM was ready." >&2
             exit 1
         fi
-        # An early connection can keep waiting after the guest starts answering new ones.
+        # An early connection can keep waiting after the VM starts answering new ones.
         # Bound only the readiness check. Keep the full boot deadline.
         remaining=$((deadline - SECONDS))
         if (( remaining <= 0 )); then break; fi
@@ -107,23 +107,23 @@ wait_for_guest() {
         fi
         sleep 0.2
     done
-    echo "The guest did not mount the gallery inputs before the timeout." >&2
+    echo "The VM did not mount the gallery inputs before the timeout." >&2
     exit 1
 }
 
 if [[ $mode == prepare ]]; then
-    wait_for_guest guest_prepare.sh
+    wait_for_vm vm_prepare.sh
     tart exec "$name" /usr/bin/xcodebuild -checkFirstLaunchStatus
     tart exec "$name" /usr/bin/xcodebuild -version | diff -u <(xcodebuild -version) -
 else
-    wait_for_guest guest.sh
+    wait_for_vm vm.sh
 fi
 
-# A suspended guest resumes at the time of the snapshot.
+# A suspended VM resumes at the time of the snapshot.
 tart exec "$name" /usr/bin/sudo -n /bin/date -u "$(date -u +%m%d%H%M%Y.%S)"
 if [[ $mode == prepare ]]; then
     /usr/bin/perl -e 'alarm 900; exec @ARGV' tart exec "$name" /bin/bash \
-        '/Volumes/My Shared Files/input/guest_prepare.sh'
+        '/Volumes/My Shared Files/input/vm_prepare.sh'
     tart suspend "$name"
     wait "$vm_pid"
     vm_pid=""
@@ -135,4 +135,4 @@ fi
 tart exec "$name" /usr/bin/env \
     "AGENT_GALLERY_SCENARIO=${AGENT_GALLERY_SCENARIO:-}" \
     "AGENT_GALLERY_SOURCE_FINGERPRINT=$AGENT_GALLERY_SOURCE_FINGERPRINT" \
-    /bin/bash '/Volumes/My Shared Files/input/guest.sh'
+    /bin/bash '/Volumes/My Shared Files/input/vm.sh'

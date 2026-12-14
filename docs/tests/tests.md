@@ -3,9 +3,9 @@
 ## Full suite
 
 Run from the repository root in your usual macOS login. On a new Mac,
-[prepare the test VM](#prepare-the-test-vm) first. Every UI command runs in a fresh
-copy of the same VM. The **host** is the Mac where you start the tests. The **guest**
-is the VM with its own Mac desktop and two iPhone simulators.
+[prepare the test VM](#prepare-the-test-vm) first. The **host** is the Mac where you
+start the tests. Each UI command runs in a fresh copy of the **virtual machine (VM)**,
+which has its own Mac desktop and two iPhone simulators.
 
 ```sh
 tests/run.sh
@@ -76,14 +76,14 @@ tart clone macos-tahoe-base agent-mac-xctest
 tart set agent-mac-xctest --cpu 2 --memory 6144 --display 1440x900pt
 ```
 
-Run `tart run agent-mac-xctest` once to prepare the template. In the guest, choose
+Run `tart run agent-mac-xctest` once to prepare the template. In the VM, choose
 Appearance → Dark and install full Xcode in Applications. Select it with
 `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`. Open Xcode, review the
 license and finish first launch. Verify with `xcodebuild -checkFirstLaunchStatus`.
 The gallery uses Accessibility to position the window. Keep the template free of test data.
-Shut it down before running tests. Use the same Xcode build on the host and guest.
+Shut it down before running tests. Use the same Xcode build on the host and VM.
 
-The guest needs passwordless sudo for `/bin/date` to reset its clock after resume.
+The VM needs passwordless sudo for `/bin/date` to reset its clock after resume.
 Install the iOS runtime specified in `tests/apple/iphone/device.json` on the host.
 Prepare the shared image once.
 
@@ -92,14 +92,14 @@ tests/run.sh prepare
 ```
 
 Only `prepare` runs the two setup scripts in `tests/ui/vm/`. On the MacBook,
-`host_guest_prepare.sh` copies the verified iOS simulator disk image, device settings and
-`guest_prepare.sh` into a temporary folder. The VM reads that folder through a read-only mount.
-Inside the clone, `guest_prepare.sh` imports the disk image into the guest's simulator library.
+`host_vm_prepare.sh` copies the verified iOS simulator disk image, device settings and
+`vm_prepare.sh` into a temporary folder. The VM reads that folder through a read-only mount.
+Inside the clone, `vm_prepare.sh` imports the disk image into the VM's simulator library.
 It creates **Agent Test Template**, boots two copies and lists
 the available XCTest cases. It removes the iPhone test runners before suspension.
 The resulting `agent-gallery-ready` snapshot contains no Agent installation or test
 results. The original VM and the host simulators stay untouched. Ordinary UI runs
-resume a disposable copy of the snapshot and run `guest.sh`. Each run supplies the current
+resume a disposable copy of the snapshot and run `vm.sh`. Each run supplies the current
 app and tests separately. Editing either does not require another `prepare`.
 
 Allow several minutes for setup. The VM uses eight CPU cores and 16 GiB of memory while
@@ -124,17 +124,17 @@ Append a scenario to either single-platform command to run it alone. For example
 Single-platform runs leave the combined gallery intact. The runner prints the dated run folder.
 
 While the VM resumes, `tests/ui/vm/host_build_tests.sh` builds the requested apps and
-XCTest targets on the host. Each target uses two build jobs. The guest checks the
+XCTest targets on the host. Each target uses two build jobs. The VM checks the
 Xcode version and copies the products from the read-only input folder. Only the
-capture folder is writable from the guest.
+capture folder is writable from the VM.
 
 The platforms run the same Rust scenario list. Each scenario has a separate service
 directory. Both platforms run concurrently when selected together.
 
-- On Mac, the guest uses its own desktop and clipboard, a 2× display and Display P3.
+- On Mac, the VM uses its own desktop and clipboard, a 2× display and Display P3.
   Rust launches Agent with a temporary home and limits connections to localhost.
   XCTest attaches to that instance.
-- On iPhone, the guest verifies each simulator's identity, model, runtime, boot state
+- On iPhone, the VM verifies each simulator's identity, model, runtime, boot state
   and absence of Agent and its test runner before installation. One phone runs Secret
   key, Welcome and Workspace. The second runs Join workspace. Each has its own app
   data and clipboard. A focused run uses one phone.
@@ -146,7 +146,7 @@ the address matches. If the record is absent or differs, inspect the VM before
 removing it. This includes a crash between cloning and recording the address.
 
 XCTest writes iPhone results to `run-<number>/diagnostics/iphone/*.xcresult`. These bundles
-survive publication. Mac result bundles stay on the disposable guest and disappear on deletion.
+survive publication. Mac result bundles stay on the disposable VM and disappear on deletion.
 
 The non-UI group runs at background priority during a full run so the MacBook can schedule
 desktop work first. A standalone `tests/run.sh non-ui` keeps its usual priority.
@@ -155,7 +155,7 @@ desktop work first. A standalone `tests/run.sh non-ui` keeps its usual priority.
 deadline stops the suite's process group with status 75. The next UI command recovers any
 remaining registered VM before it starts.
 
-For a failure, inspect `mac.log`, `local.log`, `iphone.log` or the shared guest's `vm.log` under
+For a failure, inspect `mac.log`, `local.log`, `iphone.log` or the shared VM's `vm.log` under
 `.scratch/YYYY-MM-DD-HH-mm-tests/run-<number>/`. The runner prints the path.
 
 If Tart reports `Failed to create a vmnet network for host-only networking: general failure`,

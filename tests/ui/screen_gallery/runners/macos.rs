@@ -11,7 +11,7 @@ fn workspace_entry() -> io::Result<()> {
 
 fn capture(path: &Path) -> io::Result<()> {
     let result = run_tests();
-    let home = std::env::home_dir().ok_or_else(|| io::Error::other("Missing guest home"))?;
+    let home = std::env::home_dir().ok_or_else(|| io::Error::other("Missing VM home"))?;
     let container = home.join("Library/Containers/com.iamnoah.agent.gallery-tests.xctrunner/Data");
     super::copy_captures(PLATFORM, &container, path)?;
 
@@ -31,17 +31,17 @@ fn run_tests() -> io::Result<()> {
     let context = Context {
         home: &home.0,
         endpoint: &endpoint,
-        device: &Guest { home: &home.0 },
+        device: &Vm { home: &home.0 },
     };
 
     runner::run(&context, scenario_list::selected()?)
 }
 
-struct Guest<'a> {
+struct Vm<'a> {
     home: &'a Path,
 }
 
-impl Device for Guest<'_> {
+impl Device for Vm<'_> {
     fn check(&self, test: &str) -> io::Result<()> {
         Mac::check(self.home, test)
     }

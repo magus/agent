@@ -15,7 +15,7 @@ impl Simulator {
 
         let install = simctl()
             .args(["install", &id])
-            .arg(super::guest_app_paths::simulator_app())
+            .arg(super::vm_app_paths::simulator_app())
             .status()
             .unwrap();
         assert!(install.success(), "Simulator install failed");
@@ -117,6 +117,7 @@ impl Simulator {
 
 #[derive(serde::Deserialize)]
 struct Device {
+    clone_name_prefix: String,
     runtime: String,
     model: String,
 }
@@ -133,13 +134,13 @@ fn claim_device(slot: usize) -> String {
 
     let template: Device = serde_json::from_str(include_str!("device.json")).unwrap();
     let directory = std::env::home_dir()
-        .expect("Missing guest home")
+        .expect("Missing VM home")
         .join("gallery-phones");
     let device = fs::read_to_string(directory.join(slot.to_string())).unwrap();
     let id = device.trim();
     let inventory = simctl_output(&["list", "devices", "available", "-j"]);
     let devices: Value = serde_json::from_str(&inventory).unwrap();
-    let name = format!("Agent UI tests guest {slot}");
+    let name = format!("{} {slot}", template.clone_name_prefix);
     let candidate = &devices["devices"][&template.runtime];
     assert!(
         matches_device(candidate, id, &name, &template.model),

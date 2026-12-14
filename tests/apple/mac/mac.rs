@@ -1,4 +1,4 @@
-use super::guest_app_paths;
+use super::vm_app_paths;
 use std::io;
 use std::path::Path;
 use std::process::{Child, Command};
@@ -10,7 +10,7 @@ pub(super) struct Mac {
 
 impl Mac {
     fn launch(home: &Path) -> io::Result<Self> {
-        let executable = guest_app_paths::mac_app().join("Contents/MacOS/AgentApp");
+        let executable = vm_app_paths::mac_app().join("Contents/MacOS/AgentApp");
         let process = Command::new("/usr/bin/sandbox-exec")
             .args(["-f", "tests/apple/mac/loopback.sb"])
             .arg(executable)
@@ -26,7 +26,7 @@ impl Mac {
         let start = Instant::now();
         let app = Self::launch(home)?;
         let mut xcode = xcodebuild()
-            .env("TEST_RUNNER_AGENT_TEST_MAC_APP", guest_app_paths::mac_app())
+            .env("TEST_RUNNER_AGENT_TEST_MAC_APP", vm_app_paths::mac_app())
             .arg("test-without-building")
             .arg(format!("-only-testing:macos/{test}"))
             .spawn()?;

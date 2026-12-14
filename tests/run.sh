@@ -84,13 +84,13 @@ test_binary=$(jq -er '
 cp "$test_binary" "$batch/input/gallery-tests"
 echo "Gallery runner build: $((SECONDS-build_start))s"
 
-run_guest() {
+run_vm() {
     local platforms=$1
     local result=0
     local capture="$out/captured"
     local item
 
-    # Only this folder is writable from the guest. Keep host logs outside it.
+    # Only this folder is writable from the VM. Keep host logs outside it.
     mkdir "$capture" || return 1
     "$vm/host.sh" "$batch/input" "$capture" "$platforms" || result=$?
     for item in "$capture"/*; do
@@ -113,7 +113,7 @@ for ((run=1; run<=count; run++)); do
     mkdir "$out"
     if [[ $mode == mac || $mode == iphone ]]; then
         status=0
-        time_group run_guest "$mode" || status=$?
+        time_group run_vm "$mode" || status=$?
         if [[ -s "$out/$mode.log" ]]; then cat "$out/$mode.log"; fi
         if [[ ! -s "$out/$mode/report.json" || ! -s "$out/$mode.log" ]]; then
             echo "Missing $mode gallery report or log in $out." >&2
@@ -123,7 +123,7 @@ for ((run=1; run<=count; run++)); do
     fi
 
     status=0
-    time_group run_guest gallery > "$out/vm.log" 2>&1 &
+    time_group run_vm gallery > "$out/vm.log" 2>&1 &
     worker_list=($!)
     group_list=(vm mac iphone)
     if [[ $mode != gallery ]]; then

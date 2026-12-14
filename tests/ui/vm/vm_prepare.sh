@@ -1,10 +1,11 @@
 #!/bin/bash
-# Run once when creating the snapshot. Ordinary tests start in guest.sh.
+# Run once when creating the snapshot. Ordinary tests start in vm.sh.
 set -euo pipefail
 [[ $(sysctl -n hw.model) == VirtualMac* ]]
 cd '/Volumes/My Shared Files/input'
 
 name=$(plutil -extract name raw device.json)
+clone_name_prefix=$(plutil -extract clone_name_prefix raw device.json)
 runtime=$(plutil -extract runtime raw device.json)
 model=$(plutil -extract model raw device.json)
 directory="$HOME/gallery-phones"
@@ -12,7 +13,7 @@ mkdir -m 700 "$directory"
 
 # Do the first display mode switch here. Each test still verifies the restored display.
 defaults write com.apple.Accessibility PrefersNonBlinkingCursorIndicator -bool YES
-./guest_require_desktop
+./vm_require_desktop
 
 xcrun simctl runtime add Restore/*.dmg
 xcrun simctl list runtimes | grep -F "$runtime"
@@ -28,7 +29,7 @@ xcrun simctl bootstatus "$template" -b
 xcrun simctl shutdown "$template"
 
 for slot in 1 2; do
-    id=$(xcrun simctl clone "$template" "Agent UI tests guest $slot")
+    id=$(xcrun simctl clone "$template" "$clone_name_prefix $slot")
     echo "$id" > "$directory/$slot"
     xcrun simctl bootstatus "$id" -b
 done
@@ -73,5 +74,5 @@ while (( SECONDS < 600 )); do
         quiet=0
     fi
 done
-echo "The guest did not idle after simulator startup." >&2
+echo "The VM did not idle after simulator startup." >&2
 exit 1

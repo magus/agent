@@ -56,10 +56,10 @@ fn check_rejects_uncommitted_changes() -> io::Result<()> {
     for input in [
         "tests/apple/iphone/device.json",
         "tests/core/monitor_host.py",
-        "tests/ui/vm/guest.sh",
-        "tests/ui/vm/guest_app_paths.rs",
+        "tests/ui/vm/vm.sh",
+        "tests/ui/vm/vm_app_paths.rs",
         "tests/ui/vm/host_build_tests.sh",
-        "tests/ui/vm/host_guest_prepare.sh",
+        "tests/ui/vm/host_vm_prepare.sh",
     ] {
         let path = root.join(input);
         fs::create_dir_all(path.parent().unwrap())?;
