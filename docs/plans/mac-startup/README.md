@@ -1,7 +1,9 @@
-# Reach Agent after a Mac restart
+# Keep Agent.app available on Mac
 
-Let an owner choose whether Agent starts automatically. From a paired device, the owner should
-be able to tell when the mini is reachable and when its desktop is ready for computer use.
+Let the owner choose whether Agent.app starts at login. Restore access to this Mac after a
+restart or an unexpected disconnect. Show paired devices when the Mac is reachable and when
+desktop control needs sign-in. The [central service](../../central-service.md#availability)
+must stay available even when this Mac is off.
 
 ## What happened on the mini
 
@@ -44,8 +46,8 @@ See the [central service installer](../../../src/agent/service/install.rs),
    repeat sign-in to verify that the app stays closed.
 2. **Check reachability before first sign-in.** Arrange local access for recovery. Record the
    mini's FileVault and network configuration. After an ordinary restart, leave it at the login
-   screen. From the paired Mac, test Tailscale SSH, the central service, and the paired device
-   connection separately. Repeat from a cold boot. Record whether disk unlock or user sign-in
+   screen. From the paired Mac, test Tailscale SSH and the paired device connection separately.
+   Repeat from a cold boot. Record whether disk unlock or user sign-in
    changes each result. A locked session after login is a separate case.
 3. **Choose what can start at boot.** Use those results to decide whether a system launch daemon
    can report the mini's status to an already paired device before login. Check when networking
@@ -55,3 +57,6 @@ See the [central service installer](../../../src/agent/service/install.rs),
 4. **Verify the transition.** Restart with startup enabled. Check the supported pre-login behavior
    from a paired Mac, then sign in and repeat the shell and locked Calculator tests. Verify that
    only one instance of each enabled component runs. Record which executable handled each test.
+5. **Recover from interruptions.** Disconnect and restore the network, wake the Mac from sleep,
+   and stop the desktop helper unexpectedly. After each test, verify from a paired device that
+   tools work again without reopening Agent.app. Respect an intentional quit or sign-out.

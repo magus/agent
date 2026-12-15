@@ -51,22 +51,29 @@ register the client’s machine as an execution target. The service host gets no
 - Store large screenshots separately and reference them by stable ID. Avoid resending unchanged data.
 - Keep tool request IDs and original target hosts. Reconnection must not repeat an action.
 - Keep one active loop per conversation in the service. Clients never run that loop.
-- Reopening the MacBook can reconnect its UI to a conversation running on the mini without moving
-  the loop back or giving the mini permission to control the MacBook.
+- Reopening the MacBook reconnects its UI to the conversation running on the service.
+  This does not give another device permission to control the MacBook.
 - Central storage does not authorize execution on every device. Check the conversation’s grants.
 
 ## Availability
 
-The mini is the first service host. Its address is configurable so it can move elsewhere later. If it also runs
-conversations, its restart interrupts both execution and the service. A separate always-on host
-avoids that shared failure but adds another machine to maintain.
+Move the central service from the Mac mini to dedicated remote infrastructure. Target 99.99%
+availability over a year, or about 53 minutes of downtime. Account access, workspaces, history
+and model requests must work independently of any personal device. Losing a Mac should affect
+only tools that need that Mac. [Agent.app startup](plans/mac-startup/README.md) covers
+restoring access to those tools.
 
 Model requests stop while the service is unavailable. Restore durable conversations after restart,
 retrieve pending tool results using their original IDs, and report uncertain work without resubmitting
 it. Closing a UI client does not stop a running conversation.
 
-Start with one service and durable storage. Back up state and test restoration. Defer replication,
-automatic failover, and scheduling until ordinary restart and recovery work.
+Monitor availability from outside the service. Alert on failures. Run redundant instances,
+test automatic failover and restore a backup into an isolated environment. Verify that only
+one instance runs each conversation during recovery.
+
+To test independence, power off every Mac. On the iPhone, open a workspace, read its history
+and continue a conversation. Check that a tool requiring an offline Mac reports that device
+as unavailable and the conversation can continue.
 
 ## Completed token-sharing proof
 
@@ -104,6 +111,8 @@ and loops in the service. No refresh token was sent to the mini during the proof
 Implementation is tracked in the [delivery log](../logs/2026-11-09-15-37-central-service.md).
 
 ## Startup
+
+These steps describe the current Mac mini installation while remote hosting is pending.
 
 Install the signed app at a stable path on the service host, then run its installer.
 

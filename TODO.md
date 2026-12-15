@@ -2,6 +2,10 @@
 
 ## fix
 
+- [Central service availability](docs/central-service.md#availability). Move the service off
+  the Mac mini to dedicated remote infrastructure. Target 99.99% availability. With every Mac
+  off, verify that the iPhone can open a workspace and continue a conversation.
+
 - Make `tests/run.sh prepare` build `agent-gallery-ready` directly from `macos-tahoe-base`.
   Resolve the [Mac window edge mismatch](logs/2026-12-14-01-07-gallery-vm-prepare.md)
   and verify all 38 comparisons repeatedly on two independent builds before retiring
@@ -48,8 +52,9 @@
 - [Workspace files](docs/plans/file-transfer/README.md#proposed-workspace-files): upload on one
   device and download later on another, including saving to Files on iPhone.
 
-- [Start Agent automatically after a Mac restart](docs/plans/mac-startup/README.md).
-  Test reachability before sign-in and desktop control after login.
+- [Keep Agent.app available on Mac](docs/plans/mac-startup/README.md). With startup enabled,
+  launch at login, reconnect after interruptions, and restore the desktop helper. Verify
+  access while locked and report when desktop control needs sign-in.
 
 - [Always-on agent](docs/plans/always-on-agent/README.md). Ask Agent over iMessage to recall
   a word saved in the app.
