@@ -18,6 +18,9 @@ struct AppNavigation: View {
 
     var body: some View {
         navigation
+            #if AGENT_DEBUG
+            .modifier(DebugOverlay(launching: available == .checking, has_workspace: workspace != nil))
+            #endif
             .sheet(isPresented: Binding(get: { join != nil }, set: { if !$0 { join = nil } })) {
                 if let entry = join {
                     JoinWorkspace(invite: entry.invite, back: { join = nil }) { preferred_id in

@@ -2,12 +2,37 @@
 
 [docs/setup](../../docs/setup/README.md)
 
+## Debug overlay
+
+Add `--debug` to include the floating ladybug. Omit it to build without the debug sources.
+Each build replaces the same app for its target. The flag does not change signing.
+
+| Target | App |
+| --- | --- |
+| Mac | `dist/Agent.app` |
+| Simulator | `.build/native/simulator/Agent.app` |
+| iPhone | `.build/native/iphone/Agent.app` |
+
+Build and run on the Mac and Agent Manual together.
+
+```sh
+python3 packaging/apple/install_review_apps.py --debug
+```
+
+Drag the ladybug to any edge. Tap it and choose **Replay Welcome**. The button returns when
+the greeting ends or you skip it. Both workspace buttons in the preview reopen the tools.
+Choose **Return to Workspace** or **Exit Preview** to return to the previous screen.
+**Hide Debug Button** lasts until the next launch.
+
 ## Mac
 
 ```sh
 packaging/apple/build_app.py macos
-open .build/native/macos/Agent.app
+open dist/Agent.app
 ```
+
+`packaging/macos/app.sh` runs the same build and accepts the same flags.
+If Agent is running, quit and reopen it to use the new build.
 
 Sign, notarize, and staple using the existing `apple-notary` Keychain profile
 
@@ -46,8 +71,6 @@ xcrun devicectl device process launch --device <device-id> com.iamnoah.agent
 
 The build selects a matching installed profile. Connect and unlock the phone, and enable Developer
 Mode before installation. Simulator checks do not establish physical-device behavior.
-
-`packaging/macos/app.sh` builds the same native app and places it in `dist/Agent.app`.
 
 ## App sources and artwork
 

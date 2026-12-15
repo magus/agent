@@ -8,8 +8,7 @@ build_app() {
     local platform=$1
     local destination=$2
     local log=$3
-    python3 packaging/apple/build_app.py "$platform" > "$input/../$log" 2>&1
-    ditto ".build/native/$platform/Agent.app" "$input/$destination"
+    python3 tests/ui/vm/build_test_app.py "$platform" "$input/$destination" > "$input/../$log" 2>&1
     echo "$platform app ready in ${SECONDS}s"
 }
 

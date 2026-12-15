@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import contextlib
 import hashlib
 import json
 import os
@@ -18,28 +19,45 @@ import render_icon
 import sign_iphone
 
 
+REPO_DIR = pathlib.Path(__file__).resolve().parents[2]
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Build the native Agent app.")
+    parser = argparse.ArgumentParser(description="Build the native Agent app.", allow_abbrev=False)
     parser.add_argument(
         "platform", nargs="?", default="macos",
         choices=["macos", "iphone", "simulator"],
     )
     parser.add_argument("--notarize", action="store_true")
-    parser.add_argument("--dist", action="store_true", help="Also copy the Mac app to dist/Agent.app.")
+    parser.add_argument("--debug", action="store_true", help="Include the debug overlay.")
     args = parser.parse_args()
-    if (args.notarize or args.dist) and args.platform != "macos":
-        parser.error("--notarize and --dist apply only to Mac builds")
+    if args.notarize and args.platform != "macos":
+        parser.error("--notarize applies only to Mac builds")
 
-    repo_dir = pathlib.Path(__file__).resolve().parents[2]
-    os.chdir(repo_dir)
-    output_dir = repo_dir / ".build/native" / args.platform
-    with build_inputs.build_lock(output_dir):
-        build(args, repo_dir=repo_dir, output_dir=output_dir)
+    os.chdir(REPO_DIR)
+    with signed_app(args.platform, debug=args.debug, notarize=args.notarize) as app:
+        print(app, flush=True)
 
 
-def build(args, *, repo_dir, output_dir):
-    platform = args.platform
+@contextlib.contextmanager
+def signed_app(platform, *, debug=False, notarize=False):
+    # Keep the lock until the caller has copied, installed or packaged this build.
+    build_dir = REPO_DIR / ".build/native" / platform
+    output_dir = REPO_DIR / "dist" if platform == "macos" else build_dir
+    destination = output_dir / "Agent.app"
 
+    with build_inputs.build_lock(build_dir):
+        build(
+            platform,
+            build_dir=build_dir,
+            destination=destination,
+            debug=debug,
+            notarize=notarize,
+        )
+        yield destination
+
+
+def build(platform, *, build_dir, destination, debug, notarize):
     match platform:
         case "macos":
             rust_target = "aarch64-apple-darwin"
@@ -66,7 +84,7 @@ def build(args, *, repo_dir, output_dir):
     sdk_path = subprocess.check_output(["xcrun", "--sdk", sdk, "--show-sdk-path"], text=True).strip()
     build_env = os.environ | deployment | {"CARGO_TARGET_DIR": str(cargo_dir.resolve()), "SDKROOT": sdk_path}
     profile = os.environ.get("AGENT_NOTARY_PROFILE", "apple-notary")
-    if args.notarize:
+    if notarize:
         subprocess.run(
             ["xcrun", "notarytool", "history", "--keychain-profile", profile],
             check=True, stdout=subprocess.DEVNULL,
@@ -79,7 +97,7 @@ def build(args, *, repo_dir, output_dir):
 
     native_dir = cargo_dir / rust_target / "debug"
     library = native_dir / "libagent_client.a"
-    source_list = swift_sources(platform=platform)
+    source_list = swift_sources(platform=platform, debug=debug)
     header = pathlib.Path("src/clients/apple/shared/bridge/AgentBridge.h")
     entitlements = None
     template = pathlib.Path("packaging/apple/Info.plist")
@@ -98,9 +116,8 @@ def build(args, *, repo_dir, output_dir):
         entitlements = pathlib.Path("packaging/apple/simulator.entitlements")
         platform_input_list.append(entitlements)
 
-    destination = output_dir / "Agent.app"
-    stamp = output_dir / "signed-inputs.json"
-    with tempfile.TemporaryDirectory(prefix="build.", dir=output_dir) as stage:
+    stamp = build_dir / "signed-inputs.json"
+    with tempfile.TemporaryDirectory(prefix="build.", dir=build_dir) as stage:
         stage = pathlib.Path(stage)
         app_dir = stage / "Agent.app"
         executable_dir = prepare_bundle(
@@ -110,21 +127,22 @@ def build(args, *, repo_dir, output_dir):
             package_id=package_id,
         )
         asset_list = [stage / "Agent.icon", stage / "Agent.xcassets"]
-        with build_inputs.build_lock(repo_dir / ".build/native/shared"):
+        with build_inputs.build_lock(REPO_DIR / ".build/native/shared"):
             render_icon.render_icon()
             for asset in asset_list:
-                shutil.copytree(repo_dir / "assets" / asset.name, asset)
+                shutil.copytree(REPO_DIR / "assets" / asset.name, asset)
 
         # Use stable relative names for files copied into the temporary bundle.
         resource_list = [path for path in stage.rglob("*") if path.is_file()]
         inputs = {}
-        compile_root = repo_dir
+        compile_root = REPO_DIR
         if platform != "iphone":
             sdk_build_command = ["xcrun", "--sdk", sdk, "--show-sdk-build-version"]
             sdk_command_text = shlex.join(sdk_build_command)
             sdk_build_version = output(sdk_build_command)
             settings = {
-                "platform": args.platform,
+                "platform": platform,
+                "debug": debug,
                 "SDK path": sdk_path,
                 "Swift target": swift_target,
                 "deployment target": deployment,
@@ -141,7 +159,7 @@ def build(args, *, repo_dir, output_dir):
             }
             fixed_inputs.update(build_inputs.file_hashes(resource_list, root=stage))
             recipes = [__file__, compile_assets.__file__, build_inputs.__file__]
-            fixed_inputs.update(build_inputs.file_hashes(recipes, root=repo_dir))
+            fixed_inputs.update(build_inputs.file_hashes(recipes, root=REPO_DIR))
             input_list = [library, header, *source_list, *platform_input_list]
             inputs = fixed_inputs | build_inputs.file_hashes(input_list)
             signature, diagnostic = verified_cdhash(destination)
@@ -151,16 +169,14 @@ def build(args, *, repo_dir, output_dir):
                 signature=signature,
                 diagnostic=diagnostic,
                 command_outputs={sdk_command_text: sdk_build_version},
-                notarize=args.notarize,
+                notarize=notarize,
             )
             if not reasons:
-                print(f"[{args.platform}] Reusing signed Agent.app", flush=True)
-                if args.dist:
-                    publish_dist(destination, repo_dir=repo_dir)
+                print(f"[{platform}] Reusing signed Agent.app", flush=True)
                 return
 
             details = "\n".join(f"  {line}" for reason in reasons for line in reason.splitlines())
-            print(f"[{args.platform}] Rebuilding Agent.app\n{details}", flush=True)
+            print(f"[{platform}] Rebuilding Agent.app\n{details}", flush=True)
 
             # Compile the exact bytes recorded in the receipt, even if a source is edited mid-build.
             compile_root = stage / "inputs"
@@ -174,7 +190,7 @@ def build(args, *, repo_dir, output_dir):
         def run_swiftc(argument_list):
             command = [
                 "swiftc", "-whole-module-optimization", "-sdk", sdk_path, "-target", swift_target,
-                "-module-cache-path", str(repo_dir / ".build/module-cache"),
+                "-module-cache-path", str(REPO_DIR / ".build/module-cache"),
                 *argument_list,
             ]
             subprocess.run(command, check=True, env=build_env, cwd=compile_root)
@@ -201,6 +217,7 @@ def build(args, *, repo_dir, output_dir):
                 source_list=source_list,
                 header=header,
                 entitlements=entitlements,
+                debug=debug,
             )
 
             assets.result()
@@ -215,13 +232,14 @@ def build(args, *, repo_dir, output_dir):
         else:
             subprocess.run(["codesign", "--force", "--sign", "-", str(app_dir)], check=True)
 
-        if args.notarize:
-            notarize(app_dir, profile=profile)
+        if notarize:
+            notarize_mac(app_dir, profile=profile)
 
         # Replace the previous build only after signing and requested checks pass.
         signature, diagnostic = verified_cdhash(app_dir)
         if diagnostic:
             raise ValueError(diagnostic)
+        destination.parent.mkdir(exist_ok=True)
         stamp.unlink(missing_ok=True)
         if destination.exists():
             if destination.is_dir() and not destination.is_symlink():
@@ -232,10 +250,6 @@ def build(args, *, repo_dir, output_dir):
         if inputs:
             receipt = {"inputs": inputs, "signature": signature}
             stamp.write_text(json.dumps(receipt, sort_keys=True, indent=2))
-    print(destination, flush=True)
-
-    if args.dist:
-        publish_dist(destination, repo_dir=repo_dir)
 
 
 def prepare_bundle(app_dir, *, platform, template, package_id):
@@ -282,12 +296,15 @@ def verified_cdhash(app_dir):
     return match.group(1), None
 
 
-def swift_sources(*, platform):
+def swift_sources(*, platform, debug):
     source_dir = pathlib.Path("src/clients/apple")
     target = "macos" if platform == "macos" else "ios"
     shared_source_list = sorted((source_dir / "shared").rglob("*.swift"))
     platform_source_list = sorted((source_dir / target).rglob("*.swift"))
-    return shared_source_list + platform_source_list
+    source_list = shared_source_list + platform_source_list
+    if debug:
+        source_list.extend(sorted((source_dir / "debug").rglob("*.swift")))
+    return source_list
 
 
 def compile_app(
@@ -298,12 +315,15 @@ def compile_app(
     source_list,
     header,
     entitlements,
+    debug,
 ):
     arguments = [
         "-swift-version", "5", "-parse-as-library", "-import-objc-header", header,
         *source_list, "-L", library.parent, "-lagent_client",
         "-framework", "Security", "-framework", "SystemConfiguration", "-framework", "CoreFoundation",
     ]
+    if debug:
+        arguments.extend(["-D", "AGENT_DEBUG"])
     if entitlements:
         arguments.extend([
             "-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__entitlements",
@@ -333,7 +353,7 @@ def sign_mac(app_dir, *, executable_dir, identity):
     subprocess.run(command + [str(app_dir)], check=True)
 
 
-def notarize(app_dir, *, profile):
+def notarize_mac(app_dir, *, profile):
     archive = app_dir.parent / "Agent.zip"
     subprocess.run(["ditto", "-c", "-k", "--keepParent", str(app_dir), str(archive)], check=True)
     subprocess.run(
@@ -343,19 +363,6 @@ def notarize(app_dir, *, profile):
     subprocess.run(["xcrun", "stapler", "staple", str(app_dir)], check=True)
     subprocess.run(["xcrun", "stapler", "validate", str(app_dir)], check=True)
     subprocess.run(["spctl", "--assess", "--type", "execute", str(app_dir)], check=True)
-
-
-def publish_dist(app_dir, *, repo_dir):
-    dist_dir = repo_dir / "dist"
-    dist_dir.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="build.", dir=dist_dir) as stage:
-        staged_app = pathlib.Path(stage) / "Agent.app"
-        subprocess.run(["ditto", str(app_dir), str(staged_app)], check=True)
-        destination = dist_dir / "Agent.app"
-        if destination.exists():
-            shutil.rmtree(destination)
-        staged_app.rename(destination)
-    print(destination, flush=True)
 
 
 if __name__ == "__main__":

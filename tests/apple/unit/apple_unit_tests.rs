@@ -1,6 +1,14 @@
 use std::process::Command;
 
 #[test]
+fn debug_dock() {
+    check(&[
+        "src/clients/apple/debug/DebugDock.swift",
+        "tests/apple/unit/debug_dock.swift",
+    ]);
+}
+
+#[test]
 fn desktop_restart_delay() {
     check(&[
         "src/clients/apple/macos/DesktopRestartDelay.swift",

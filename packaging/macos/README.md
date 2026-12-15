@@ -13,6 +13,8 @@ The script runs the shared [native Apple build](../apple/README.md) for Apple si
 deployment target. The build uses `Agent.app.template/Contents/Info.plist`, fills in the Cargo package
 version, and signs the native interface, independent service, and desktop helper.
 The previous `dist/Agent.app` is replaced only after the requested checks pass.
+Use `./packaging/macos/app.sh --debug` to include the debug overlay at that same path.
+Omit the flag to build without it.
 
 ## Signing and permissions
 

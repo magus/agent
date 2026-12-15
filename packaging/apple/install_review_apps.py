@@ -1,33 +1,22 @@
 """Build, install, and verify Agent on both manual review targets."""
 
+import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
 import signal
 import subprocess
-import sys
 import time
 
 import build_app
 
 
 def main():
-    repo_dir = Path(__file__).resolve().parents[2]
-
-    def prepare(platform):
-        subprocess.run([sys.executable, build_app.__file__, platform], cwd=repo_dir, check=True)
-
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        simulator_build = pool.submit(prepare, "simulator")
-        prepare("macos")
-        simulator_build.result()
-
-    native_dir = repo_dir / ".build/native"
-    mac_app = native_dir / "macos/Agent.app"
-    simulator_app = native_dir / "simulator/Agent.app"
-    mac_signature = signature(mac_app)
-    simulator_signature = signature(simulator_app)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--debug", action="store_true", help="Include the debug overlay.")
+    args = parser.parse_args()
+    os.chdir(build_app.REPO_DIR)
 
     device_list = json.loads(simctl("list", "devices", "available", "--json"))["devices"]
     manual_list = [
@@ -37,32 +26,26 @@ def main():
     if len(manual_list) != 1:
         raise RuntimeError("Expected exactly one available simulator named Agent Manual")
 
+    def update_simulator():
+        with build_app.signed_app("simulator", debug=args.debug) as app:
+            install_simulator(app, device=manual_list[0])
+
     with ThreadPoolExecutor(max_workers=1) as pool:
-        simulator_install = pool.submit(
-            install_simulator,
-            simulator_app,
-            device=manual_list[0],
-            expected=simulator_signature,
-        )
-        install_mac(mac_app, repo_dir=repo_dir, expected=mac_signature)
+        simulator_install = pool.submit(update_simulator)
+        with build_app.signed_app("macos", debug=args.debug) as app:
+            install_mac(app)
         simulator_install.result()
 
 
-def install_mac(source, *, repo_dir, expected):
-    app = repo_dir / "dist/Agent.app"
+def install_mac(app):
+    expected = signature(app)
     executable = app / "Contents/MacOS/AgentApp"
     helper = executable.with_name("desktop_service")
-    installed, _ = build_app.verified_cdhash(app)
     pid = process_for(executable)
 
-    if pid and (installed != expected or not uses_file(pid, executable)):
+    if pid and not uses_file(pid, executable):
         os.kill(pid, signal.SIGTERM)
         wait_until(lambda: process_for(executable) != pid, "Mac app to quit")
-
-    if installed != expected:
-        build_app.publish_dist(source, repo_dir=repo_dir)
-    if signature(app) != expected:
-        raise RuntimeError("MacBook app signature differs from the tested build")
 
     if not process_for(executable):
         subprocess.run(["open", "-g", app], check=True)
@@ -72,7 +55,8 @@ def install_mac(source, *, repo_dir, expected):
     print(f"MacBook verified: {app} ({expected})", flush=True)
 
 
-def install_simulator(source, *, device, expected):
+def install_simulator(source, *, device):
+    expected = signature(source)
     udid = device["udid"]
     bundle_id = "com.iamnoah.agent"
     if device["state"] != "Booted":

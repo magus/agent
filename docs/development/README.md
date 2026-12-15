@@ -8,7 +8,8 @@ Run the commands from the repository root.
 
 Run `python3 packaging/apple/install_review_apps.py` to build, install, and verify the MacBook app and
 Agent Manual. This command skips the test suite. The full suite performs the same installation
-after its tests pass.
+after its tests pass. Add `--debug` to the installer to include the
+[debug overlay](../../packaging/apple/README.md#debug-overlay).
 
 ## macOS
 
