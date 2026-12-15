@@ -2,44 +2,60 @@
 <title id="title">Agent</title>
 <desc id="desc">A glossy ivory porcelain companion with three connected domes on textured charcoal.</desc>
 <defs>
-  <linearGradient id="tile" x1="0" y1="0" x2=".8" y2="1">
-    <stop stop-color="#424248"/><stop offset=".2" stop-color="#303034"/><stop offset=".75" stop-color="#27272a"/><stop offset="1" stop-color="#19191b"/>
+  <linearGradient id="tile" x2=".53" y2="1.09">
+    <stop stop-color="#3a3b3f"/><stop offset=".065" stop-color="#3a3b3f"/><stop offset=".29" stop-color="#2c2d30"/><stop offset=".56" stop-color="#202123"/><stop offset=".88" stop-color="#141516"/><stop offset="1" stop-color="#121212"/>
   </linearGradient>
-  <linearGradient id="edge" x2="0" y2="1">
-    <stop stop-color="#77777c" stop-opacity=".65"/><stop offset=".16" stop-color="#444449" stop-opacity=".2"/><stop offset=".8" stop-color="#080809" stop-opacity=".3"/><stop offset="1" stop-color="#060607" stop-opacity=".8"/>
+  <linearGradient id="edge" x2=".42" y2="1">
+    <stop stop-color="#fff" stop-opacity=".225"/><stop offset=".69" stop-color="#fff" stop-opacity="0"/><stop offset=".74" stop-opacity="0"/><stop offset="1" stop-opacity=".89"/>
   </linearGradient>
-  <radialGradient id="body" cx=".32" cy=".18" r=".86">
-    <stop stop-color="#fffdf8"/><stop offset=".28" stop-color="#f8efe2"/><stop offset=".6" stop-color="#e6d4ba"/><stop offset=".85" stop-color="#c8b18e"/><stop offset="1" stop-color="#9e8664"/>
+  <radialGradient id="body" gradientUnits="userSpaceOnUse" cx="563" cy="526" r="377" gradientTransform="translate(-107 0) scale(1.15 1)">
+    <stop stop-color="#fff3e7"/>
+    <stop offset=".34" stop-color="#f5e7da"/>
+    <stop offset=".63" stop-color="#e1cfbc"/>
+    <stop offset=".85" stop-color="#cdb69c"/>
+    <stop offset="1" stop-color="#bea183"/>
   </radialGradient>
-  <radialGradient id="dome" cx=".5" cy=".46" r=".57" fx=".32" fy=".2">
-    <stop stop-color="#fffaf4"/><stop offset=".3" stop-color="#f5eadd"/>
-    <stop offset=".62" stop-color="#e6d6c1"/><stop offset=".83" stop-color="#c3ab8b"/>
-    <stop offset=".96" stop-color="#b7a07f"/><stop offset="1" stop-color="#d6c0a0"/>
+  <radialGradient id="left" gradientUnits="userSpaceOnUse" cx="312" cy="800" r="188" gradientTransform="translate(-61 145) scale(1.2 .82)">
+    <stop stop-color="#fff7ee"/>
+    <stop offset=".4" stop-color="#f6ebde" stop-opacity=".94"/>
+    <stop offset=".65" stop-color="#efdac4" stop-opacity=".35"/>
+    <stop offset=".9" stop-color="#e8cfb3" stop-opacity=".16"/>
+    <stop offset="1" stop-color="#efd6bc" stop-opacity="0"/>
   </radialGradient>
-  <radialGradient id="rim" cx=".4" cy=".32" r=".72">
-    <stop offset=".76" stop-color="#fff8ed" stop-opacity="0"/><stop offset=".91" stop-color="#fff8ed" stop-opacity=".08"/><stop offset=".97" stop-color="#fff7e7" stop-opacity=".25"/><stop offset="1" stop-color="#b29b7a" stop-opacity=".25"/>
+  <radialGradient id="right" gradientUnits="userSpaceOnUse" cx="951" cy="805" r="190" gradientTransform="translate(-120 0) scale(1.125 1)">
+    <stop stop-color="#fff7ee"/>
+    <stop offset=".4" stop-color="#f6ebde" stop-opacity=".94"/>
+    <stop offset=".65" stop-color="#efdac4" stop-opacity=".35"/>
+    <stop offset=".9" stop-color="#e8cfb3" stop-opacity=".16"/>
+    <stop offset="1" stop-color="#efd6bc" stop-opacity="0"/>
   </radialGradient>
-  <linearGradient id="neck" x1="0" y1="0" x2="1" y2=".1">
-    <stop stop-color="#fffaf0"/><stop offset=".2" stop-color="#ecdfcb"/><stop offset=".56" stop-color="#d1bda0"/><stop offset=".85" stop-color="#dfcdb3"/><stop offset="1" stop-color="#fff7e9"/>
+  <radialGradient id="dome" cx=".5" cy=".42" r=".66" fx=".33" fy=".17">
+    <stop stop-color="#fff7eb"/><stop offset=".3" stop-color="#f5e7d6"/>
+    <stop offset=".62" stop-color="#dbc6b1"/><stop offset=".83" stop-color="#c6aa8b"/>
+    <stop offset=".96" stop-color="#b89976"/><stop offset="1" stop-color="#ecd3b2"/>
+  </radialGradient>
+  <linearGradient id="antenna" gradientUnits="userSpaceOnUse" x1="610" y1="157" x2="654" y2="459">
+    <stop stop-color="#efdeca"/><stop offset=".18" stop-color="#f2e2d1"/><stop offset=".5" stop-color="#decab4"/>
+    <stop offset=".62" stop-color="#d5bea6"/><stop offset=".68" stop-color="#d4bca4"/><stop offset=".74" stop-color="#d8c1aa"/><stop offset=".8" stop-color="#e3cdb9"/><stop offset="1" stop-color="#f6e4d0" stop-opacity="0"/>
   </linearGradient>
-  <linearGradient id="arm" x1="0" y1="0" x2=".2" y2="1">
-    <stop stop-color="#fffaf0"/><stop offset=".3" stop-color="#efe1cd"/><stop offset=".68" stop-color="#d9c4a5"/><stop offset="1" stop-color="#aa906c"/>
-  </linearGradient>
+  <radialGradient id="glaze" gradientUnits="userSpaceOnUse" cx="604" cy="202" r="114">
+    <stop stop-color="#fff6ed" stop-opacity=".62"/><stop offset="1" stop-color="#fff3ec" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="side" gradientUnits="userSpaceOnUse" cx="768" cy="377" r="158" gradientTransform="translate(0 39) scale(1 .9)">
+    <stop stop-color="#916b49" stop-opacity=".39"/><stop offset="1" stop-color="#916b49" stop-opacity="0"/>
+  </radialGradient>
   <linearGradient id="eye" x1="0" y1="0" x2=".65" y2="1">
-    <stop stop-color="#060605"/><stop offset=".35" stop-color="#161514"/><stop offset="1" stop-color="#252426"/>
+    <stop stop-color="#060605"/><stop offset=".35" stop-color="#100e0d"/><stop offset="1" stop-color="#1b1817"/>
   </linearGradient>
   <linearGradient id="eye-rim" x1="0" y1="0" x2=".2" y2="1">
     <stop stop-color="#927956"/><stop offset=".35" stop-color="#cbb08a"/><stop offset=".8" stop-color="#fff6de"/><stop offset="1" stop-color="#fffdf4"/>
   </linearGradient>
-  <linearGradient id="shine" x2=".3" y2="1">
-    <stop stop-color="#fff" stop-opacity=".98"/><stop offset="1" stop-color="#fffdf8" stop-opacity=".74"/>
-  </linearGradient>
-  <filter id="tile-shadow" x="-.2" y="-.2" width="1.4" height="1.5"><feGaussianBlur stdDeviation="16"/></filter>
-  <filter id="shadow" x="-.25" y="-.25" width="1.5" height="1.6"><feGaussianBlur stdDeviation="15"/></filter>
-  <filter id="contact" x="-.25" y="-.25" width="1.5" height="1.6"><feGaussianBlur stdDeviation="4"/></filter>
-  <filter id="join-softness"><feGaussianBlur stdDeviation="8"/></filter>
-  <filter id="eye-softness"><feGaussianBlur stdDeviation="1.3"/></filter>
-  <filter id="reflection-softness"><feGaussianBlur stdDeviation="1.5"/></filter>
+  <filter id="shadow" x="-.25" y="-.25" width="1.5" height="1.6"><feGaussianBlur stdDeviation="22"/></filter>
+  <filter id="contact" x="-.25" y="-.25" width="1.5" height="1.6"><feGaussianBlur stdDeviation="8"/></filter>
+  <filter id="join-softness"><feGaussianBlur stdDeviation="20"/></filter>
+  <filter id="eye-softness"><feGaussianBlur stdDeviation="2.8"/></filter>
+  <filter id="reflection-softness"><feGaussianBlur stdDeviation="2.1"/></filter>
+  <filter id="gloss"><feGaussianBlur stdDeviation=".8"/></filter>
   <filter id="soft"><feGaussianBlur stdDeviation="3"/></filter>
   <filter id="grain" x="0" y="0" width="1" height="1">
     <feTurbulence type="fractalNoise" baseFrequency=".12 .7" numOctaves="2" seed="14" stitchTiles="stitch"/>
@@ -50,80 +66,68 @@
   <pattern id="directional-grain" width="2048" height="2048" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)">
     <rect width="2048" height="2048" fill="#808080" filter="url(#grain)"/>
   </pattern>
-  <path id="tile-shape" d="M305 79H945C1095 79 1177 156 1177 307V948C1177 1100 1098 1177 946 1177H306C153 1177 77 1101 77 948V307C77 155 155 79 305 79Z"/>
+  <path id="tile-shape" d="M370 78H884C996 78 1084 78 1130 125S1177 259 1177 371V885C1177 997 1177 1085 1130 1131S996 1178 884 1178H370C258 1178 170 1178 124 1131S77 997 77 885V371C77 259 77 171 124 125S258 78 370 78Z"/>
   <clipPath id="tile-clip"><use href="#tile-shape"/></clipPath>
-  <path id="sculpture" d="M625 157C564 157 514 207 514 268C514 313 537 341 562 366C587 391 589 437 573 465C556 496 515 510 485 537C437 580 416 634 414 694C412 739 390 771 359 786C328 801 308 794 281 788C220 774 161 816 156 878C150 943 194 994 251 996C299 999 341 968 356 923C371 881 391 856 420 849C451 841 476 855 505 871C579 912 679 910 751 872C785 852 807 838 836 849C870 861 882 894 895 930C911 972 947 998 991 997C1052 996 1096 950 1095 892C1094 828 1042 779 983 787C949 790 928 806 892 789C851 770 834 739 832 697C829 631 808 582 763 539C730 508 693 495 676 464C661 436 662 394 687 367C715 338 737 310 737 268C737 206 688 157 625 157Z"/>
+  <path id="sculpture" d="M627 156C564 156 516 206 516 268C516 327 580 372 580 423C580 467 553 485 493 537C436 584 429 645 412 708C399 761 386 787 343 787C320 787 286 784 262 784C203 784 155 832 155 890C155 949 203 997 262 997C303 997 339 976 360 932C382 886 394 858 428 855C472 851 546 902 627 902C708 902 782 851 826 855C860 858 872 886 894 932C915 976 951 997 992 997C1051 997 1099 949 1099 890C1099 832 1051 784 992 784C968 784 934 787 911 787C868 787 855 761 842 708C825 645 818 584 761 537C701 485 674 467 674 423C674 372 738 327 738 268C738 206 690 156 627 156Z"/>
   <clipPath id="porcelain-clip"><use href="#sculpture"/></clipPath>
   <g id="satellite">
     <circle r="108" fill="url(#dome)" filter="url(#join-softness)"/>
-    <circle r="100" fill="none" stroke="url(#dome-reflection)" stroke-width="3.5" opacity=".62" filter="url(#eye-softness)"/>
-    <path d="M-61-31C-60-55-42-73-16-76C-5-76 3-73 10-69C-7-56-20-42-29-28Z" fill="url(#shine)" filter="url(#reflection-softness)"/>
+    <path d="M-63-42L-42-77Q-16-77 7-80L-16-41Z" fill="#fff" filter="url(#reflection-softness)"/>
   </g>
-<linearGradient id="porcelain-bevel" x1="0" y1="0" x2=".45" y2="1">
+  <linearGradient id="porcelain-bevel" x1="0" y1="0" x2=".45" y2="1">
     <stop stop-color="#fffdf9"/><stop offset=".45" stop-color="#fff8ed"/>
-    <stop offset=".7" stop-color="#efdbc0"/><stop offset="1" stop-color="#b49b78"/>
-  </linearGradient>
-  <linearGradient id="tile-bevel" x1="0" y1="0" x2=".35" y2="1">
-    <stop stop-color="#d5d2db"/><stop offset=".2" stop-color="#707079"/>
-    <stop offset=".65" stop-color="#101013"/><stop offset="1" stop-color="#000"/>
+    <stop offset=".7" stop-color="#fbe7ce"/><stop offset="1" stop-color="#ffe3be"/>
   </linearGradient>
 
-<linearGradient id="dome-reflection" x1=".1" y1="0" x2=".8" y2="1">
-    <stop stop-color="#fffdf9" stop-opacity=".95"/>
-    <stop offset=".28" stop-color="#fffaf2" stop-opacity=".65"/>
-    <stop offset=".48" stop-color="#fffaf2" stop-opacity="0"/>
-    <stop offset=".8" stop-color="#fff3dd" stop-opacity="0"/>
-    <stop offset="1" stop-color="#fff1d5" stop-opacity=".35"/>
-  </linearGradient>
   <linearGradient id="neck-glint" x1="0" y1="0" x2="1" y2="0">
     <stop stop-color="#fffdf9" stop-opacity=".9"/>
     <stop offset=".45" stop-color="#fffaf2" stop-opacity="0"/>
     <stop offset="1" stop-color="#fffaf2" stop-opacity=".2"/>
   </linearGradient>
-<filter id="join-fade" x="-.5" y="-.5" width="2" height="2"><feGaussianBlur stdDeviation="15"/></filter>
-  <mask id="right-join-reflection" maskUnits="userSpaceOnUse" x="-120" y="-120" width="240" height="240">
-    <rect x="-120" y="-120" width="240" height="240" fill="white"/>
-    <ellipse cx="-87" cy="-42" rx="38" ry="66" fill="black" filter="url(#join-fade)"/>
-  </mask>
   <g id="right-satellite">
     <circle r="108" fill="url(#dome)" filter="url(#join-softness)"/>
-    <circle r="100" fill="none" mask="url(#right-join-reflection)" stroke="url(#dome-reflection)" stroke-width="3.5" opacity=".62" filter="url(#eye-softness)"/>
-    <path d="M-61-31C-60-55-42-73-16-76C-5-76 3-73 10-69C-7-56-20-42-29-28Z" fill="url(#shine)" filter="url(#reflection-softness)"/>
+    <path d="M-105-66L-96-91Q-57-77-4-77L-26-39Q-69-45-105-66Z" fill="#fff" filter="url(#reflection-softness)"/>
   </g>
 </defs>
 <rect x="77" y="78" width="1100" height="1100" fill="url(#tile)"/>
 <rect x="77" y="78" width="1100" height="1100" fill="url(#directional-grain)" opacity=".07" style="mix-blend-mode:soft-light"/>
+<use href="#tile-shape" fill="none" stroke="url(#edge)" stroke-width="7"/>
 <g>
-  <use href="#sculpture" fill="#000" opacity=".8" transform="translate(9 22)" filter="url(#shadow)"/>
-  <use href="#sculpture" fill="#000" opacity=".8" transform="translate(3 9)" filter="url(#contact)"/>
+  <use href="#sculpture" fill="#000" opacity=".69" transform="translate(3 10)" filter="url(#shadow)"/>
+  <use href="#sculpture" fill="#000" opacity=".45" transform="translate(1 4)" filter="url(#contact)"/>
   <g clip-path="url(#porcelain-clip)"><use href="#sculpture" fill="url(#body)"/>
-  <path d="M555 348C597 373 655 378 694 348C663 391 661 434 676 464C689 487 708 500 731 515C676 491 577 492 521 516C551 498 566 484 576 463C592 426 584 383 555 348Z" fill="url(#neck)" filter="url(#join-softness)"/>
-  <path d="M302 796C358 818 409 775 422 724L477 817C437 834 389 825 365 889L346 930Z" fill="url(#arm)" filter="url(#join-softness)"/>
-  <path d="M948 796C889 818 840 775 827 724L774 817C818 829 860 832 886 889L907 930Z" fill="url(#arm)" filter="url(#join-softness)"/>
+  <use href="#sculpture" fill="url(#antenna)"/>
+  <use href="#sculpture" fill="url(#glaze)"/>
+  <use href="#sculpture" fill="url(#side)"/>
+  <path d="M590 415Q590 455 561 483Q595 456 590 415Z" fill="#fff" opacity=".8" filter="url(#gloss)"/>
+  <use href="#sculpture" fill="url(#left)"/>
+  <use href="#sculpture" fill="url(#right)"/>
 
-  <path d="M563 371C583 397 588 430 578 455C568 481 548 493 532 505C555 492 578 486 599 485C586 465 589 450 590 431C591 408 582 382 563 371Z" fill="#fffaf2" opacity=".8" filter="url(#soft)"/>
-  <path d="M667 383C656 412 657 445 672 466C681 479 697 491 714 502C689 490 674 485 660 480C652 449 651 415 667 383Z" fill="#fff7eb" opacity=".38" filter="url(#soft)"/>
-  <path d="M320 800C359 806 402 779 419 744C405 785 368 817 328 811Z" fill="#fffaf3" opacity=".86" filter="url(#soft)"/>
-  <path d="M834 747C853 783 888 807 928 800L921 812C884 815 848 788 834 747Z" fill="#fffaf3" opacity=".75" filter="url(#soft)"/>
-  <ellipse cx="625" cy="696" rx="207" ry="199" fill="url(#dome)" filter="url(#join-softness)"/>
-
-  <path d="M463 619C477 567 523 523 574 512C522 534 485 575 472 619Z" fill="#fffaf5" opacity=".65" filter="url(#reflection-softness)"/>
-  <path d="M490 552C529 518 574 505 616 507C651 508 680 516 705 530C657 514 614 511 578 520C545 527 515 538 490 552Z" fill="#fffaf3" opacity=".38" filter="url(#soft)"/>
-  <path d="M520 609C526 571 555 541 587 534C608 529 628 534 647 541C619 561 598 586 581 613Z" fill="url(#shine)" filter="url(#reflection-softness)"/>
-  <use href="#satellite" transform="translate(625 266) scale(1.035)"/>
+  <path d="M779 610Q788 657 795 693L804 685Q798 644 779 610Z" fill="#fffaf5" opacity=".48" filter="url(#join-softness)"/>
+  <path d="M438 696Q450 627 477 552Q463 620 451 685Z" fill="#fffaf5" opacity=".49" filter="url(#eye-softness)"/>
+  <path d="M493 621L535 546Q586 550 625 542L585 619Z" fill="#fff" filter="url(#eye-softness)"/>
+  <path d="M558 227L580 190L629 187L605 227Z" fill="#fff" filter="url(#reflection-softness)"/>
+  <path d="M529 278Q541 206 568 182Q548 216 535 269Z" fill="#fff" opacity=".57" filter="url(#eye-softness)"/>
+  <path d="M715 216Q728 243 722 268L716 255Z" fill="#fff" opacity=".32" filter="url(#soft)"/>
   <use href="#satellite" transform="translate(260 889) scale(.985)"/>
   <use href="#right-satellite" transform="translate(990 889) scale(.985)"/>
-<use href="#sculpture" fill="none" stroke="url(#porcelain-bevel)" stroke-width="42" opacity="0.035"/>
-  <use href="#sculpture" fill="none" stroke="url(#porcelain-bevel)" stroke-width="32" opacity="0.045"/>
+  <path d="M339 799L385 773L370 804L352 804Z" fill="white" filter="url(#reflection-softness)"/>
+  <path d="M166 891Q176 826 209 807Q186 826 172 882Z" fill="white" opacity=".75" filter="url(#soft)"/>
+  <path d="M1075 847Q1085 868 1081 891L1076 883Z" fill="white" opacity=".5" filter="url(#soft)"/>
+  <use href="#sculpture" fill="none" stroke="url(#porcelain-bevel)" stroke-width="42" opacity=".03"/>
+  <use href="#sculpture" fill="none" stroke="url(#porcelain-bevel)" stroke-width="32" opacity=".04"/>
   <use href="#sculpture" fill="none" stroke="url(#porcelain-bevel)" stroke-width="24" opacity="0.06"/>
-  <use href="#sculpture" fill="none" stroke="url(#porcelain-bevel)" stroke-width="17" opacity="0.09"/>
-  <use href="#sculpture" fill="none" stroke="url(#porcelain-bevel)" stroke-width="11" opacity="0.12"/>
+  <use href="#sculpture" fill="none" stroke="url(#porcelain-bevel)" stroke-width="17" opacity=".17"/>
+  <use href="#sculpture" fill="none" stroke="url(#porcelain-bevel)" stroke-width="11" opacity=".12"/>
   <use href="#sculpture" fill="none" stroke="url(#porcelain-bevel)" stroke-width="6" opacity="0.2"/>
-  <use href="#sculpture" fill="none" stroke="url(#porcelain-bevel)" stroke-width="2" opacity="0.25"/>
+  <use href="#sculpture" fill="none" stroke="url(#porcelain-bevel)" stroke-width="2" opacity=".18"/>
   <use href="#sculpture" fill="none" stroke="url(#neck-glint)" stroke-width="8" opacity=".4"/>
-  <ellipse cx="530" cy="689" rx="30" ry="47" filter="url(#eye-softness)" fill="url(#eye-rim)"/>
-  <ellipse cx="720" cy="689" rx="30" ry="47" filter="url(#eye-softness)" fill="url(#eye-rim)"/>
-  <ellipse cx="530" cy="689" rx="26" ry="43" fill="url(#eye)"/>
-  <ellipse cx="720" cy="689" rx="26" ry="43" fill="url(#eye)"/>
+  <ellipse cx="530" cy="689" rx="31" ry="49" filter="url(#eye-softness)" fill="url(#eye-rim)"/>
+  <ellipse cx="720" cy="689" rx="31" ry="49" filter="url(#eye-softness)" fill="url(#eye-rim)"/>
+  <ellipse cx="530" cy="689" rx="26" ry="43" fill="url(#eye)" filter="url(#gloss)"/>
+  <ellipse cx="720" cy="689" rx="26" ry="43" fill="url(#eye)" filter="url(#gloss)"/>
+  <path d="M577 493Q596 473 597 447L620 447Q623 468 635 496Q606 488 577 493Z" fill="#fff" filter="url(#reflection-softness)"/>
+  <ellipse cx="540" cy="666" rx="6" ry="7" opacity=".29" filter="url(#soft)" fill="#fff5de"/>
+  <ellipse cx="710" cy="666" rx="6" ry="7" opacity=".29" filter="url(#soft)" fill="#fff5de"/>
 </g></g>
 </svg>
