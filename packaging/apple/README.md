@@ -59,6 +59,25 @@ These check formatting, unsafe content, and incremental parsing.
 
 ## iPhone
 
+### Install over Tailscale
+
+From the repo root, replace `my-iphone` with the phone's name in `tailscale status`.
+
+```sh
+packaging/apple/install_iphone.py my-iphone --debug
+```
+
+Open the printed link in Safari on that iPhone. Tap **Install Agent**, confirm, then open
+Agent from the Home Screen. Leave the command running until the download finishes.
+Press Control-C to stop early. Omit `--debug` for a standard build.
+
+The Mac and phone must be online on the same tailnet. Enable HTTPS in Tailscale and
+Developer Mode on the phone. The signing profile must include the phone. The command builds
+and signs Agent, then serves the package to the selected phone for one hour. It leaves
+an existing HTTPS route alone. No public upload or permanent server is required.
+
+### Install with Xcode
+
 Use an installed provisioning profile for Agent or a wildcard profile from the existing Apple team.
 The profile must include the phone and have a matching signing certificate in Keychain.
 

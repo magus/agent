@@ -65,6 +65,15 @@ after its tests pass. Add `--debug` to the installer to include the
 
    Agent opens in Device Hub.
 
+### Install remotely
+
+After pairing and setting up signing, you can [install over Tailscale](../../packaging/apple/README.md#install-over-tailscale).
+Replace `my-iphone` with the phone's Tailscale name and open the printed link in Safari.
+
+```sh
+packaging/apple/install_iphone.py my-iphone --debug
+```
+
 ### physical
 
 1. Connect your iPhone to your Mac and unlock it
