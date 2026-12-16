@@ -15,6 +15,8 @@ struct ToastView: View {
             .font(.body.weight(.medium))
             .foregroundStyle(.white)
             .multilineTextAlignment(.center)
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
             .padding(.horizontal, 16)
             #if os(macOS)
             .padding(.vertical, 6)
@@ -55,6 +57,15 @@ struct ToastView: View {
                 guard !Task.isCancelled, drag_offset == nil else { return }
                 dismiss()
             }
+    }
+
+    static func edge_inset(for width: CGFloat) -> CGFloat {
+        #if os(macOS)
+        let max_width: CGFloat = 400
+        return max(16, (width - max_width) / 2)
+        #else
+        return 16
+        #endif
     }
 
     private var tint: Color {

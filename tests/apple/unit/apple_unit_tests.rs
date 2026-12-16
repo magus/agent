@@ -1,6 +1,16 @@
 use std::process::Command;
 
 #[test]
+fn single_line_toast() {
+    check(&[
+        "src/clients/apple/shared/interaction.swift",
+        "src/clients/apple/shared/toast/ToastPresenter.swift",
+        "src/clients/apple/shared/toast/ToastView.swift",
+        "tests/apple/unit/single_line_toast.swift",
+    ]);
+}
+
+#[test]
 fn debug_dock() {
     check(&[
         "src/clients/apple/debug/DebugDock.swift",

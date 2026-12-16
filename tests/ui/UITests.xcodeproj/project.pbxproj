@@ -7,10 +7,19 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		9B75FC12504236594210DB01 /* ToastPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B75FC12504236594210DB11 /* ToastPresenter.swift */; };
+		9B75FC12504236594210DB02 /* ToastView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B75FC12504236594210DB12 /* ToastView.swift */; };
+		9B75FC12504236594210DB03 /* interaction.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B75FC12504236594210DB13 /* interaction.swift */; };
+		9B75FC12504236594210DB04 /* ToastPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B75FC12504236594210DB11 /* ToastPresenter.swift */; };
+		9B75FC12504236594210DB05 /* ToastView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B75FC12504236594210DB12 /* ToastView.swift */; };
+		9B75FC12504236594210DB06 /* interaction.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B75FC12504236594210DB13 /* interaction.swift */; };
 		FA0F48CF8A48D06338809823 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 45506157A61C3005DAA36BC6 /* Foundation.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		9B75FC12504236594210DB11 /* ToastPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = toast/ToastPresenter.swift; sourceTree = "<group>"; };
+		9B75FC12504236594210DB12 /* ToastView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = toast/ToastView.swift; sourceTree = "<group>"; };
+		9B75FC12504236594210DB13 /* interaction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = interaction.swift; sourceTree = "<group>"; };
 		A841D091302A193000000002 /* macos.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = macos.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		45506157A61C3005DAA36BC6 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		6FFBAA27AA3B7A8A94EA2762 /* iphone.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = iphone.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -56,6 +65,17 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXGroup section */
+		9B75FC12504236594210DB10 /* Shared toast */ = {
+			isa = PBXGroup;
+			children = (
+				9B75FC12504236594210DB11 /* ToastPresenter.swift */,
+				9B75FC12504236594210DB12 /* ToastView.swift */,
+				9B75FC12504236594210DB13 /* interaction.swift */,
+			);
+			name = "Shared toast";
+			path = ../../src/clients/apple/shared;
+			sourceTree = "<group>";
+		};
 		04365E8829E8F202402999D4 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
@@ -67,6 +87,7 @@
 		1F85D927A85F2A1DF6FFC6C3 = {
 			isa = PBXGroup;
 			children = (
+				9B75FC12504236594210DB10 /* Shared toast */,
 				60BE1F16913C4CAABC07B5C5 /* Shared XCTest support */,
 				C32D4C0CB31BE152D4018A21 /* iPhone XCTest support */,
 				49C1532CB7746F402E8ABF50 /* Mac XCTest support */,
@@ -179,13 +200,20 @@
 		A841D091302A193000000005 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = ();
+			files = (
+				9B75FC12504236594210DB01 /* ToastPresenter.swift in Sources */,
+				9B75FC12504236594210DB02 /* ToastView.swift in Sources */,
+				9B75FC12504236594210DB03 /* interaction.swift in Sources */,
+			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		C0F6022826F643913D2BA648 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				9B75FC12504236594210DB04 /* ToastPresenter.swift in Sources */,
+				9B75FC12504236594210DB05 /* ToastView.swift in Sources */,
+				9B75FC12504236594210DB06 /* interaction.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

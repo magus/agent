@@ -23,7 +23,6 @@ struct ToastOverlay: View {
         GeometryReader { bounds in
             overlay(in: bounds)
         }
-        .ignoresSafeArea(.container, edges: .horizontal)
     }
 
     private func overlay(in bounds: GeometryProxy) -> some View {
@@ -45,9 +44,7 @@ struct ToastOverlay: View {
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { hit_area($0) }
                 .onDisappear { hit_area(.null) }
                 .id(message.id)
-                #if os(iOS)
-                .padding(.horizontal, 64)
-                #endif
+                .padding(.horizontal, ToastView.edge_inset(for: bounds.size.width))
                 .frame(minHeight: row_height)
                 .padding(.top, top_inset)
                 .transition(reduce_motion ? .opacity : .move(edge: .top).combined(with: .opacity))

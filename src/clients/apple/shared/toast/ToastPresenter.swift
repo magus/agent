@@ -20,7 +20,7 @@ final class ToastPresenter {
         let kind: Kind
     }
 
-    enum Kind {
+    enum Kind: CaseIterable {
         case success
         case error
     }

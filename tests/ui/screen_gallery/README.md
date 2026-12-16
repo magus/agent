@@ -71,6 +71,12 @@ If the check fails, run `tests/run.sh gallery` for fresh screenshots.
 
 ## How the suite publishes the gallery
 
+The Toast section shows the shared SwiftUI `ToastView` in isolation. Each platform's XCTest
+target uses `ImageRenderer` to capture the styles and compare how messages fit, shrink and
+truncate. These images use the same reference comparisons and publishing checks as screenshots
+of the running app.
+Use the Secret key and Join workspace tests to check placement and dismissal in the app.
+
 Before building, the runner calls `gallery.py source-id`. It reads the app code, assets,
 and files used by the screenshot tests. It calculates one value from their names and contents.
 Saving an edit to the Copy icon changes that value immediately, even before a Git commit.

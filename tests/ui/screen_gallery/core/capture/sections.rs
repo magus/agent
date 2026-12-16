@@ -50,6 +50,11 @@ const WORKSPACE: Column = &[
     ("agent/workspace/workspace_role_none", "Neither role", ""),
 ];
 
+const TOAST: Column = &[
+    ("agent/toast/styles", "Styles", ""),
+    ("agent/toast/widths", "Message widths", ""),
+];
+
 pub(super) const SECTIONS: &[(&str, &[Flow])] = &[(
     "Agent",
     &[
@@ -57,6 +62,7 @@ pub(super) const SECTIONS: &[(&str, &[Flow])] = &[(
         ("secret_key", "Secret key", &[SECRET_KEY]),
         ("join_workspace", "Join workspace", JOIN_WORKSPACE),
         ("workspace", "Workspace", &[WORKSPACE]),
+        ("toast", "Toast", &[TOAST]),
     ],
 )];
 
