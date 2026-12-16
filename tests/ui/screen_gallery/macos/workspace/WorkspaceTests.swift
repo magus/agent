@@ -14,7 +14,9 @@ final class WorkspaceTests: ScreenCapture {
 
     private func check_member(expects_tool_badge: Bool) {
         let text = expects_tool_badge ? "Studio Mac, Connected, Tool" : "Studio Mac, Connected"
-        XCTAssertTrue(app.staticTexts[text].appears(within: 5))
+        XCTAssertFalse(app.staticTexts[text].exists)
+        XCTAssertTrue(app.staticTexts[text].appears(within: 12))
+        XCTAssertFalse(app.buttons["Create workspace"].exists)
 
         for action in ["Devices", "Clients", "Settings"] {
             XCTAssertFalse(app.buttons[action].exists)

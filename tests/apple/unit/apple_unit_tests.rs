@@ -27,6 +27,22 @@ fn desktop_restart_delay() {
 }
 
 #[test]
+fn welcome_motion() {
+    check(&[
+        "src/clients/apple/shared/screens/welcome/animation/WelcomeOrbit.swift",
+        "src/clients/apple/shared/screens/welcome/animation/WelcomePlayback.swift",
+        "src/clients/apple/shared/screens/welcome/animation/WelcomePose.swift",
+        "src/clients/apple/shared/screens/welcome/animation/WelcomeRipple.swift",
+        "src/clients/apple/shared/screens/welcome/animation/WelcomeTiming.swift",
+        "src/clients/apple/shared/screens/welcome/animation/WelcomeTouch.swift",
+        "src/clients/apple/shared/screens/welcome/core/WelcomeLayout.swift",
+        "src/clients/apple/shared/screens/welcome/rendering/WelcomeRenderer.swift",
+        "src/clients/apple/shared/screens/welcome/rendering/WelcomeScene.swift",
+        "tests/apple/unit/welcome_motion.swift",
+    ]);
+}
+
+#[test]
 fn vm_recovery() {
     let output = Command::new("/bin/bash")
         .arg("tests/ui/vm/host_test.sh")

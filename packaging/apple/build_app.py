@@ -132,6 +132,12 @@ def build(platform, *, build_dir, destination, debug, notarize):
             for asset in asset_list:
                 shutil.copytree(REPO_DIR / "assets" / asset.name, asset)
 
+        # Ship shader sources with the app and include them in the signed build receipt.
+        resources = app_dir / "Contents/Resources" if platform == "macos" else app_dir
+        resources.mkdir(exist_ok=True)
+        for shader in (REPO_DIR / "src/clients/apple/shared").rglob("*.metal"):
+            shutil.copy2(shader, resources / shader.name)
+
         # Use stable relative names for files copied into the temporary bundle.
         resource_list = [path for path in stage.rglob("*") if path.is_file()]
         inputs = {}

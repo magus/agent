@@ -65,7 +65,7 @@ struct ActionButton: View {
         }
     }
 
-    private var button_title: some View {
+    var button_title: some View {
         Text(title)
             #if os(macOS)
             .font(.title2.weight(.medium))

@@ -7,23 +7,40 @@ final class WelcomeTests: ScreenCapture {
         app.launchEnvironment["AGENT_LOCAL_WORKSPACE_SERVICE"] = endpoint
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["Service unavailable"].appears(within: 15))
-        XCTAssertFalse(app.buttons["Create workspace"].exists)
-        try save("agent/welcome", "startup_error")
-
-        app.buttons["Retry"].tap()
         assert_welcome()
+        let error = app.buttons["Service unavailable"]
+        XCTAssertFalse(error.exists)
         try save("agent/welcome", "initial")
+
+        let background = app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.65))
+        let target = app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.21))
+        background.press(forDuration: 0.25, thenDragTo: target)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.36)).tap()
 
         for title in ["Create workspace", "Join workspace"] {
             let button = app.buttons[title]
             XCTAssertTrue(button.isEnabled)
             XCTAssertTrue(button.isHittable)
-            if title == "Join workspace" { button.press(forDuration: 0.4) }
         }
+
+        app.buttons["Join workspace"].tap()
+        XCTAssertTrue(error.appears(within: 5))
+        // The temporary message has its own window above Welcome.
+        XCTAssertEqual(app.windows.count, 2)
+        XCTAssertTrue(app.buttons["Create workspace"].isEnabled)
+        XCTAssertTrue(app.buttons["Join workspace"].isEnabled)
+        try save("agent/welcome", "startup_error")
+
+        app.buttons["Create workspace"].tap()
+        XCTAssertTrue(app.navigationBars["Secret key"].appears(within: 5))
+        XCTAssertFalse(error.exists)
 
         app.terminate()
         app.launch()
+
+        XCTAssertFalse(app.buttons["Create workspace"].exists)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertFalse(app.buttons["Create workspace"].appears(within: 1))
         assert_welcome()
     }
 

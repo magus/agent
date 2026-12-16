@@ -5,11 +5,14 @@ struct AppNavigation: View {
     @Environment(\.scenePhase) private var scene_phase
     @AppStorage("selected-workspace-id") private var selected_id = ""
     @State private var workspace: WorkspaceMembership?
-    @State private var available: Welcome.Availability = .checking
+    @State private var pending: Welcome.Action?
+    @State private var greeted = false
     @State private var refresh = 0
-    @State private var connected = true
+    @State private var connection = Connection.checking
     @State private var draft: WorkspaceDraft?
     @State private var join: JoinEntry?
+
+    private enum Connection { case checking, online, offline }
 
     private struct JoinEntry: Identifiable {
         let id = UUID()
@@ -19,7 +22,7 @@ struct AppNavigation: View {
     var body: some View {
         navigation
             #if AGENT_DEBUG
-            .modifier(DebugOverlay(launching: available == .checking, has_workspace: workspace != nil))
+            .modifier(DebugOverlay(launching: !greeted, has_workspace: workspace != nil))
             #endif
             .sheet(isPresented: Binding(get: { join != nil }, set: { if !$0 { join = nil } })) {
                 if let entry = join {
@@ -38,21 +41,30 @@ struct AppNavigation: View {
             .task(id: refresh) {
                 let membership_list = await WorkspaceMembership.load()
                 guard !Task.isCancelled else { return }
-                connected = membership_list != nil
+
+                connection = membership_list == nil ? .offline : .online
+                let action = pending
+                pending = nil
                 guard let membership_list else {
-                    available = .unavailable
+                    if action != nil {
+                        toast.show("Service unavailable", kind: .error)
+                    }
                     return
                 }
+
                 workspace = membership_list.first { $0.id == selected_id } ?? membership_list.first
                 selected_id = workspace?.id ?? ""
-                available = .available
+                if let action, workspace == nil { select(action) }
             }
             .onChange(of: scene_phase) { previous, phase in
-                if previous == .inactive && phase == .active && workspace != nil { refresh += 1 }
+                guard previous == .inactive, phase == .active else { return }
+                let retry = connection == .offline && greeted && pending == nil
+                if workspace != nil || retry { refresh += 1 }
             }
             .onOpenURL { url in
                 guard JoinCredential.invite_id(url) != nil else { return }
                 toast.dismiss()
+                pending = nil
                 draft = nil
                 join = JoinEntry(invite: url.absoluteString)
             }
@@ -75,20 +87,47 @@ struct AppNavigation: View {
         #endif
     }
 
-    @ViewBuilder private var landing: some View {
-        if let workspace {
-            WorkspaceHome(workspace: workspace, connected: connected)
-        } else {
-            Welcome(create_workspace: {
-                toast.dismiss()
-                draft = WorkspaceDraft()
-            }, join_workspace: {
-                toast.dismiss()
-                join = JoinEntry(invite: "")
-            }, availability: available, retry: {
-                available = .checking
-                refresh += 1
-            })
+    private var landing: some View {
+        ZStack {
+            if let workspace {
+                WorkspaceHome(workspace: workspace, connected: connection == .online)
+                    .allowsHitTesting(greeted)
+                    .accessibilityElement(children: greeted ? .contain : .ignore)
+                    .accessibilityHidden(!greeted)
+            }
+
+            if workspace == nil || !greeted {
+                Welcome(
+                    select: select,
+                    pending: pending,
+                    destination: destination,
+                    covered: draft != nil || join != nil,
+                    greeted: $greeted
+                )
+            }
+        }
+    }
+
+    private var destination: WelcomeDestination {
+        if connection == .checking { return .checking }
+        return workspace == nil ? .choices : .workspace
+    }
+
+    private func select(_ action: Welcome.Action) {
+        guard pending == nil else { return }
+        toast.dismiss()
+
+        // Retry the lookup before asking someone who may already belong to a
+        // workspace to save a new key or enter an invite.
+        guard connection == .online else {
+            pending = action
+            refresh += 1
+            return
+        }
+
+        switch action {
+        case .create: draft = WorkspaceDraft()
+        case .join: join = JoinEntry(invite: "")
         }
     }
 
