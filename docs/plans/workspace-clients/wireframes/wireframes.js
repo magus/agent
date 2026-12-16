@@ -147,7 +147,7 @@ function screenHeader() {
     }
   }
   if (state.id === 2 && state.save_key_state === "failed") {
-    heading = '<div role="status" class="creation-toast">Failed to create workspace</div>';
+    heading = toast("Failed to create workspace");
   }
   if (state.id === 12 && state.pairing === "paired") {
     const activity = client_activity(state.entries[state.client]);
@@ -283,6 +283,7 @@ const pop = (title) => {
   render();
 };
 const row = (text) => '<div class="row">' + esc(text) + "</div>";
+const toast = (text) => '<div class="toast" role="status">' + esc(text) + "</div>";
 const field = (label, value, key) => "<label>" + label + '<input data-field="' + key + '" value="' + esc(value) + '"></label>';
 function refresh_offer() {
   state.offered_link = sample_invite_url({
@@ -602,13 +603,16 @@ function workspace_actions() {
   return btn("Create workspace", () => start(2), state.id === 1) + btn("Join workspace", () => start(3));
 }
 
+const service_unavailable = "Service unavailable";
+
 function workspace_entry() {
-  const choices = state.idleError
-    ? row("Service unavailable") + act("Retry", () => state.idleError = false)
-    : workspace_actions();
-  return '<div class="welcome"><div class="welcome-brand">' +
-    '<img src="../../../../assets/Agent.icon/Assets/agent-icon-square.png" width="104" height="104" alt="">' +
-    '<h2>Agent</h2></div><div class="welcome-actions">' + choices + '</div></div>';
+  const message = state.id === 1 && state.idleError ? toast(service_unavailable) : "";
+  const placeholder = '<svg aria-hidden="true" width="56" height="56" fill="none" stroke="currentColor">' +
+    '<rect x=".5" y=".5" width="55" height="55"/><path d="M1 1L55 55M55 1L1 55"/></svg>';
+
+  return '<div class="welcome">' + message +
+    '<h2 class="welcome-brand">' + placeholder + 'Agent</h2>' +
+    '<div class="welcome-actions">' + workspace_actions() + '</div></div>';
 }
 
 function save_key_body() {
@@ -846,7 +850,7 @@ function preview_workspace(role) {
 
 function current_preset() {
   switch (state.id) {
-    case 1: return state.idleError ? "Startup error" : screenTitle();
+    case 1: return state.idleError ? service_unavailable : screenTitle();
     case 2: return {initial: "Secret key", ready: "Ready to create", failed: "Creation failed"}[state.save_key_state];
     case 3:
       if (state.keyMode) return "Secret key";
@@ -881,7 +885,7 @@ function screen_presets() {
     case 1:
       list = [
         [screenTitle(), "", () => state.idleError = false],
-        ["Startup error", "startup-error", () => state.idleError = true],
+        [service_unavailable, "startup-error", () => state.idleError = true],
       ];
       break;
     case 2:
