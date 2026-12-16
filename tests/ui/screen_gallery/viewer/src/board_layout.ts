@@ -1,10 +1,11 @@
 export const caption_line_height = 39
+export const pixels_per_point = { macos: 2, iphone: 3 } as const
 
 export type Rect = { x: number; y: number; width: number; height: number }
 type ImageInfo = { path: string; width: number; height: number }
 export type Capture = {
   key: string
-  platform: string
+  platform: keyof typeof pixels_per_point
   status: "matched" | "difference" | "missing_capture"
   current: ImageInfo | null
   reference: ImageInfo | null
@@ -164,10 +165,7 @@ function flow_layout(columns: Column[], captures: Report["captures"], group: str
     let column_width = 0
     for (const [variant, [key, label, note]] of column.entries()) {
       const card_list: Card[] = []
-      for (const [platform, scale] of [
-        ["macos", 2],
-        ["iphone", 3],
-      ] as const) {
+      for (const [platform, scale] of Object.entries(pixels_per_point)) {
         const id = platform + "/" + key
         const capture = captures[id]
         if (!capture) continue

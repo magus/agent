@@ -1,4 +1,4 @@
-import type { Capture, Rect } from "./board_layout"
+import { pixels_per_point, type Capture, type Rect } from "./board_layout"
 
 type Point = { x: number; y: number }
 export const divider_overshoot = 8
@@ -25,7 +25,9 @@ export function comparison_gestures(options: Options) {
     if (!width || !height) return
     canvas.width = Math.round(width * devicePixelRatio)
     canvas.height = Math.round(height * devicePixelRatio)
-    fit_scale = Math.max(0.001, Math.min((width - 32) / image_width, (height - 32) / image_height))
+    const natural_scale = 1 / pixels_per_point[capture.platform]
+    const available_scale = Math.min((width - 32) / image_width, (height - 32) / image_height)
+    fit_scale = Math.max(0.001, Math.min(natural_scale, available_scale))
     bounds.width = image_width * fit_scale
     bounds.height = image_height * fit_scale
     bounds.x = (width - bounds.width) / 2

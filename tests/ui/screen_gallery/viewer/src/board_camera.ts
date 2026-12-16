@@ -323,7 +323,7 @@ export function board_camera(options: Options) {
     const scale = Math.min(
       (width - 2 * margin) / Math.max(1, bounds.width),
       available_height / Math.max(1, bounds.height),
-      3,
+      1,
     )
     const center_y = top + (align_top ? bounds.height * scale : available_height) / 2
     return zoomIdentity
