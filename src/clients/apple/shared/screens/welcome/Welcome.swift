@@ -78,6 +78,10 @@ struct Welcome: View {
             try? await Task.sleep(for: .seconds(remaining))
             if !Task.isCancelled { finish_greeting() }
         }
+        // Clearing playback before the parent updates greeted can redraw the opening pearl.
+        .onChange(of: greeted) {
+            if greeted { playback = nil }
+        }
         .task(id: touch?.release) {
             guard touch?.release != nil else { return }
             try? await Task.sleep(for: .seconds(1.16))
@@ -232,7 +236,6 @@ struct Welcome: View {
 
     private func finish_greeting() {
         greeted = true
-        playback = nil
         renderer?.release_lights()
     }
 
