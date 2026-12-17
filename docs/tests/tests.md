@@ -64,55 +64,55 @@ tests/lint/run.sh
 
 ## Prepare the test VM
 
-All UI tests share one snapshot, `agent-gallery-ready`. Each run resumes a disposable
-copy. Only `tests/run.sh prepare` needs the stopped Xcode template, `agent-mac-xctest`.
+All UI tests resume a disposable copy of `agent-gallery-ready`. If you already have
+a working snapshot, keep using it. To create one, start with a stopped
+`macos-tahoe-base` in Tart's default store, `~/.tart`. Preparation works on a clone
+so other projects can share the base.
 
-Use an Apple silicon Mac running macOS Tahoe or later for host-only networking. Keep the Tahoe
-base image in Tart's default store, `~/.tart`. Clone it for Agent so other projects can reuse it.
-On a fresh installation, run:
+Use an Apple silicon Mac running macOS Tahoe or later for host-only networking.
+If you already have the local base, skip the clone.
 
 ```sh
 brew install openai/tools/tart
 tart clone ghcr.io/cirruslabs/macos-tahoe-base:latest macos-tahoe-base
-tart clone macos-tahoe-base agent-mac-xctest
-tart set agent-mac-xctest --cpu 2 --memory 6144 --display 1440x900pt
 ```
 
-Run `tart run agent-mac-xctest` once to prepare the template. In the VM, choose
-Appearance → Dark and install full Xcode in Applications. Select it with
-`sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`. Open Xcode, review the
-license and finish first launch. Verify with `xcodebuild -checkFirstLaunchStatus`.
-The gallery uses Accessibility to position the window. Keep the template free of test data.
-Shut it down before running tests. Use the same Xcode build on the host and VM.
-
-The VM needs passwordless sudo for `/bin/date` to reset its clock after resume.
-Install the iOS runtime specified in `tests/apple/iphone/device.json` on the host.
-Prepare the shared image once.
+On the host, select full Xcode with `xcode-select`, review its license and finish
+first launch. Install the iOS runtime specified in `tests/apple/iphone/device.json`.
+Preparation checks the host license first. Inside the clone it accepts the same
+license with `xcodebuild -license accept` and installs components with
+`xcodebuild -runFirstLaunch`.
 
 ```sh
 tests/run.sh prepare
 ```
 
-Only `prepare` runs the two setup scripts in `tests/ui/vm/`. On the MacBook,
-`host_vm_prepare.sh` copies the verified iOS simulator disk image, device settings and
-`vm_prepare.sh` into a temporary folder. The VM reads that folder through a read-only mount.
-Inside the clone, `vm_prepare.sh` imports the disk image into the VM's simulator library.
-It waits for the iOS shared library cache before booting **Agent Test Template**.
-It then boots the number of copies set by `simulator_count`
-in `tests/apple/iphone/device.json` (currently two) and lists the available XCTest cases.
-It removes the iPhone test runners before suspension. Increasing the count requires
-a new snapshot.
-The resulting `agent-gallery-ready` snapshot contains no Agent installation or test
-results. The original VM and the host simulators stay untouched. Ordinary UI runs
-resume a disposable copy of the snapshot and run `vm.sh`. Each run supplies the current
-app and tests separately. Editing either does not require another `prepare`.
+Allow [six to seven minutes](../../logs/2026-12-16-02-18-tahoe-gallery.md) for preparation.
+The clone uses eight CPU cores, 16 GiB of memory, a disk of at least 86 GB and
+a 1440×900 pt display. The base supplies a logged-in desktop and passwordless
+sudo inside the VM for installation and clock synchronization.
 
-Allow several minutes for setup. The VM uses eight CPU cores and 16 GiB of memory while
-running. A suspended image uses disk space and runs no workers. Preparation requires a
-stopped template and refuses to overwrite an existing snapshot. To refresh after an
-Xcode, runtime or template change, stop tests and keep a fallback with
+1. `host_vm_prepare.sh` archives the selected Xcode without its App Store receipt.
+   The VM reads that archive and the verified iOS runtime through a read-only mount.
+2. `vm_prepare.sh` installs Xcode and sets Dark appearance and a steady text cursor.
+   The host restarts the clone to apply the settings.
+   The VM verifies that the Xcode builds match and imports the runtime.
+3. The VM waits for the iOS shared library cache before it boots **Agent Test Template**.
+   It then boots the number of copies set by `simulator_count` in
+   `tests/apple/iphone/device.json` (currently two).
+4. The VM checks the display, lists XCTest cases without running them and removes
+   the iPhone test runners.
+5. The host suspends the clone as `agent-gallery-ready` and removes the temporary
+   inputs. The suspended image uses disk space and runs no workers.
+
+The snapshot contains no Agent installation or test results. Each UI run supplies the
+current app and tests. Editing either does not require another `prepare`.
+
+Refresh the snapshot after changing Xcode, the runtime or the base, or increasing
+the simulator count. Preparation refuses to overwrite an existing snapshot.
+To keep a fallback during a refresh, stop tests and rename the old snapshot with
 `tart rename agent-gallery-ready agent-gallery-previous`. Run `tests/run.sh prepare`
-and then `tests/run.sh 4` to verify the replacement before removing the previous image.
+and then `tests/run.sh 4` to verify the new image before removing the previous one.
 
 ## Test runner
 
@@ -176,7 +176,7 @@ For a failure, inspect `mac.log`, `local.log`, `iphone.log` or the shared VM's `
 `.scratch/YYYY-MM-DD-HH-mm-tests/run-<number>/`. The runner prints the path.
 
 The runner uses `tart stop` before deleting a clone. Killing Tart directly can leave
-idle networks behind.
+[idle networks](../../logs/2026-12-16-02-18-tahoe-gallery.md#host-only-networking) behind.
 If Tart reports `Failed to create a vmnet network for host-only networking: general failure`,
 pause VM launches for at least 65 seconds, then rerun the command. In
 [two benchmark series](../../logs/2026-12-13-20-56-tart-network-startup.md), macOS

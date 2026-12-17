@@ -69,12 +69,13 @@ if [[ $mode != iphone ]]; then
     swiftc tests/ui/vm/vm_require_desktop.swift -o "$input/vm_require_desktop"
 fi
 
+xcodebuild -version > "$input/xcode-version"
+
 # Preparation lists the tests once without installing or running Agent.
 if [[ $mode == prepare ]]; then exit; fi
 
 cp tests/ui/vm/vm.sh "$input/"
 ditto tests/ui/screen_gallery/screens "$input/tests/ui/screen_gallery/screens"
-xcodebuild -version > "$input/xcode-version"
 
 if [[ $mode != iphone ]]; then
     mkdir -p "$input/tests/apple/mac" "$input/tests/ui/screen_gallery/core/capture"

@@ -1,4 +1,5 @@
 import Accessibility
+import AppKit
 import ColorSync
 import CoreGraphics
 import Foundation
@@ -25,6 +26,11 @@ let session = CGSessionCopyCurrentDictionary() as? [String: Any]
 guard session?[kCGSessionOnConsoleKey] as? Bool == true,
       session?[kCGSessionUserNameKey] as? String == NSUserName() else {
     fail("Run Mac UI tests in the VM user's graphical session.")
+}
+
+let appearance = NSApplication.shared.effectiveAppearance
+guard appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua else {
+    fail("The gallery VM needs Dark appearance for captures.")
 }
 
 guard AccessibilitySettings.prefersNonBlinkingTextInsertionIndicator else {

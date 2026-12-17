@@ -6,11 +6,6 @@
   the Mac mini to dedicated remote infrastructure. Target 99.99% availability. With every Mac
   off, verify that the iPhone can open a workspace and continue a conversation.
 
-- Make `tests/run.sh prepare` build `agent-gallery-ready` directly from `macos-tahoe-base`.
-  Resolve the [Mac window edge mismatch](logs/2026-12-14-01-07-gallery-vm-prepare.md)
-  and verify all 38 comparisons repeatedly on two independent builds before retiring
-  `agent-mac-xctest`.
-
 - Evaluate removing Python from the build and test tooling. Move Apple builds, signing,
   review-app installation and gallery publication to Rust if that simplifies the toolchain.
   Share one implementation for hashing inputs. Verify incremental rebuilds, stale gallery

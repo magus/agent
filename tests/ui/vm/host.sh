@@ -34,7 +34,7 @@ recover_vm
 snapshot=agent-gallery-ready
 mode=$3
 if [[ $mode == prepare ]]; then
-    template=agent-mac-xctest
+    template=macos-tahoe-base
     if tart get "$snapshot" >/dev/null 2>&1; then
         echo "$snapshot already exists. See docs/tests/tests.md to refresh it." >&2
         exit 1
@@ -72,20 +72,20 @@ tart clone "$template" "$name"
 tart get "$name" --format json | jq -er '.MACAddress' > "$owner.tmp"
 mv "$owner.tmp" "$owner"
 if [[ $mode == prepare ]]; then
-    tart set "$name" --cpu 8 --memory 16384
+    tart set "$name" --cpu 8 --memory 16384 --display 1440x900pt
     disk=$(tart get "$name" --format json | jq -er '.Disk')
     if (( disk < 86 )); then
         tart set "$name" --disk-size 86
     fi
 fi
-boot_start=$SECONDS
-echo "Cloned $template in $((boot_start-clone_start))s"
+echo "Cloned $template in $((SECONDS-clone_start))s"
 
-# Only the gallery files cross into the VM. It can write to the capture directory.
-tart run "$name" --suspendable --no-graphics --no-audio --no-usb-accessories --no-clipboard --net-host \
-    --dir="input:$input:ro" --dir="output:$output" &
-vm_pid=$!
-/usr/bin/nice -n 10 /bin/bash tests/ui/vm/host_build_tests.sh "$input" "$mode"
+start_vm() {
+    boot_start=$SECONDS
+    tart run "$name" --suspendable --no-graphics --no-audio --no-usb-accessories --no-clipboard --net-host \
+        --dir="input:$input:ro" --dir="output:$output" &
+    vm_pid=$!
+}
 
 wait_for_vm() {
     local remaining
@@ -112,10 +112,19 @@ wait_for_vm() {
     exit 1
 }
 
+start_vm
+/usr/bin/nice -n 10 /bin/bash tests/ui/vm/host_build_tests.sh "$input" "$mode"
+
 if [[ $mode == prepare ]]; then
+    prepare='/Volumes/My Shared Files/input/vm_prepare.sh'
     wait_for_vm vm_prepare.sh
-    tart exec "$name" /usr/bin/xcodebuild -checkFirstLaunchStatus
-    tart exec "$name" /usr/bin/xcodebuild -version | diff -u <(xcodebuild -version) -
+    /usr/bin/perl -e 'alarm 600; exec @ARGV' tart exec "$name" /bin/bash "$prepare" install
+
+    # The new login session picks up Dark appearance and the installed Xcode services.
+    tart stop "$name" --timeout 60
+    wait "$vm_pid"
+    start_vm
+    wait_for_vm vm_prepare.sh
 else
     wait_for_vm vm.sh
 fi
@@ -123,8 +132,7 @@ fi
 # A suspended VM resumes at the time of the snapshot.
 tart exec "$name" /usr/bin/sudo -n /bin/date -u "$(date -u +%m%d%H%M%Y.%S)"
 if [[ $mode == prepare ]]; then
-    /usr/bin/perl -e 'alarm 900; exec @ARGV' tart exec "$name" /bin/bash \
-        '/Volumes/My Shared Files/input/vm_prepare.sh'
+    /usr/bin/perl -e 'alarm 900; exec @ARGV' tart exec "$name" /bin/bash "$prepare" simulators
     tart suspend "$name"
     wait "$vm_pid"
     vm_pid=""
