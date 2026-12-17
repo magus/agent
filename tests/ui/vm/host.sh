@@ -56,7 +56,8 @@ vm_pid=""
 cleanup() {
     local stop_start=$SECONDS
     if [[ -n "$vm_pid" ]] && kill -0 "$vm_pid" 2>/dev/null; then
-        kill -TERM "$vm_pid" 2>/dev/null || true
+        # A normal Tart stop releases the host-only network before the clone is deleted.
+        tart stop "$name" --timeout 5 || kill -TERM "$vm_pid" 2>/dev/null || true
     fi
     if [[ -n "$vm_pid" ]]; then wait "$vm_pid" 2>/dev/null || true; fi
     recover_vm

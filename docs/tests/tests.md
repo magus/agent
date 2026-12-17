@@ -169,6 +169,8 @@ remaining registered VM before it starts.
 For a failure, inspect `mac.log`, `local.log`, `iphone.log` or the shared VM's `vm.log` under
 `.scratch/YYYY-MM-DD-HH-mm-tests/run-<number>/`. The runner prints the path.
 
+The runner uses `tart stop` before deleting a clone. Killing Tart directly can leave
+idle networks behind.
 If Tart reports `Failed to create a vmnet network for host-only networking: general failure`,
 pause VM launches for at least 65 seconds, then rerun the command. In
 [two benchmark series](../../logs/2026-12-13-20-56-tart-network-startup.md), macOS

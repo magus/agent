@@ -55,6 +55,12 @@ tart() {
         'list --format json') echo '[]' ;;
         'get agent-gallery-ready') [[ $sample == existing ]] ;;
         'get agent-mac-xctest --format json') printf '{"State":"%s"}\n' "$sample" ;;
+        'get agent-gallery-ready --format json') echo '{"State":"suspended"}' ;;
+        'clone agent-gallery-ready agent-mac-test-run') ;;
+        'get agent-mac-test-run --format json') echo '{"MACAddress":"owned"}' ;;
+        # Stand in for the Tart process until cleanup stops it.
+        'run agent-mac-test-run '*) exec sleep 10 ;;
+        'stop agent-mac-test-run '*) echo requested >> actions; return 1 ;;
         *) echo "$*" >> actions; return 1 ;;
     esac
 }
@@ -69,3 +75,9 @@ for sample in existing running suspended stopped; do
     esac
     test ! -s actions
 done
+
+# A failed build must ask Tart to release the network before falling back to SIGTERM.
+echo 'exit 1' > tests/ui/vm/host_build_tests.sh
+: > actions
+expect_failure mac
+test "$(cat actions)" = requested
