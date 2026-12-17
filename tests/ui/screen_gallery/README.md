@@ -71,6 +71,16 @@ If the check fails, run `tests/run.sh gallery` for fresh screenshots.
 
 ## How the suite publishes the gallery
 
+Mac tests use the same signed app as the MacBook. [XCTest](core/xctest/macos/ScreenCapture.swift)
+places a panel directly behind Agent in the VM. It ignores clicks and leaves Agent in focus.
+XCTest captures the window on black and then on white. It waits at least 200 ms between
+captures of the same color. Both 2000 × 1480 PNGs must match their previous captures exactly.
+
+The color on black includes the window, sheets and shadows. White shows how much
+background is visible through each pixel. [WindowFrame](core/xctest/macos/WindowFrame.swift)
+uses the difference to restore transparency. The gallery keeps the rounded corners and
+their shadows without including the desktop.
+
 The Toast section shows the shared SwiftUI `ToastView` in isolation. Each platform's XCTest
 target uses `ImageRenderer` to capture the styles and compare how messages fit, shrink and
 truncate. These images use the same reference comparisons and publishing checks as screenshots

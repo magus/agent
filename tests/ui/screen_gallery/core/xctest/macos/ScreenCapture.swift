@@ -5,6 +5,7 @@ import XCTest
 class ScreenCapture: XCTestCase {
     private(set) var app: XCUIApplication!
     private var agent: NSRunningApplication!
+    private var backdrop: NSPanel!
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -26,6 +27,12 @@ class ScreenCapture: XCTestCase {
             XCTAssertTrue(window.wait(for: \.frame, toEqual: frame, timeout: 10))
         }
         XCTAssertTrue(agent.isActive)
+        backdrop = try place_backdrop(behind: frame)
+    }
+
+    override func tearDown() {
+        backdrop?.orderOut(nil)
+        super.tearDown()
     }
 
     func open_link(_ url: URL) async throws {
@@ -49,25 +56,90 @@ class ScreenCapture: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 
         let window = app.windows.firstMatch
+        // Each color must repeat after at least 200 ms. Count the time spent
+        // capturing the other color toward that interval.
+        var next_black = Date.distantPast
+        var next_white = Date.distantPast
+
+        func capture() -> WindowFrame {
+            let black = screenshot(window, over: .black, next_capture: &next_black)
+            let white = screenshot(window, over: .white, next_capture: &next_white)
+            return WindowFrame(black: black, white: white)
+        }
+
         let deadline = Date().addingTimeInterval(8)
-        var previous = window.screenshot().pngRepresentation
+        var previous = capture()
 
         repeat {
-            Thread.sleep(forTimeInterval: 0.2)
-            let png = window.screenshot().pngRepresentation
+            let frame = capture()
 
-            if png == previous {
-                let image = try XCTUnwrap(NSBitmapImageRep(data: png))
+            if frame == previous {
+                let image = try frame.image()
                 XCTAssertEqual(image.pixelsWide, 2000)
                 XCTAssertEqual(image.pixelsHigh, 1480)
+
+                let corner = try XCTUnwrap(image.colorAt(x: 0, y: 0))
+                XCTAssertGreaterThan(corner.alphaComponent, 0, "The window shadow is missing")
+                XCTAssertLessThan(corner.alphaComponent, 1, "The desktop is visible behind the window")
+
+                let png = try XCTUnwrap(image.representation(using: .png, properties: [:]))
                 try png.write(to: directory.appendingPathComponent("macos.png"))
                 return directory
             }
 
-            previous = png
+            previous = frame
         } while Date() < deadline
 
         XCTFail("Window did not settle for " + screen + "/" + state)
         throw CocoaError(.fileWriteUnknown)
+    }
+
+    private func screenshot(
+        _ window: XCUIElement,
+        over color: NSColor,
+        next_capture: inout Date
+    ) -> Data {
+        backdrop.backgroundColor = color
+        backdrop.display()
+        CATransaction.flush()
+
+        Thread.sleep(until: next_capture)
+        XCTAssertTrue(agent.isActive)
+        let png = window.screenshot().pngRepresentation
+        next_capture = Date(timeIntervalSinceNow: 0.2)
+        return png
+    }
+
+    // Place the panel directly under Agent so other windows and their shadows
+    // cannot show through the corners. Leave all clicks and focus with Agent.
+    private func place_backdrop(behind frame: CGRect) throws -> NSPanel {
+        let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+        let window_list = try XCTUnwrap(info as? [[String: Any]])
+        let window = window_list.first { item in
+            guard item[kCGWindowOwnerPID as String] as? pid_t == agent.processIdentifier,
+                  item[kCGWindowLayer as String] as? Int == 0,
+                  let bounds = item[kCGWindowBounds as String] as? [String: CGFloat] else { return false }
+            return CGRect(dictionaryRepresentation: bounds as CFDictionary) == frame
+        }
+        let id = try XCTUnwrap(window?[kCGWindowNumber as String] as? Int)
+
+        // XCTest measures from the top of the screen. AppKit measures from the bottom.
+        let screen = try XCTUnwrap(NSScreen.main)
+        var area = frame
+        area.origin.y = screen.frame.maxY - frame.maxY
+        let panel = NSPanel(
+            contentRect: area,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        // A fading panel would mix the desktop into the first pair.
+        panel.animationBehavior = .none
+        panel.hidesOnDeactivate = false
+        panel.hasShadow = false
+        panel.ignoresMouseEvents = true
+        panel.backgroundColor = .black
+        panel.order(.below, relativeTo: id)
+        return panel
     }
 }

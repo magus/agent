@@ -43,6 +43,14 @@ fn welcome_motion() {
 }
 
 #[test]
+fn window_frame() {
+    check(&[
+        "tests/ui/screen_gallery/core/xctest/macos/WindowFrame.swift",
+        "tests/apple/unit/window_frame.swift",
+    ]);
+}
+
+#[test]
 fn vm_recovery() {
     let output = Command::new("/bin/bash")
         .arg("tests/ui/vm/host_test.sh")

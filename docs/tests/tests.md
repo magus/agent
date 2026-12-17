@@ -137,8 +137,10 @@ The platforms run the same Rust scenario list. Each scenario has a separate serv
 directory. Both platforms run concurrently when selected together.
 
 - On Mac, the VM uses its own desktop and clipboard, a 2× display and Display P3.
-  Rust launches Agent with a temporary home and limits connections to localhost.
-  XCTest attaches to that instance.
+  The host copies the signed MacBook app from `dist/Agent.app` under the build lock.
+  Rust launches that copy with a temporary home and limits connections to localhost.
+  XCTest attaches to it. The [Mac tests](../../tests/ui/screen_gallery/README.md#how-the-suite-publishes-the-gallery)
+  capture the window without needing Screen Recording permission.
 - On iPhone, the VM verifies each simulator's identity, model, runtime, boot state
   and absence of Agent and its test runner before installation. The
   [iPhone runner](../../tests/ui/screen_gallery/runners/iphone.rs) uses measured durations

@@ -55,6 +55,7 @@ fn check_rejects_uncommitted_changes() -> io::Result<()> {
 
     for input in [
         "tests/apple/iphone/device.json",
+        "tests/ui/screen_gallery/core/xctest/macos/WindowFrame.swift",
         "tests/core/monitor_host.py",
         "tests/ui/vm/vm.sh",
         "tests/ui/vm/vm_app_paths.rs",
