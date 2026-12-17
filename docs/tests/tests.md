@@ -15,10 +15,12 @@ Use one run for everyday checks. Run `tests/run.sh 4` when reviewing a new or ch
 state, or when a change could affect timing or test isolation. For an intentional visual change,
 review the diff first, then run the four checks against the approved reference. The runner stops
 at the first failure.
+
 After all runs pass, the installer checks build inputs again, reuses current signed builds,
-and installs Agent in `dist/Agent.app` and on
-**Agent Manual**, then checks the signatures and running executables on both. It updates the
-apps in place to preserve workspace data. A failed install or verification fails the command.
+and installs Agent in `dist/Agent.app` and on **Agent Manual**. It checks both signatures and
+running executables. The suite also compares the SHA-256 of the MacBook executable with the
+copy in each VM. A failed install or verification fails the command. Updates preserve workspace
+data.
 
 ## Screen captures
 

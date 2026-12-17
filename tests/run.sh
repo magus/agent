@@ -165,4 +165,14 @@ if [[ $mode == gallery ]]; then exit 0; fi
 
 install_start=$SECONDS
 python3 packaging/apple/install_review_apps.py
+
+# Compare the copy launched in each VM with the verified MacBook executable.
+mac_hash=$(shasum -a 256 dist/Agent.app/Contents/MacOS/AgentApp | cut -d ' ' -f 1)
+for ((run=1; run<=count; run++)); do
+    if [[ $(<"$batch/run-$run/mac.sha256") != "$mac_hash" ]]; then
+        echo "The Mac executable in run $run differs from the MacBook review app." >&2
+        exit 1
+    fi
+done
+echo "Mac executable matched in all runs: $mac_hash"
 echo "App verification: $((SECONDS-install_start))s; full suite: ${SECONDS}s"

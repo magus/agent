@@ -25,6 +25,7 @@ if [[ -f macos.xctestrun ]]; then
     cp macos.xctestrun prepare_window vm_require_desktop "$workspace/"
     export AGENT_TEST_MAC_APP=/private/tmp/Agent.app
     ditto Agent.app "$AGENT_TEST_MAC_APP"
+    shasum -a 256 "$AGENT_TEST_MAC_APP/Contents/MacOS/AgentApp" | cut -d ' ' -f 1 > "$output/mac.sha256"
 fi
 
 if [[ -f iphone.xctestrun ]]; then
