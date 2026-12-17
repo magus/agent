@@ -59,7 +59,7 @@ final class JoinWorkspaceTests: ScreenCapture {
         XCTAssertTrue(request.isEnabled)
         XCTAssertFalse(app.staticTexts["Access"].exists)
         XCTAssertTrue(app.staticTexts["A workspace admin needs to approve your request."].exists)
-        try save_join_preview("invite")
+        try save_join_preview("invite", button: request)
         request.tap()
         let failed = app.buttons["Failed to request access"]
         XCTAssertTrue(failed.appears(within: 5))
@@ -105,7 +105,7 @@ final class JoinWorkspaceTests: ScreenCapture {
         XCTAssertTrue(app.staticTexts["Admin"].exists)
         XCTAssertFalse(app.staticTexts["Tool"].exists)
         XCTAssertTrue(app.staticTexts["This device can join without approval."].exists)
-        try save_join_preview("key")
+        try save_join_preview("key", button: link)
         link.tap()
         let link_failure = app.buttons["Failed to link device"]
         XCTAssertTrue(link_failure.appears(within: 5))
@@ -119,10 +119,10 @@ final class JoinWorkspaceTests: ScreenCapture {
         XCTAssertFalse(link.exists)
     }
 
-    private func save_join_preview(_ state: String) throws {
+    private func save_join_preview(_ state: String, button: XCUIElement) throws {
         // Both previews replace the active text field and dismiss the keyboard.
-        // Bring the settled sheet back to the foreground before capturing its edge.
         XCTAssertTrue(app.keyboards.firstMatch.disappears(within: 2))
+        let resting_width = button.frame.width.rounded()
 
         // Home can suspend the app before the button press returns.
         let background = XCTKVOExpectation(
@@ -137,6 +137,19 @@ final class JoinWorkspaceTests: ScreenCapture {
         XCTAssertTrue(app.wait(for: .runningBackgroundSuspended, timeout: 5))
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
+
+        // The app reaches the foreground before the sheet finishes zooming in.
+        // Capture as soon as it settles. The edge changes when the Home indicator fades.
+        let deadline = ProcessInfo.processInfo.systemUptime + 3
+        while button.frame.width.rounded() != resting_width {
+            if ProcessInfo.processInfo.systemUptime >= deadline {
+                XCTFail("The \(state) preview did not finish zooming in")
+                return
+            }
+
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+
         try save("agent/join_workspace", state)
     }
 }
