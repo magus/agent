@@ -11,8 +11,8 @@ ditto tests "$workspace/tests"
 cp compare "$workspace/"
 
 run_platform() (
-    SECONDS=0
-    trap 'echo "Group elapsed: ${SECONDS}s"' EXIT
+    start=$SECONDS
+    trap 'echo "Group elapsed: $((SECONDS-$start))s"' EXIT
     cd "$workspace" || exit 1
     export AGENT_GALLERY_DIR="$output/$2"
     mkdir "$AGENT_GALLERY_DIR" || exit 1
@@ -26,27 +26,35 @@ if [[ -f macos.xctestrun ]]; then
     export AGENT_TEST_MAC_APP=/private/tmp/Agent.app
     ditto Agent.app "$AGENT_TEST_MAC_APP"
     shasum -a 256 "$AGENT_TEST_MAC_APP/Contents/MacOS/AgentApp" | cut -d ' ' -f 1 > "$output/mac.sha256"
+
+    run_platform macos mac > "$output/mac.log" 2>&1 &
+    mac_pid=$!
 fi
 
+status=0
 if [[ -f iphone.xctestrun ]]; then
     ditto Debug-iphonesimulator "$workspace/Debug-iphonesimulator"
     cp iphone.xctestrun "$workspace/"
     export AGENT_TEST_SIMULATOR_APP="$workspace/Simulator/Agent.app"
     ditto Simulator/Agent.app "$AGENT_TEST_SIMULATOR_APP"
 
-    run_platform iphone iphone > "$output/iphone.log" 2>&1 &
-    iphone_pid=$!
-fi
+    # Simulator installs can stall the first Mac frame past Welcome's deadline.
+    # If Mac startup fails, continue after prepare_window's timeout.
+    if [[ -n ${mac_pid:-} ]]; then
+        deadline=$((SECONDS + 15))
+        while [[ ! -f "$workspace/mac-window-ready" ]] && (( SECONDS < deadline )); do
+            kill -0 "$mac_pid" 2>/dev/null || break
+            sleep 0.1
+        done
+    fi
 
-status=0
-if [[ -f macos.xctestrun ]]; then
-    run_platform macos mac > "$output/mac.log" 2>&1 || status=$?
-fi
-
-if [[ -n ${iphone_pid:-} ]]; then
-    wait "$iphone_pid" || status=$?
+    run_platform iphone iphone > "$output/iphone.log" 2>&1 || status=$?
     if [[ -d "$workspace/diagnostics" ]]; then
         ditto "$workspace/diagnostics" "$output/diagnostics/iphone"
     fi
+fi
+
+if [[ -n ${mac_pid:-} ]]; then
+    wait "$mac_pid" || status=$?
 fi
 exit "$status"

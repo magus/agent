@@ -3,7 +3,7 @@ use crate::service::screen_gallery::workspace;
 use crate::service::screen_gallery::workspace::service::MemberAccess;
 use std::io;
 
-pub(in super::super) const ESTIMATED_SECONDS: EstimatedSeconds = EstimatedSeconds { iphone: 12 };
+pub(in super::super) const ESTIMATED_SECONDS: EstimatedSeconds = EstimatedSeconds { iphone: 31 };
 
 pub(in super::super) fn run(context: &Context<'_>) -> io::Result<()> {
     let mut result = Ok(());

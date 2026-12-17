@@ -136,7 +136,10 @@ Xcode version and copies the products from the read-only input folder. Only the
 capture folder is writable from the VM.
 
 The platforms run the same Rust scenario list. Each scenario has a separate service
-directory. Both platforms run concurrently when selected together.
+directory. When both platforms run, `vm.sh` starts the Mac tests first. It waits for
+`prepare_window` to position the first Mac window before starting the iPhone tests.
+This keeps simulator installation from delaying the first frame of Welcome.
+The platforms then run in parallel.
 
 - On Mac, the VM uses its own desktop and clipboard, a 2× display and Display P3.
   The host copies the signed MacBook app from `dist/Agent.app` under the build lock.
@@ -146,9 +149,12 @@ directory. Both platforms run concurrently when selected together.
 - On iPhone, the VM verifies each simulator's identity, model, runtime, boot state
   and absence of Agent and its test runner before installation. The
   [iPhone runner](../../tests/ui/screen_gallery/runners/iphone.rs) uses measured durations
-  to balance the work. Currently one phone runs Join workspace while the other runs
-  Secret key, Welcome and Workspace. Each has its own app data and clipboard.
+  to balance the work. Installation on the next phone waits until the previous phone
+  starts its first capture. Each phone has its own app data and clipboard.
   A focused run uses one phone.
+
+Both startup waits end if the preceding test group exits or after 15 seconds.
+The other tests can still run if a launch fails.
 
 The host deletes the disposable VM and both simulators together. The suite lock
 protects the Tart name `agent-mac-test-run`. The host records the clone's MAC address

@@ -18,8 +18,8 @@
    changed during testing. If they changed, the suite fails and keeps the previous gallery.
 
    To run one scenario, use `tests/run.sh mac join_workspace` or
-   `tests/run.sh iphone join_workspace`. Choose `welcome`, `secret_key`, `join_workspace`
-   or `workspace`. A focused iPhone run uses one disposable simulator. The command
+   `tests/run.sh iphone join_workspace`. Choose `welcome`, `secret_key`, `join_workspace`,
+   `workspace` or `toast`. A focused iPhone run uses one disposable simulator. The command
    prints the dated output directory. Find the images and report under `run-1/mac`
    or `run-1/iphone`. Secret key also checks the Admin image captured after creation.
    Workspace checks the Tool and no-role states. Focused runs compare the registered images
@@ -120,8 +120,9 @@ capture there. For example, Create workspace captures `workspace_role_admin` on 
   estimate. Declare the module in `runners/scenarios/mod.rs` and add
   `scenario!(<screen>)` to `runners/scenario_list.rs`.
   Mac runs the list in order. The [iPhone runner](runners/iphone.rs) assigns the longest
-  remaining scenario to the simulator with the least work. To adjust an estimate, use
-  the median `Scenario` time in `run-1/iphone.log` across several successful full runs.
+  remaining scenario to the simulator with the least work. The next phone starts installing
+  Agent when the previous phone begins its first capture. Use the median `Scenario` time
+  in `run-1/iphone.log` across several successful full runs to update the estimates.
   Keep shared device and context code in `core/runner/` and service setup in `core/service/`.
 - Keep screen tests in `iphone/` and `macos/`. Each target also includes `core/xctest/shared/`
   and its own platform folder under `core/xctest/`.

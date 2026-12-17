@@ -18,6 +18,8 @@ repeat {
         if AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, position) == .success,
            AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, dimensions) == .success,
            AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue) == .success {
+            // vm.sh can now start installing the iPhone apps.
+            try Data().write(to: URL(filePath: "mac-window-ready"))
             exit(0)
         }
     }
