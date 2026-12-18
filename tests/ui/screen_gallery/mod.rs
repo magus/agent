@@ -12,6 +12,8 @@ mod sections;
 #[path = "core/capture/verify_captures.rs"]
 mod verify_captures;
 
+#[path = "core/service/copied_key_verifier.rs"]
+mod copied_key_verifier;
 #[path = "core/service/isolated_service.rs"]
 mod isolated_service;
 #[path = "core/service/workspace_id.rs"]
@@ -32,6 +34,8 @@ mod secret_key;
 mod welcome;
 #[path = "screens/agent/workspace/mod.rs"]
 mod workspace;
+#[path = "screens/agent/workspace_settings/mod.rs"]
+mod workspace_settings;
 #[path = "screens/agent/workspaces/mod.rs"]
 mod workspaces;
 

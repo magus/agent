@@ -143,3 +143,13 @@ class ScreenCapture: XCTestCase {
         return panel
     }
 }
+
+extension ScreenCapture {
+    func save_key(_ screen: String, _ state: String, key: XCUIElement) throws {
+        let directory = try save(screen, state)
+        let window = app.windows.firstMatch.frame
+        let frame = key.frame.offsetBy(dx: -window.minX, dy: -window.minY)
+        let bounds = [frame.minX, frame.minY, frame.width, frame.height].map { $0 * 2 }
+        try JSONEncoder().encode(bounds).write(to: directory.appendingPathComponent("macos.key.json"))
+    }
+}

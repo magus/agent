@@ -8,7 +8,8 @@ struct MacGlassButtonStyle: ButtonStyle {
     @Environment(\.colorScheme) private var color_scheme
 
     func makeBody(configuration: Configuration) -> some View {
-        let tint = color_scheme == .dark ? Color.white : Color.black
+        let neutral = color_scheme == .dark ? Color.white : Color.black
+        let tint = configuration.role == .destructive ? ActionButton.destructive_tint : neutral
         let glass = kind == .prominent ? Glass.regular.tint(tint) : Glass.regular
         let pressed = configuration.isPressed
 

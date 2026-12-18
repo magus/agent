@@ -7,6 +7,7 @@ struct AppNavigation: View {
     @AppStorage("selected-workspace-id") private var selected_id = ""
     @State private var list = WorkspaceList(memberships: [], pending_requests: [])
     @State private var choosing = false
+    @State private var settings_id: String?
     @State private var showing_picker = false
     @State private var showing_add = false
     @State private var nested_join: JoinRequest?
@@ -58,6 +59,15 @@ struct AppNavigation: View {
                 }
             }
             #endif
+            .sheet(item: settings_workspace) { membership in
+                WorkspaceSettings(workspace: membership) { name in
+                    if let index = list.memberships.firstIndex(where: { $0.id == membership.id }) {
+                        list.memberships[index].name = name
+                    }
+                    refresh += 1
+                }
+                .presentationBackground(sheet_background)
+            }
             .sheet(item: $direct_join) { request in
                 join_workspace(request, from_add: false)
                     #if os(iOS)
@@ -84,9 +94,17 @@ struct AppNavigation: View {
                 pending = nil
                 create_after_dismissal = false
                 draft = nil
+                settings_id = nil
                 close_picker()
                 direct_join = JoinRequest(invite: url.absoluteString)
             }
+    }
+
+    private var settings_workspace: Binding<WorkspaceMembership?> {
+        Binding(get: {
+            guard let workspace, workspace.admin, workspace.id == settings_id else { return nil }
+            return workspace
+        }, set: { settings_id = $0?.id })
     }
 
     private var needs_polling: Bool {
@@ -107,6 +125,7 @@ struct AppNavigation: View {
 
         connection = .online
         list = reply
+        if settings_workspace.wrappedValue == nil { settings_id = nil }
         if list.memberships.isEmpty {
             choosing = !list.is_empty
             if !showing_add { showing_picker = false }
@@ -223,10 +242,15 @@ struct AppNavigation: View {
     private var landing: some View {
         ZStack {
             if let workspace {
-                WorkspaceHome(workspace: workspace, connected: connection == .online) {
-                    showing_picker = true
-                    refresh += 1
-                }
+                WorkspaceHome(
+                    workspace: workspace,
+                    connected: connection == .online,
+                    switch_workspace: {
+                        showing_picker = true
+                        refresh += 1
+                    },
+                    settings: { settings_id = workspace.id }
+                )
                 .allowsHitTesting(greeted)
                 .accessibilityElement(children: greeted ? .contain : .ignore)
                 .accessibilityHidden(!greeted)

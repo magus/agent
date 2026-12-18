@@ -32,7 +32,7 @@ final class SecretKeyTests: ScreenCapture {
         XCTAssertEqual(saved.count, 22)
         XCTAssertNotEqual(saved, discarded)
         XCTAssertNotEqual(saved, swiped)
-        try capture("initial", key: key)
+        try save_key("agent/secret_key", "initial", key: key)
 
         app.buttons["Copy secret key"].tap()
         XCTAssertTrue(app.buttons["Secret key copied"].exists)
@@ -40,12 +40,12 @@ final class SecretKeyTests: ScreenCapture {
 
         confirm.tap()
         XCTAssertTrue(create.appears(within: 3))
-        try capture("ready", key: key)
+        try save_key("agent/secret_key", "ready", key: key)
         create.tap()
         let failure = app.buttons["Failed to create workspace"]
         XCTAssertTrue(failure.appears(within: 10))
         XCTAssertEqual(key.value as? String, saved)
-        try capture("failed", key: key)
+        try save_key("agent/secret_key", "failed", key: key)
         let back = bar.buttons["Back"]
         XCTAssertTrue(back.isHittable)
         XCTAssertEqual(failure.frame.midY, back.frame.midY, accuracy: 1)
@@ -74,16 +74,5 @@ final class SecretKeyTests: ScreenCapture {
         XCTAssertTrue(app.buttons["Devices"].isEnabled)
         app.buttons["Devices"].tap()
         try save("agent/workspace", "workspace_role_admin")
-    }
-
-    private func capture(_ state: String, key: XCUIElement) throws {
-        try save("agent/secret_key", state)
-
-        let frame = key.frame
-        let scale = UIScreen.main.scale
-        let bounds = [frame.minX, frame.minY, frame.width, frame.height].map { $0 * scale }
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let file = docs.appendingPathComponent("gallery/agent/secret_key/" + state + "/iphone.key.json")
-        try JSONEncoder().encode(bounds).write(to: file)
     }
 }

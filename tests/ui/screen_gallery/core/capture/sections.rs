@@ -61,22 +61,61 @@ const WORKSPACES: &[Column] = &[
     ],
 ];
 
+const WORKSPACE_SETTINGS: &[Column] = &[
+    &[
+        ("agent/workspace_settings/initial", "Workspace settings", ""),
+        (
+            "agent/workspace_settings/key_initial",
+            "Before saved key",
+            "",
+        ),
+    ],
+    &[
+        ("agent/workspace_settings/editing", "Editing name", ""),
+        ("agent/workspace_settings/key_ready", "After saved key", ""),
+    ],
+    &[
+        (
+            "agent/workspace_settings/rename_failed",
+            "Rename failed",
+            "",
+        ),
+        (
+            "agent/workspace_settings/key_failed",
+            "Replace key failed",
+            "",
+        ),
+    ],
+];
+
 const TOAST: Column = &[
     ("agent/toast/styles", "Styles", ""),
     ("agent/toast/widths", "Message widths", ""),
 ];
 
-pub(super) const SECTIONS: &[(&str, &[Flow])] = &[(
-    "Agent",
-    &[
-        ("welcome", "Welcome", &[WELCOME]),
-        ("secret_key", "Secret key", &[SECRET_KEY]),
-        ("join_workspace", "Join workspace", JOIN_WORKSPACE),
-        ("workspace", "Workspace", &[WORKSPACE]),
-        ("workspaces", "Workspaces", WORKSPACES),
-        ("toast", "Toast", &[TOAST]),
-    ],
-)];
+pub(super) const SECTIONS: &[(&str, &[Flow])] = &[
+    (
+        "Agent",
+        &[
+            ("welcome", "Welcome", &[WELCOME]),
+            ("secret_key", "Secret key", &[SECRET_KEY]),
+            ("join_workspace", "Join workspace", JOIN_WORKSPACE),
+            ("toast", "Toast", &[TOAST]),
+        ],
+    ),
+    (
+        "Workspace",
+        &[
+            ("workspace", "Workspace", &[WORKSPACE]),
+            ("workspaces", "Workspaces", WORKSPACES),
+            (
+                "workspace_settings",
+                "Workspace settings",
+                WORKSPACE_SETTINGS,
+            ),
+        ],
+    ),
+];
 
 pub(super) fn capture_paths() -> impl Iterator<Item = &'static str> {
     SECTIONS

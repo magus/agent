@@ -52,6 +52,30 @@ fn dispatch(request: Request) -> io::Result<Value> {
         Request::WorkspaceMemberships { name } => {
             return workspace_service_request(name, json!({"workspace_action": "memberships"}));
         }
+        Request::RenameWorkspace {
+            name,
+            workspace_id,
+            workspace_name,
+        } => {
+            let rename = json!({
+                "workspace_action": "rename",
+                "workspace_id": workspace_id,
+                "name": workspace_name
+            });
+            return workspace_service_request(name, rename);
+        }
+        Request::ReplaceSecretKey {
+            name,
+            workspace_id,
+            recovery_verifier,
+        } => {
+            let replace = json!({
+                "workspace_action": "replace_secret_key",
+                "workspace_id": workspace_id,
+                "recovery_verifier": recovery_verifier
+            });
+            return workspace_service_request(name, replace);
+        }
         Request::CreateWorkspace {
             name,
             workspace_id,
@@ -313,6 +337,8 @@ fn dispatch(request: Request) -> io::Result<Value> {
         },
         Request::Initialize { .. }
         | Request::WorkspaceMemberships { .. }
+        | Request::RenameWorkspace { .. }
+        | Request::ReplaceSecretKey { .. }
         | Request::CreateWorkspace { .. }
         | Request::PreviewInvite { .. }
         | Request::PreviewRecovery { .. }
@@ -345,6 +371,16 @@ enum Request {
     LinkWorkspaceWithKey {
         name: String,
         secret_key: String,
+    },
+    RenameWorkspace {
+        name: String,
+        workspace_id: String,
+        workspace_name: String,
+    },
+    ReplaceSecretKey {
+        name: String,
+        workspace_id: String,
+        recovery_verifier: String,
     },
     CreateWorkspace {
         name: String,

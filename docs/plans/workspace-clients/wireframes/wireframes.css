@@ -455,7 +455,6 @@ button.access-badge:active { transform: scale(.98); }
 .iphone .add-workspace { max-width: none; }
 .loss-warning { font-size: 1.1rem; }
 .panel:has(.caution) p { margin: 0 0 6px; }
-.panel:has(.caution) button.primary { background: #902e22; color: white; }
 .surface:has(.caution) { min-height: 480px; }
 
 .agent-menu { position: relative; display: inline-block; margin-right: 16px; }

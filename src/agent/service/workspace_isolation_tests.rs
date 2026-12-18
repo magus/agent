@@ -320,7 +320,7 @@ fn enrolled_devices_retain_only_their_workspace_access_after_reload() {
         .configured_workspace_call(
             &host,
             json!({
-                "workspace_action":"rotate","workspace_id":first,"recovery_verifier":verifier
+                "workspace_action":"replace_secret_key","workspace_id":first,"recovery_verifier":verifier
             }),
         )
         .unwrap();

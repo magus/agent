@@ -44,7 +44,9 @@ func compare(_ reference: URL, with new: Pixels) throws -> Bool {
         return false
     }
     var key_bounds = CGRect.null
-    if screen == "agent/secret_key" && state != "created" {
+    let creating = screen == "agent/secret_key" && state != "created"
+    let replacing = screen == "agent/workspace_settings" && state.hasPrefix("key_")
+    if creating || replacing {
         // Each run generates a fresh key. Compare the field and its copy button around the text.
         let file = current.deletingPathExtension().appendingPathExtension("key.json")
         let bounds = try JSONDecoder().decode([CGFloat].self, from: Data(contentsOf: file))

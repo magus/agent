@@ -19,7 +19,7 @@ final class SecretKeyTests: ScreenCapture {
         let confirm = app.buttons["I saved my key"]
         XCTAssertFalse(confirm.isEnabled)
         XCTAssertTrue(confirm.wait(for: \.isEnabled, toEqual: true, timeout: 6))
-        try capture("initial", key: key)
+        try save_key("agent/secret_key", "initial", key: key)
 
         copy.short_click()
         XCTAssertTrue(app.buttons["Secret key copied"].exists)
@@ -31,12 +31,12 @@ final class SecretKeyTests: ScreenCapture {
 
         confirm.short_click()
         XCTAssertTrue(create.appears(within: 3))
-        try capture("ready", key: key)
+        try save_key("agent/secret_key", "ready", key: key)
         create.short_click()
 
         XCTAssertTrue(app.buttons["Failed to create workspace"].appears(within: 8))
         XCTAssertEqual(key.value as? String, saved)
-        try capture("failed", key: key)
+        try save_key("agent/secret_key", "failed", key: key)
         create.short_click()
 
         let toast = app.buttons["Workspace created"]
@@ -48,13 +48,5 @@ final class SecretKeyTests: ScreenCapture {
             XCTAssertTrue(app.buttons[action].isEnabled)
         }
         try save("agent/workspace", "workspace_role_admin")
-    }
-
-    private func capture(_ state: String, key: XCUIElement) throws {
-        let directory = try save("agent/secret_key", state)
-        let window = app.windows.firstMatch.frame
-        let frame = key.frame.offsetBy(dx: -window.minX, dy: -window.minY)
-        let bounds = [frame.minX, frame.minY, frame.width, frame.height].map { $0 * 2 }
-        try JSONEncoder().encode(bounds).write(to: directory.appendingPathComponent("macos.key.json"))
     }
 }

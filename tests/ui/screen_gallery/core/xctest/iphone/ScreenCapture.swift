@@ -64,3 +64,16 @@ class ScreenCapture: XCTestCase {
         } == true
     }
 }
+
+extension ScreenCapture {
+    func save_key(_ screen: String, _ state: String, key: XCUIElement) throws {
+        try save(screen, state)
+
+        let frame = key.frame
+        let scale = UIScreen.main.scale
+        let bounds = [frame.minX, frame.minY, frame.width, frame.height].map { $0 * scale }
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let file = docs.appendingPathComponent("gallery/" + screen + "/" + state + "/iphone.key.json")
+        try JSONEncoder().encode(bounds).write(to: file)
+    }
+}

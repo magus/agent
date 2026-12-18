@@ -1,6 +1,6 @@
 use crate::service::default_workspace_name::default_workspace_name;
+use crate::service::screen_gallery::copied_key_verifier::copied_key_verifier;
 use crate::service::screen_gallery::{GALLERY_WORKSPACE_ID, isolated_service};
-use sha2::{Digest, Sha256};
 use std::io;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -12,20 +12,7 @@ pub(in super::super) struct Creations {
 
 impl Creations {
     pub(in super::super) fn check(&self, clipboard: std::process::Output) -> io::Result<()> {
-        if !clipboard.status.success() {
-            return Err(io::Error::other("Could not read test clipboard"));
-        }
-
-        let text = std::str::from_utf8(&clipboard.stdout).map_err(io::Error::other)?;
-        let key = text.trim_end();
-
-        if key.len() != 22 {
-            return Err(io::Error::other(format!(
-                "Expected 22 bytes in the copied key, got {}",
-                key.len()
-            )));
-        }
-
+        let verifier = copied_key_verifier(clipboard)?;
         let attempts = self.attempts.lock().unwrap();
         let [first, retry] = attempts.as_slice() else {
             return Err(io::Error::other(format!(
@@ -40,7 +27,6 @@ impl Creations {
             ));
         }
 
-        let verifier = format!("{:x}", Sha256::digest(key.as_bytes()));
         if first["recovery_verifier"] != verifier {
             return Err(io::Error::other("The saved key must recover the workspace"));
         }

@@ -5,17 +5,20 @@ struct ActionButton: View {
     @Environment(\.isEnabled) private var is_enabled
     let title: LocalizedStringKey
     let prominent: Bool
+    let role: ButtonRole?
     let working: Bool
     let action: () -> Void
 
     init(
         _ title: LocalizedStringKey,
         prominent: Bool = false,
+        role: ButtonRole? = nil,
         working: Bool = false,
         action: @escaping () -> Void
     ) {
         self.title = title
         self.prominent = prominent
+        self.role = role
         self.working = working
         self.action = action
     }
@@ -35,7 +38,7 @@ struct ActionButton: View {
     }
 
     @ViewBuilder private var styled_button: some View {
-        let button = Button(action: action) {
+        let button = Button(role: role, action: action) {
             button_title
                 .foregroundStyle(prominent ? prominent_label : Color.primary)
                 .frame(maxWidth: .infinity, minHeight: 44)
@@ -53,13 +56,13 @@ struct ActionButton: View {
             button.buttonStyle(MacGlassButtonStyle(kind: prominent ? .prominent : .regular))
             #else
             if prominent {
-                button.buttonStyle(.glassProminent).tint(.primary)
+                button.buttonStyle(.glassProminent).tint(role == .destructive ? Self.destructive_tint : .primary)
             } else {
                 button.buttonStyle(.glass)
             }
             #endif
         } else if prominent {
-            button.buttonStyle(.borderedProminent).tint(.primary)
+            button.buttonStyle(.borderedProminent).tint(role == .destructive ? Self.destructive_tint : .primary)
         } else {
             button.buttonStyle(.bordered)
         }
@@ -74,7 +77,10 @@ struct ActionButton: View {
             #endif
     }
 
+    static let destructive_tint = Color(red: 0.78, green: 0.16, blue: 0.14)
+
     private var prominent_label: Color {
+        if role == .destructive { return .white }
         #if os(iOS)
         if working && !is_enabled { return .primary }
         #endif

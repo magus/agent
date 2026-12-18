@@ -29,7 +29,7 @@ are described in its row. The names are working titles.
 | 3   | Join workspace     | Approved | Open the Join sheet, paste an invite, and review its access. Request access → 5. A saved key links directly.                                                                                                                          |
 | 4   | Workspace          | Approved | Tap the workspace name to switch → 5. Admins can open Settings → 6, Devices → 7, and Clients → 9. Other members see their device name, connection status, and Tool badge when granted.                                                |
 | 5   | Workspaces         | Approved | List memberships and pending requests. An approved request becomes a normal entry. Select → 4. The toolbar + opens Add workspace as an iPhone sheet or Mac dialog. Create → 2. Join → 3. Opens as a sheet when a workspace is active. |
-| 6   | Workspace settings | TODO     | Edit the name inline. Replace the secret key → 4. Close → 4.                                                                                                                                                                          |
+| 6   | Workspace settings | Approved | Edit the name inline. Replace the secret key → 4. Close → 4.                                                                                                                                                                          |
 | 7   | Devices            | TODO     | Review incoming requests first. Below, edit device names and access in place. Invite → 3 on the recipient.                                                                                                                            |
 | 8   | Settings           | TODO     | Open from the Mac menu bar via Agent → Settings. Close to return to the previous view. Includes Open at login and Computer Use permissions.                                                                                           |
 | 9   | Clients            | TODO     | List clients and their pairing status or last seen time. New → 10. Select → 11.                                                                                                                                                       |
@@ -58,9 +58,13 @@ Changing the selection produces a separate link. On receipt, show the granted ro
 badges. The recipient still requests access
 and an Admin approves the device. The secret-key recovery path is independent of invites.
 
+**Workspace settings.** An Admin can edit the name with the pencil and save with the checkmark
+or Return. Trim surrounding whitespace. Names must contain 1–64 Unicode scalar values and no
+control characters. Different workspaces can have the same name. Use the workspace ID for changes.
+
 The replacement dialog shows the proposed key with a copy icon. As on screen 02, “I saved my key”
-stays disabled for three seconds. Pressing it changes the button to “Replace key” in the same
-dialog. Only “Replace key” activates the new key and returns to Workspace. Cancel keeps the
+stays disabled for three seconds. Pressing it changes the button to a red “Replace key” in the
+same dialog. Only “Replace key” activates the new key and returns to Workspace. Cancel keeps the
 current key valid. Linked devices keep their access and pending invite requests stay pending.
 
 Removing the last Admin requires the saved secret key. If it is unavailable, the Admin can replace it

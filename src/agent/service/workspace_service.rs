@@ -182,7 +182,20 @@ impl WorkspaceService {
                 })?;
                 Ok(json!({"workspace_id":workspace_id}))
             }
-            WorkspaceRequest::Rotate {
+            WorkspaceRequest::Rename { workspace_id, name } => {
+                let name = name.trim();
+                if name.is_empty() || name.chars().count() > 64 || name.contains(char::is_control) {
+                    return Err(io::Error::other("Invalid workspace name"));
+                }
+
+                self.update(|registry| {
+                    let workspace = registry.admin_workspace_mut(&workspace_id, &sender.id)?;
+                    workspace.name = name.to_owned();
+                    Ok(())
+                })?;
+                Ok(json!({"name":name}))
+            }
+            WorkspaceRequest::ReplaceSecretKey {
                 workspace_id,
                 recovery_verifier,
             } => {
@@ -191,12 +204,9 @@ impl WorkspaceService {
                     registry.check_distinct_key(&workspace_id, &recovery_verifier)?;
                     let workspace = registry.admin_workspace_mut(&workspace_id, &sender.id)?;
                     workspace.recovery_verifier = recovery_verifier;
-                    registry.link_by_id.retain(|_, link| {
-                        link.workspace_id != workspace_id || link.decision.is_some()
-                    });
                     Ok(())
                 })?;
-                Ok(json!({"rotated":true}))
+                Ok(json!({"replaced":true}))
             }
             WorkspaceRequest::CreateInvite {
                 workspace_id,
@@ -711,7 +721,11 @@ enum WorkspaceRequest {
         secret_key: String,
         access: DeviceAccess,
     },
-    Rotate {
+    Rename {
+        workspace_id: String,
+        name: String,
+    },
+    ReplaceSecretKey {
         workspace_id: String,
         recovery_verifier: String,
     },
@@ -843,7 +857,7 @@ mod tests {
         service
             .handle(
                 phone,
-                json!({"workspace_action":"rotate","workspace_id":first_id,
+                json!({"workspace_action":"replace_secret_key","workspace_id":first_id,
             "recovery_verifier":new_verifier}),
             )
             .unwrap();
@@ -866,6 +880,63 @@ mod link_tests {
             json!({"workspace_action":"create_invite","workspace_id":workspace,"access":access});
         let invite = service.handle(admin.clone(), create).unwrap();
         json!({"workspace_action":"begin_link","invite_id":invite["invite_id"]})
+    }
+
+    #[test]
+    fn settings_preserve_pending_requests_and_require_admin_access() {
+        let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        fs::create_dir(&directory).unwrap();
+        let devices = crate::devices::device_with_kind("settings service", false);
+        let load = || WorkspaceService::load(directory.clone(), devices.clone()).unwrap();
+        let service = load();
+        let admin = Target {
+            id: "owner".into(),
+            name: "Mac".into(),
+        };
+        let guest = Target {
+            id: "guest".into(),
+            name: "Phone".into(),
+        };
+        let id = uuid::Uuid::new_v4().to_string();
+        let create = json!({"workspace_action":"create","workspace_id":id,"recovery_verifier":"a".repeat(64)});
+        service.handle(admin.clone(), create).unwrap();
+
+        let access = json!({"admin":false,"tool":false});
+        let begin = begin_invite(&service, &admin, &id, access);
+        let pending = service.handle(guest.clone(), begin.clone()).unwrap();
+        let rename =
+            |name: &str| json!({"workspace_action":"rename","workspace_id":id,"name":name});
+        let replace = json!({"workspace_action":"replace_secret_key","workspace_id":id,"recovery_verifier":"b".repeat(64)});
+        assert!(service.handle(guest.clone(), rename("Other")).is_err());
+        assert!(service.handle(guest.clone(), replace.clone()).is_err());
+        let longest = "界".repeat(64);
+        service.handle(admin.clone(), rename(&longest)).unwrap();
+        for invalid in ["  ", "Two\nlines", &"界".repeat(65)] {
+            assert!(service.handle(admin.clone(), rename(invalid)).is_err());
+        }
+
+        service
+            .handle(admin.clone(), rename("  Quiet Lake  "))
+            .unwrap();
+        service.handle(admin.clone(), replace).unwrap();
+
+        let service = load();
+        let memberships = json!({"workspace_action":"memberships"});
+        let owner = service.handle(admin.clone(), memberships.clone()).unwrap();
+        assert_eq!(owner["memberships"][0]["name"], "Quiet Lake");
+        let waiting = service.handle(guest.clone(), memberships).unwrap();
+        let request = &waiting["pending_requests"][0];
+        assert_eq!(request["id"], pending["request_id"]);
+        assert_eq!(request["expires_at"], pending["expires_at"]);
+        assert_eq!(request["name"], "Quiet Lake");
+        let preview = json!({"workspace_action":"preview_invite","invite_id":begin["invite_id"]});
+        assert_eq!(
+            service.handle(guest, preview).unwrap()["workspace"]["name"],
+            "Quiet Lake"
+        );
+        let approve = json!({"workspace_action":"decide_link","workspace_id":id,"request_id":pending["request_id"],"approve":true});
+        service.handle(admin, approve).unwrap();
+        fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]
@@ -1070,7 +1141,7 @@ mod link_tests {
         );
         let next_key = uuid::Uuid::new_v4().to_string();
         let verifier = format!("{:x}", Sha256::digest(next_key.as_bytes()));
-        service.handle(bob.clone(), json!({"workspace_action":"rotate","workspace_id":workspace,"recovery_verifier":verifier})).unwrap();
+        service.handle(bob.clone(), json!({"workspace_action":"replace_secret_key","workspace_id":workspace,"recovery_verifier":verifier})).unwrap();
         assert!(
             service
                 .handle(guest.clone(), key_link(&key, true, true))

@@ -1,7 +1,7 @@
 import Foundation
 
 struct WorkspaceList: Decodable {
-    let memberships: [WorkspaceMembership]
+    var memberships: [WorkspaceMembership]
     let pending_requests: [Request]?
 
     var waiting: [Request] { pending_requests ?? [] }

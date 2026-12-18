@@ -1115,8 +1115,13 @@ function render() {
       (kind === "dialog" ? btn("Cancel", back) : "") + '</div></div>';
   } else if (state.dialog) {
     const invite = state.dialog === "Share invite";
-    const caution = state.dialog === "Replace secret key?" || removing_last_admin();
-    let heading = caution ? '<h2 class="caution">Caution</h2>' : "<h2>" + state.dialog + "</h2>";
+    const replacing = state.dialog === "Replace secret key?";
+    let heading = "<h2>" + state.dialog + "</h2>";
+    if (replacing || removing_last_admin()) {
+      const saving_key = replacing && state.save_key_state === "initial";
+      const style = saving_key ? "caution" : "caution destructive-title";
+      heading = '<h2 class="' + style + '">Caution</h2>';
+    }
     if (state.dialog === "Delete client?") heading = '<h2 class="destructive-title">Delete ' + esc(state.client) + '?</h2>';
     if (invite) heading = '<div class="screen-toolbar">' + "<h2>Invite to " + esc(workspaceName()) + "</h2></div>";
     const panel = heading + overlayContent() + (invite ? "" : btn("Cancel", back));

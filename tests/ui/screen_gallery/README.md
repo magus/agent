@@ -19,7 +19,7 @@
 
    To run one scenario, use `tests/run.sh mac join_workspace` or
    `tests/run.sh iphone join_workspace`. Choose `welcome`, `secret_key`, `join_workspace`,
-   `workspace`, `workspaces` or `toast`. A focused iPhone run uses one disposable simulator. The command
+   `workspace`, `workspaces`, `workspace_settings` or `toast`. A focused iPhone run uses one disposable simulator. The command
    prints the dated output directory. Find the images and report under `run-1/mac`
    or `run-1/iphone`. Secret key also checks the Admin image captured after creation.
    Workspace checks the Tool and no-role states. Join captures the pending request.

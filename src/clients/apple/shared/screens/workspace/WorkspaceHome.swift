@@ -4,6 +4,7 @@ struct WorkspaceHome: View {
     let workspace: WorkspaceMembership
     let connected: Bool
     let switch_workspace: () -> Void
+    let settings: () -> Void
 
     var body: some View {
         ScrollView {
@@ -26,7 +27,7 @@ struct WorkspaceHome: View {
                     VStack(spacing: 12) {
                         ActionButton("Devices") {}
                         ActionButton("Clients") {}
-                        ActionButton("Settings") {}
+                        ActionButton("Settings", action: settings)
                     }
                 } else {
                     HStack(alignment: .firstTextBaseline, spacing: 12) {

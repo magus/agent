@@ -1,5 +1,6 @@
-use super::{Creations, Digest, Sha256};
+use super::Creations;
 use serde_json::json;
+use sha2::{Digest, Sha256};
 use std::os::unix::process::ExitStatusExt;
 use std::process::{ExitStatus, Output};
 
