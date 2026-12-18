@@ -54,8 +54,8 @@
 - [Always-on agent](docs/plans/always-on-agent/README.md). Ask Agent over iMessage to recall
   a word saved in the app.
 
-- [Remote maintenance](docs/plans/remote-maintenance/README.md). Update a paired Mac without SSH
-  and restore the previous build if the update fails.
+- [Remote app updates](docs/plans/remote-app-updates/README.md). Update Agent.app on a paired Mac
+  without SSH and restore the previous build if the update fails.
 
 - agent meta control
   expose an API to the model to control the agent app itself

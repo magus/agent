@@ -19,8 +19,9 @@ loopback endpoints and checks each destination independently.
 ## Design
 
 Use Agent's existing paired TLS device connection (`RemoteRequest` in
-`src/agent/devices/device_service/remote_request.rs`). The copy request uses the same listener, certificates, and directional grants. This also covers the file transfer step in the
-[remote maintenance plan](../remote-maintenance/README.md), whose update staging can build on it.
+`src/agent/devices/device_service/remote_request.rs`). The copy request uses the same listener,
+certificates, and directional grants. [Remote app updates](../remote-app-updates/README.md)
+can use it to copy a new build to a paired Mac before installation.
 
 ### API
 
