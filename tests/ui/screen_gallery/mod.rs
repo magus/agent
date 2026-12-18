@@ -32,6 +32,8 @@ mod secret_key;
 mod welcome;
 #[path = "screens/agent/workspace/mod.rs"]
 mod workspace;
+#[path = "screens/agent/workspaces/mod.rs"]
+mod workspaces;
 
 use crate::core::temp_dir;
 use workspace_id::GALLERY_WORKSPACE_ID;

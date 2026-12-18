@@ -5,75 +5,202 @@ struct AppNavigation: View {
     @Environment(ToastPresenter.self) private var toast
     @Environment(\.scenePhase) private var scene_phase
     @AppStorage("selected-workspace-id") private var selected_id = ""
-    @State private var workspace: WorkspaceMembership?
+    @State private var list = WorkspaceList(memberships: [], pending_requests: [])
+    @State private var choosing = false
+    @State private var showing_picker = false
+    @State private var showing_add = false
+    @State private var nested_join: JoinRequest?
+    @State private var direct_join: JoinRequest?
+    @State private var create_after_dismissal = false
+
     @State private var pending: Welcome.Action?
     @State private var greeted = false
     @State private var refresh = 0
     @State private var connection = Connection.checking
     @State private var draft: WorkspaceDraft?
-    @State private var join: JoinEntry?
 
-    private enum Connection { case checking, online, offline }
-
-    private struct JoinEntry: Identifiable {
+    private struct JoinRequest: Identifiable {
         let id = UUID()
         let invite: String
     }
 
-    private var sheet_background: Color {
-        color_scheme == .dark ? .black : .white
+    private var workspace: WorkspaceMembership? {
+        guard !choosing else { return nil }
+        return list.memberships.first { $0.id == selected_id } ?? list.memberships.first
     }
+
+    private enum Connection { case checking, online, offline }
 
     var body: some View {
         navigation
             #if AGENT_DEBUG
             .modifier(DebugOverlay(launching: !greeted, has_workspace: workspace != nil))
             #endif
-            .sheet(isPresented: Binding(get: { join != nil }, set: { if !$0 { join = nil } })) {
-                if let entry = join {
-                    JoinWorkspace(invite: entry.invite, back: { join = nil }) { preferred_id in
-                        guard join?.id == entry.id else { return }
-                        join = nil
-                        if let preferred_id { selected_id = preferred_id }
-                        refresh += 1
-                    }
-                    .id(entry.id)
-                    .presentationBackground(sheet_background)
+            #if os(iOS)
+            .sheet(isPresented: $showing_picker, onDismiss: picker_dismissed) {
+                workspaces
+                    .sheet(isPresented: $showing_add) { add_workspace }
+                    .presentationDetents([.height(picker_height), .large])
+                    .presentationContentInteraction(.scrolls)
+                    .presentationDragIndicator(.visible)
+            }
+            #else
+            .sheet(isPresented: $showing_picker, onDismiss: picker_dismissed) {
+                if let request = nested_join {
+                    join_workspace(request, from_add: true)
+                } else if showing_add {
+                    add_workspace
+                } else {
+                    workspaces
+                        .frame(width: 420, height: picker_height)
+                        .onExitCommand { showing_picker = false }
+                        .background { OutsideSheetClick { showing_picker = false } }
+                }
+            }
+            #endif
+            .sheet(item: $direct_join) { request in
+                join_workspace(request, from_add: false)
                     #if os(iOS)
                     .presentationDragIndicator(.visible)
                     #endif
-                }
             }
-            .task(id: refresh) {
-                let membership_list = await WorkspaceMembership.load()
-                guard !Task.isCancelled else { return }
-
-                connection = membership_list == nil ? .offline : .online
-                let action = pending
-                pending = nil
-                guard let membership_list else {
-                    if action != nil {
-                        toast.show("Service unavailable", kind: .error)
-                    }
-                    return
+            .task(id: refresh) { await load() }
+            .task(id: needs_polling) {
+                guard needs_polling else { return }
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for: .seconds(5)) }
+                    catch { return }
+                    refresh += 1
                 }
-
-                workspace = membership_list.first { $0.id == selected_id } ?? membership_list.first
-                selected_id = workspace?.id ?? ""
-                if let action, workspace == nil { select(action) }
             }
             .onChange(of: scene_phase) { previous, phase in
                 guard previous == .inactive, phase == .active else { return }
                 let retry = connection == .offline && greeted && pending == nil
-                if workspace != nil || retry { refresh += 1 }
+                if !list.is_empty || retry { refresh += 1 }
             }
             .onOpenURL { url in
                 guard JoinCredential.invite_id(url) != nil else { return }
                 toast.dismiss()
                 pending = nil
+                create_after_dismissal = false
                 draft = nil
-                join = JoinEntry(invite: url.absoluteString)
+                close_picker()
+                direct_join = JoinRequest(invite: url.absoluteString)
             }
+    }
+
+    private var needs_polling: Bool {
+        scene_phase == .active && !list.waiting.isEmpty
+    }
+
+    private func load() async {
+        let reply = await WorkspaceList.load()
+        guard !Task.isCancelled else { return }
+
+        let action = pending
+        pending = nil
+        guard let reply else {
+            connection = .offline
+            if action != nil { toast.show("Service unavailable", kind: .error) }
+            return
+        }
+
+        connection = .online
+        list = reply
+        if list.memberships.isEmpty {
+            choosing = !list.is_empty
+            if !showing_add { showing_picker = false }
+        }
+        selected_id = workspace?.id ?? ""
+        if let action, list.is_empty { select(action) }
+    }
+
+    private func open_add() {
+        #if os(macOS)
+        showing_picker = true
+        #else
+        showing_picker = workspace != nil
+        #endif
+        showing_add = true
+    }
+
+    private func close_picker() {
+        nested_join = nil
+        showing_add = false
+        showing_picker = false
+    }
+
+    private func dismiss_workspace_flow() {
+        if showing_picker {
+            showing_picker = false
+        } else {
+            showing_add = false
+        }
+    }
+
+    private func picker_dismissed() {
+        close_picker()
+        guard create_after_dismissal else { return }
+        create_after_dismissal = false
+        draft = WorkspaceDraft()
+    }
+
+    private var sheet_background: Color {
+        color_scheme == .dark ? .black : .white
+    }
+
+    private var add_workspace: some View {
+        AddWorkspace(create: {
+            create_after_dismissal = true
+            dismiss_workspace_flow()
+        }, join: {
+            nested_join = JoinRequest(invite: "")
+        }, back: {
+            showing_add = false
+            if workspace == nil { showing_picker = false }
+        })
+        .presentationBackground(sheet_background)
+        #if os(iOS)
+        .presentationDragIndicator(.visible)
+        .sheet(item: $nested_join) { request in
+            join_workspace(request, from_add: true)
+                .presentationDragIndicator(.visible)
+        }
+        #endif
+    }
+
+    private func join_workspace(_ request: JoinRequest, from_add: Bool) -> some View {
+        let active = from_add ? $nested_join : $direct_join
+        return JoinWorkspace(invite: request.invite, shows_back: from_add, back: {
+            if from_add {
+                dismiss_workspace_flow()
+            } else {
+                direct_join = nil
+            }
+        }) {
+            guard active.wrappedValue?.id == request.id else { return }
+            active.wrappedValue = nil
+            showing_add = false
+            showing_picker = workspace != nil
+            choosing = workspace == nil
+            refresh += 1
+        }
+        .id(request.id)
+        .presentationBackground(sheet_background)
+    }
+
+    private var picker_height: CGFloat {
+        let rows = list.memberships.count * 52 + list.waiting.count * 72
+        return CGFloat(min(480, 136 + rows))
+    }
+
+    private var workspaces: some View {
+        Workspaces(list: list, selected_id: selected_id, select: { membership in
+            selected_id = membership.id
+            choosing = false
+            close_picker()
+        }, add: open_add, refresh: { refresh += 1 })
+        .presentationBackground(sheet_background)
     }
 
     @ViewBuilder private var navigation: some View {
@@ -96,18 +223,31 @@ struct AppNavigation: View {
     private var landing: some View {
         ZStack {
             if let workspace {
-                WorkspaceHome(workspace: workspace, connected: connection == .online)
-                    .allowsHitTesting(greeted)
-                    .accessibilityElement(children: greeted ? .contain : .ignore)
-                    .accessibilityHidden(!greeted)
+                WorkspaceHome(workspace: workspace, connected: connection == .online) {
+                    showing_picker = true
+                    refresh += 1
+                }
+                .allowsHitTesting(greeted)
+                .accessibilityElement(children: greeted ? .contain : .ignore)
+                .accessibilityHidden(!greeted)
             }
 
-            if workspace == nil || !greeted {
+            if choosing && greeted && !list.is_empty {
+                workspaces
+                    #if os(iOS)
+                    .sheet(isPresented: $showing_add, onDismiss: picker_dismissed) { add_workspace }
+                    #endif
+                    .frame(maxWidth: 480)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background { AppBackground() }
+            }
+
+            if list.is_empty || !greeted {
                 Welcome(
                     select: select,
                     pending: pending,
                     destination: destination,
-                    covered: draft != nil || join != nil,
+                    covered: draft != nil || direct_join != nil,
                     greeted: $greeted
                 )
             }
@@ -116,7 +256,7 @@ struct AppNavigation: View {
 
     private var destination: WelcomeDestination {
         if connection == .checking { return .checking }
-        return workspace == nil ? .choices : .workspace
+        return list.is_empty ? .choices : .workspace
     }
 
     private func select(_ action: Welcome.Action) {
@@ -133,7 +273,7 @@ struct AppNavigation: View {
 
         switch action {
         case .create: draft = WorkspaceDraft()
-        case .join: join = JoinEntry(invite: "")
+        case .join: direct_join = JoinRequest(invite: "")
         }
     }
 
@@ -141,6 +281,7 @@ struct AppNavigation: View {
         SaveKey(draft: current, back: { draft = nil }) {
             guard draft == current else { return }
             draft = nil
+            choosing = false
             selected_id = current.workspace_id
             refresh += 1
             toast.show("Workspace created", kind: .success)

@@ -45,8 +45,12 @@ final class JoinWorkspaceTests: ScreenCapture {
         XCTAssertTrue(app.buttons["Failed to request access"].appears(within: 5))
         try save("agent/join_workspace", "failed")
         request.short_click()
-        XCTAssertTrue(request.disappears(within: 5))
-
+        let cancel = app.buttons["Cancel request for Studio"]
+        XCTAssertTrue(cancel.appears(within: 5))
+        XCTAssertFalse(request.exists)
+        try save("agent/workspaces", "pending")
+        cancel.short_click()
+        XCTAssertTrue(join.appears(within: 5))
         join.short_click()
         let use_key = app.buttons["Use a secret key"]
         use_key.short_click()
@@ -80,6 +84,9 @@ final class JoinWorkspaceTests: ScreenCapture {
         try save("agent/join_workspace", "key_failed")
         failure.short_click()
         link.short_click()
+        let approved = app.buttons["Studio"]
+        XCTAssertTrue(approved.appears(within: 5))
+        approved.short_click()
         XCTAssertTrue(app.buttons["Devices"].appears(within: 5))
     }
 }

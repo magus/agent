@@ -67,8 +67,12 @@ final class JoinWorkspaceTests: ScreenCapture {
         try save("agent/join_workspace", "failed")
         failed.tap()
         request.tap()
-        XCTAssertTrue(join.appears(within: 5))
+        let cancel = app.buttons["Cancel request for Studio"]
+        XCTAssertTrue(cancel.appears(within: 5))
         XCTAssertFalse(request.exists)
+        try save("agent/workspaces", "pending")
+        cancel.tap()
+        XCTAssertTrue(join.appears(within: 5))
         join.tap()
         app.buttons["Use a secret key"].tap()
         let key = app.secureTextFields["Secret key"]
@@ -115,6 +119,9 @@ final class JoinWorkspaceTests: ScreenCapture {
 
         link_failure.tap()
         link.tap()
+        let approved = app.buttons["Studio"]
+        XCTAssertTrue(approved.appears(within: 5))
+        approved.tap()
         XCTAssertTrue(app.buttons["Devices"].appears(within: 5))
         XCTAssertFalse(link.exists)
     }

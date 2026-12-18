@@ -3,11 +3,12 @@ import SwiftUI
 struct WorkspaceHome: View {
     let workspace: WorkspaceMembership
     let connected: Bool
+    let switch_workspace: () -> Void
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                Button(action: {}) {
+                Button(action: switch_workspace) {
                     HStack(spacing: 8) {
                         Text(workspace.name)
                             .font(.largeTitle.bold())

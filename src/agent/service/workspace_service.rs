@@ -106,7 +106,24 @@ impl WorkspaceService {
                     }));
                 }
 
+                let mut pending_requests = Vec::new();
+                for (id, link) in &registry.link_by_id {
+                    if link.requester.id != sender.id || link.decision.is_some() || !link.valid() {
+                        continue;
+                    }
+                    let Some(workspace) = registry.workspace_by_id.get(&link.workspace_id) else {
+                        continue;
+                    };
+                    pending_requests.push(json!({
+                        "id": id,
+                        "workspace_id": link.workspace_id,
+                        "name": workspace.name,
+                        "expires_at": link.expiry_timestamp()
+                    }));
+                }
+
                 Ok(json!({
+                    "pending_requests": pending_requests,
                     "workspace_list": ids,
                     "migrated_workspace_id": migrated_id,
                     "memberships": memberships
@@ -889,15 +906,48 @@ mod link_tests {
 
         let pending = service.handle(guest.clone(), begin.clone()).unwrap();
         let memberships = json!({"workspace_action":"memberships"});
+        let waiting = service.handle(guest.clone(), memberships.clone()).unwrap();
+        assert_eq!(waiting["memberships"], json!([]));
         assert_eq!(
-            service.handle(guest.clone(), memberships.clone()).unwrap()["memberships"],
-            json!([])
+            waiting["pending_requests"],
+            json!([{
+                "id":pending["request_id"], "workspace_id":workspace,
+                "name":super::super::default_workspace_name::default_workspace_name(&workspace),
+                "expires_at":pending["expires_at"]
+            }])
         );
+        let owner = service.handle(admin.clone(), memberships.clone()).unwrap();
+        assert_eq!(owner["pending_requests"], json!([]));
 
+        let cancel = json!({"workspace_action":"cancel_link","workspace_id":workspace,
+            "request_id":pending["request_id"]});
+        assert!(service.handle(admin.clone(), cancel.clone()).is_err());
+        service.handle(guest.clone(), cancel).unwrap();
+        let cancelled = service.handle(guest.clone(), memberships.clone()).unwrap();
+        assert_eq!(cancelled["pending_requests"], json!([]));
+
+        let pending = service.handle(guest.clone(), begin.clone()).unwrap();
+        let deny = json!({"workspace_action":"decide_link","workspace_id":workspace,
+            "request_id":pending["request_id"],"approve":false});
+        service.handle(admin.clone(), deny).unwrap();
+        let denied = service.handle(guest.clone(), memberships.clone()).unwrap();
+        assert_eq!(denied["pending_requests"], json!([]));
+
+        let pending = service.handle(guest.clone(), begin.clone()).unwrap();
+        {
+            let mut registry = service.registry.write().unwrap();
+            let id = pending["request_id"].as_str().unwrap();
+            registry.link_by_id.get_mut(id).unwrap().created = std::time::UNIX_EPOCH;
+        }
+        let expired = service.handle(guest.clone(), memberships.clone()).unwrap();
+        assert_eq!(expired["pending_requests"], json!([]));
+
+        let pending = service.handle(guest.clone(), begin.clone()).unwrap();
         let decision = json!({"workspace_action":"decide_link","workspace_id":workspace,
             "request_id":pending["request_id"],"approve":true});
         service.handle(admin, decision).unwrap();
         let joined = service.handle(guest.clone(), memberships).unwrap();
+        assert_eq!(joined["pending_requests"], json!([]));
         assert_eq!(joined["workspace_list"], json!([]));
         assert_eq!(
             joined["memberships"],

@@ -71,6 +71,18 @@ fn dispatch(request: Request) -> io::Result<Value> {
             let preview = json!({"workspace_action":"preview_recovery","recovery_verifier":recovery_verifier});
             return workspace_service_request(name, preview);
         }
+        Request::CancelLink {
+            name,
+            workspace_id,
+            request_id,
+        } => {
+            let cancel = json!({
+                "workspace_action":"cancel_link",
+                "workspace_id":workspace_id,
+                "request_id":request_id
+            });
+            return workspace_service_request(name, cancel);
+        }
         Request::BeginLink { name, invite_id } => {
             let begin = json!({"workspace_action":"begin_link","invite_id":invite_id});
             return workspace_service_request(name, begin);
@@ -304,6 +316,7 @@ fn dispatch(request: Request) -> io::Result<Value> {
         | Request::CreateWorkspace { .. }
         | Request::PreviewInvite { .. }
         | Request::PreviewRecovery { .. }
+        | Request::CancelLink { .. }
         | Request::BeginLink { .. }
         | Request::LinkWorkspaceWithKey { .. } => unreachable!(),
     }
@@ -319,6 +332,11 @@ enum Request {
     PreviewRecovery {
         name: String,
         recovery_verifier: String,
+    },
+    CancelLink {
+        name: String,
+        workspace_id: String,
+        request_id: String,
     },
     BeginLink {
         name: String,

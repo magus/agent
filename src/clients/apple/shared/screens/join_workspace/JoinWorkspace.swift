@@ -1,8 +1,9 @@
 import SwiftUI
 
 struct JoinWorkspace: View {
+    let shows_back: Bool
     let back: () -> Void
-    let joined: (String?) -> Void
+    let joined: () -> Void
 
     @Environment(ToastPresenter.self) private var toast
     @State private var input: String
@@ -14,7 +15,13 @@ struct JoinWorkspace: View {
     @State private var sheet_height: CGFloat?
     #endif
 
-    init(invite: String, back: @escaping () -> Void, joined: @escaping (String?) -> Void) {
+    init(
+        invite: String,
+        shows_back: Bool,
+        back: @escaping () -> Void,
+        joined: @escaping () -> Void
+    ) {
+        self.shows_back = shows_back
         _input = State(initialValue: invite)
         self.back = back
         self.joined = joined
@@ -35,6 +42,7 @@ struct JoinWorkspace: View {
                 .frame(width: 420)
                 .fixedSize(horizontal: false, vertical: true)
                 .onExitCommand { if !submitting { back() } }
+                .background { OutsideSheetClick { if !submitting { back() } } }
             #endif
         }
         .interactiveDismissDisabled(submitting)
@@ -45,7 +53,15 @@ struct JoinWorkspace: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 16) {
-            heading
+            if shows_back {
+                HStack(spacing: 12) {
+                    SheetBackButton(action: back)
+                        .disabled(submitting)
+                    heading
+                }
+            } else {
+                heading
+            }
             if verified_grant == nil {
                 credential_field
                     .padding(.vertical, 8)
@@ -200,12 +216,13 @@ struct JoinWorkspace: View {
 
     private func submit() {
         guard let credential, can_join, !submitting else { return }
+        toast.dismiss()
         submitting = true
         editing = false
 
         Task {
-            if let result = await credential.join() {
-                joined(result.workspace_id)
+            if await credential.join() != nil {
+                joined()
             } else {
                 submitting = false
                 toast.show(using_key ? "Failed to link device" : "Failed to request access", kind: .error)
