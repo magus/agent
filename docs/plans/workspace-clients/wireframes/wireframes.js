@@ -195,8 +195,7 @@ function btn(label, fn, primary = false, disabled = false) {
   return '<button data-action="' + n + '" class="' + (primary ? "primary" : "") + '" ' + (disabled ? "disabled" : "") + ">" + esc(label) + "</button>";
 }
 function reset(n) {
-  state.save_key_state = "initial";
-  state.acknowledge_at = Date.now() + 3000;
+  start_key_confirmation();
   state.device_edit = null;
   state.device_platform = "";
   state.application = null;
@@ -273,6 +272,7 @@ const act = (label, fn, primary = false) => btn(label, () => {
   render();
 }, primary);
 const pop = (title) => {
+  if (title === "Replace secret key?") start_key_confirmation();
   if (title === "Share invite") {
     state.offered_admin = false;
     state.offered_tool = true;
@@ -594,8 +594,7 @@ function workspace_actions() {
   const start = (id) => {
     state.adding = state.dialog === "Add workspace";
     if (id === 2) {
-      state.save_key_state = "initial";
-      state.acknowledge_at = Date.now() + 3000;
+      start_key_confirmation();
     }
     if (id === 3) preview_join("");
     go(id);
@@ -615,14 +614,23 @@ function workspace_entry() {
     '<div class="welcome-actions">' + workspace_actions() + '</div></div>';
 }
 
+function start_key_confirmation() {
+  state.save_key_state = "initial";
+  state.acknowledge_at = Date.now() + 3000;
+}
+
+function key_confirmation_button(label, confirm) {
+  if (state.save_key_state === "initial") {
+    return act("I saved my key", () => { state.save_key_state = "ready"; }, true);
+  }
+  return btn(label, confirm, true);
+}
+
 function save_key_body() {
-  const initial = state.save_key_state === "initial";
   const notes = '<div class="key-warning"><strong>Keep this key private.</strong>' +
     '<p>Anyone with it can grant Admin access.</p>' +
     '<p>You’ll need it to recover access if you lose your last Admin device.</p></div>';
-  const action = initial
-    ? act("I saved my key", () => { state.save_key_state = "ready"; }, true)
-    : btn("Create workspace", create_workspace, true);
+  const action = key_confirmation_button("Create workspace", create_workspace);
   return secret_key_field(exampleSecretKey()) + notes + action;
 }
 
@@ -695,12 +703,12 @@ function overlayContent() {
         '<p>Linked devices keep their access.</p>' +
         '<p>Save this new key before continuing.</p>' +
         secret_key_field(exampleSecretKey(true)) +
-        btn("Replace key", () => {
+        key_confirmation_button("Replace key", () => {
           const versions = state.keyVersionByWorkspace;
           versions[state.workspace] = (versions[state.workspace] || 0) + 1;
           state.device_edit = null;
           finish(4);
-        }, true);
+        });
     case "Accessibility":
     case "Screen Recording":
       return row("System Settings · Privacy & Security") + act("Allow Agent and return", () => {
@@ -891,8 +899,7 @@ function screen_presets() {
     case 2:
       list = [
         ["Secret key", "", () => {
-          state.save_key_state = "initial";
-          state.acknowledge_at = Date.now() + 3000;
+          start_key_confirmation();
         }],
         ["Ready to create", "ready", () => { state.save_key_state = "ready"; }],
         ["Creation failed", "failed", () => { state.save_key_state = "failed"; }],
@@ -1122,10 +1129,11 @@ function render() {
   const frame = '<article class="' + frame_class + '"><div class="bar">' + (agentMenu || "Agent") +
     '</div><div class="surface">' + content + '</div></article>';
   view.innerHTML = scenarios() + '<div class="stage">' + frame + peer() + '</div>';
-  if (state.id === 2 && state.save_key_state === "initial") {
+  const replacing = state.dialog === "Replace secret key?";
+  if ((state.id === 2 || replacing) && state.save_key_state === "initial") {
     const delay = state.acknowledge_at - Date.now();
     if (delay > 0) {
-      const button = view.querySelector(".pane button.primary");
+      const button = view.querySelector(replacing ? ".dialog button.primary" : ".pane button.primary");
       button.disabled = true;
       setTimeout(() => { button.disabled = false; }, delay);
     }
@@ -1256,7 +1264,7 @@ view.oninput = (e) => {
     if (join_grant()) render();
   }
   if (k === "draft" || k === "invite") {
-    const b = view.querySelector(".pane button.primary");
+    const b = view.querySelector(replacing ? ".dialog button.primary" : ".pane button.primary");
     if (b) b.disabled = k === "draft" ? !can_create_client() : !join_grant();
   }
   record_visit({ replace: true });
@@ -1349,6 +1357,7 @@ function open_visit(saved) {
       state.id = state.device_edit ? 7 : 6;
       state.dialog = "Replace secret key?";
     }
+    if (state.dialog === "Replace secret key?") start_key_confirmation();
     delete state.replacing;
     if (state.dialog.startsWith("Remove ") && !state.device_edit) state.dialog = "";
     if (!saved.wireframe.other_device_list && state.id === 7 && state.hasDevice && !state.lastAdmin) {

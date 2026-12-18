@@ -58,8 +58,10 @@ Changing the selection produces a separate link. On receipt, show the granted ro
 badges. The recipient still requests access
 and an Admin approves the device. The secret-key recovery path is independent of invites.
 
-The replacement dialog shows the proposed key with a copy icon. Replace key activates it
-and returns to Workspace. Cancel keeps the current key valid. Linked devices keep their access.
+The replacement dialog shows the proposed key with a copy icon. As on screen 02, “I saved my key”
+stays disabled for three seconds. Pressing it changes the button to “Replace key” in the same
+dialog. Only “Replace key” activates the new key and returns to Workspace. Cancel keeps the
+current key valid. Linked devices keep their access and pending invite requests stay pending.
 
 Removing the last Admin requires the saved secret key. If it is unavailable, the Admin can replace it
 from the removal warning. Removing Admin access remains a separate decision.
