@@ -2,6 +2,10 @@
 
 ## fix
 
+- Investigate the intermittent iPhone XCTest animation timeout after returning from Home
+  in Join. Keep the toast deadline and screenshot stability checks. See the
+  [Tahoe gallery log](logs/2026-12-16-02-18-tahoe-gallery.md).
+
 - [Central service availability](docs/central-service.md#availability). Move the service off
   the Mac mini to dedicated remote infrastructure. Target 99.99% availability. With every Mac
   off, verify that the iPhone can open a workspace and continue a conversation.
