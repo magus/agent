@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct AppNavigation: View {
+    @Environment(\.colorScheme) private var color_scheme
     @Environment(ToastPresenter.self) private var toast
     @Environment(\.scenePhase) private var scene_phase
     @AppStorage("selected-workspace-id") private var selected_id = ""
@@ -19,6 +20,10 @@ struct AppNavigation: View {
         let invite: String
     }
 
+    private var sheet_background: Color {
+        color_scheme == .dark ? .black : .white
+    }
+
     var body: some View {
         navigation
             #if AGENT_DEBUG
@@ -33,6 +38,7 @@ struct AppNavigation: View {
                         refresh += 1
                     }
                     .id(entry.id)
+                    .presentationBackground(sheet_background)
                     #if os(iOS)
                     .presentationDragIndicator(.visible)
                     #endif
