@@ -66,10 +66,9 @@
 - [Remote app updates](docs/plans/remote-app-updates/README.md). Update Agent.app on a paired Mac
   without SSH and restore the previous build if the update fails.
 
-- agent meta control
-  expose an API to the model to control the agent app itself
-  combined with chat answer buttons, it could offer buttons to let the model change / open settings pages for the user etc.
-  e.g. "Open computer use permissions" button that is a 'response' the model sees and then opens that specific permissions page for the user
+- [Interactive replies](docs/plans/interactive-replies/README.md). Let Agent offer answer
+  buttons, show visual comparisons and open the right settings from a conversation.
+  Start with one question you can answer on Mac, iPhone or over iMessage.
 
 - imagegen agent ui for inspo
   access via notch, beautiful black window that seemlessly expands out when we move mouse to notch
