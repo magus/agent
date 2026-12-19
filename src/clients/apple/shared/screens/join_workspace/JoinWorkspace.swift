@@ -8,6 +8,7 @@ struct JoinWorkspace: View {
     @Environment(ToastPresenter.self) private var toast
     @State private var input: String
     @State private var using_key = false
+    @State private var key_retry_count = 0
     @State private var preview: Preview = .empty
     @State private var submitting = false
     @FocusState private var editing: Bool
@@ -46,7 +47,7 @@ struct JoinWorkspace: View {
             #endif
         }
         .interactiveDismissDisabled(submitting)
-        .task(id: Lookup(input: input, using_key: using_key, waiting_for_key: waiting_for_key)) {
+        .task(id: Lookup(input: input, using_key: using_key, key_retry_count: key_retry_count)) {
             await look_up()
         }
     }
@@ -64,6 +65,11 @@ struct JoinWorkspace: View {
             }
             if verified_grant == nil {
                 credential_field
+                    #if os(iOS)
+                    // Keyboard dismissal can start fades on the field and spinner
+                    // just before SwiftUI removes both views.
+                    .transition(.identity)
+                    #endif
                     .padding(.vertical, 8)
             } else {
                 Text(using_key ? "This device can join without approval." : "A workspace admin needs to approve your request.")
@@ -71,7 +77,6 @@ struct JoinWorkspace: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, 8)
             }
-            if case .loading = preview { ProgressView() }
             actions
         }
         .padding(24)
@@ -79,47 +84,82 @@ struct JoinWorkspace: View {
 
     private var credential_field: some View {
         let label: LocalizedStringKey = using_key ? "Secret key" : "Invite link"
+        let checking = if case .loading = preview { true } else { false }
+
         return VStack(alignment: .leading, spacing: 8) {
             Text(label)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            Group {
-                if using_key {
-                    SecureField("Paste secret key", text: $input)
-                        #if os(iOS)
-                        .foregroundStyle(editing || input.isEmpty ? Color.primary : Color.clear)
-                        .overlay(alignment: .leading) {
-                            if !editing && !input.isEmpty {
-                                Text(verbatim: String(repeating: "•", count: min(input.count, 32)))
-                                    .lineLimit(1)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .foregroundStyle(.primary)
-                                    .allowsHitTesting(false)
-                                    .accessibilityHidden(true)
-                            }
-                        }
-                        #endif
-                } else {
-                    TextField("Paste invite link", text: $input)
-                        #if os(iOS)
-                        .keyboardType(.URL)
-                        #endif
-                }
+
+            HStack(spacing: 12) {
+                credential_input
+                    .textFieldStyle(.plain)
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    .foregroundStyle(checking ? Color.clear : Color.primary)
+                    .overlay { field_overlay(checking: checking) }
+                    #endif
+                    .focused($editing)
+                    .onSubmit { editing = false }
+                    .accessibilityLabel(Text(label))
+                    .disabled(checking || submitting)
+
+                #if os(macOS)
+                if checking { progress }
+                #endif
             }
-            .textFieldStyle(.plain)
-            .autocorrectionDisabled()
-            #if os(iOS)
-            .textInputAutocapitalization(.never)
-            #endif
-            .focused($editing)
-            .onSubmit { editing = false }
-            .accessibilityLabel(Text(label))
             .padding(.horizontal, 12)
             .frame(minHeight: 48)
             .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
-            .disabled(submitting)
         }
     }
+
+    @ViewBuilder private var credential_input: some View {
+        if using_key {
+            #if os(iOS)
+            JoinKeyInput(input: $input, editing: $editing, retry: { key_retry_count += 1 })
+            #else
+            SecureField("Paste secret key", text: $input)
+            #endif
+        } else {
+            TextField("Paste invite link", text: $input)
+                #if os(iOS)
+                .keyboardType(.URL)
+                #endif
+        }
+    }
+
+    private var progress: some View {
+        ProgressView()
+            .controlSize(.small)
+            .tint(.primary)
+            .transition(.identity)
+    }
+
+    #if os(iOS)
+    // Keep the input's width fixed when the keyboard closes. The preview can
+    // replace it before a resize or fade finishes.
+    @ViewBuilder private func field_overlay(checking: Bool) -> some View {
+        let show_masked_key = using_key && !editing && !input.isEmpty
+
+        if checking || show_masked_key {
+            let value = using_key ? String(repeating: "•", count: min(input.count, 32)) : input
+
+            HStack(spacing: 12) {
+                Text(verbatim: value)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .foregroundStyle(checking ? Color.secondary : Color.primary)
+                    .accessibilityHidden(true)
+
+                if checking { progress }
+            }
+            .transition(.identity)
+            .allowsHitTesting(false)
+        }
+    }
+    #endif
 
     private var title: String {
         guard let grant = verified_grant else { return "Join workspace" }
@@ -180,7 +220,7 @@ struct JoinWorkspace: View {
     }
 
     private var waiting_for_key: Bool {
-        using_key && input.utf8.count != 22
+        using_key && input.utf8.count != JoinCredential.key_byte_count
     }
 
     private var can_join: Bool {
@@ -197,18 +237,17 @@ struct JoinWorkspace: View {
         guard !Task.isCancelled else { return }
         guard let credential else { return }
 
+        editing = false
         preview = .loading
         let reply = await credential.preview()
         guard !Task.isCancelled else { return }
         if let reply {
             if let grant = reply.workspace {
-                editing = false
                 preview = .ready(credential, grant)
             } else {
                 preview = .empty
             }
         } else {
-            editing = false
             preview = .empty
             toast.show("Failed to load workspace", kind: .error)
         }
@@ -233,7 +272,7 @@ struct JoinWorkspace: View {
     private struct Lookup: Equatable {
         let input: String
         let using_key: Bool
-        let waiting_for_key: Bool
+        let key_retry_count: Int
     }
 
     private enum Preview {

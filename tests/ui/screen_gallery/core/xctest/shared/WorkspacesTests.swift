@@ -53,6 +53,10 @@ final class WorkspacesTests: ScreenCapture {
         other.swipeUp()
         XCTAssertTrue(approved.appears(within: 3), app.debugDescription)
         XCTAssertTrue(approved.isSelected)
+
+        // Cover a flick that can end before UIKit reports a move.
+        other.swipeUp(velocity: XCUIGestureVelocity(rawValue: 4_000))
+        XCTAssertTrue(approved.isSelected)
         #endif
         press(other)
         let switched = app.buttons["Quiet Lake, switch workspace"]

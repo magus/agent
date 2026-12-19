@@ -125,12 +125,43 @@ struct Workspaces: View {
 private struct WorkspaceTap: UIGestureRecognizerRepresentable {
     let select: () -> Void
 
-    func makeUIGestureRecognizer(context: Context) -> UITapGestureRecognizer {
-        UITapGestureRecognizer()
+    func makeUIGestureRecognizer(context: Context) -> Recognizer {
+        Recognizer()
     }
 
-    func handleUIGestureRecognizerAction(_ recognizer: UITapGestureRecognizer, context: Context) {
+    func handleUIGestureRecognizerAction(_ recognizer: Recognizer, context: Context) {
         select()
+    }
+
+    final class Recognizer: UITapGestureRecognizer {
+        private static let drag_distance = DragGesture().minimumDistance
+        private var origin = CGPoint.zero
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            super.touchesBegan(touches, with: event)
+
+            // The row can move under the finger as the list scrolls.
+            if let touch = touches.first { origin = touch.location(in: nil) }
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+            super.touchesMoved(touches, with: event)
+            reject_drag(touches)
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+            // A quick swipe can cover most of its distance on the last event.
+            reject_drag(touches)
+            super.touchesEnded(touches, with: event)
+        }
+
+        private func reject_drag(_ touches: Set<UITouch>) {
+            guard state == .possible, let touch = touches.first else { return }
+
+            let point = touch.location(in: nil)
+            let distance = hypot(point.x - origin.x, point.y - origin.y)
+            if distance >= Self.drag_distance { state = .failed }
+        }
     }
 }
 #endif

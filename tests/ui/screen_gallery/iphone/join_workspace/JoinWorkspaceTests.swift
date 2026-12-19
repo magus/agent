@@ -1,3 +1,5 @@
+import UIKit
+import UniformTypeIdentifiers
 import XCTest
 
 @MainActor
@@ -28,13 +30,16 @@ final class JoinWorkspaceTests: ScreenCapture {
         app.open(try XCTUnwrap(URL(string: prefix + "2")))
         let lookup_failure = app.buttons["Failed to load workspace"]
         XCTAssertTrue(lookup_failure.appears(within: 5))
-        XCTAssertFalse(app.buttons["Retry"].exists)
-        XCTAssertFalse(request.isEnabled)
+
+        // The toast enters the accessibility tree while it is sliding in.
+        try save("agent/join_workspace", "unavailable")
         let toast_y = lookup_failure.frame.midY
         XCTAssertLessThan(toast_y, app.frame.height * 0.15)
-        try save("agent/join_workspace", "unavailable")
+        XCTAssertFalse(app.buttons["Retry"].exists)
+        XCTAssertFalse(request.isEnabled)
         lookup_failure.tap()
         XCTAssertTrue(lookup_failure.disappears(within: 2))
+        XCTAssertTrue(field.isEnabled)
 
         app.open(try XCTUnwrap(URL(string: prefix + "2")))
         XCTAssertTrue(app.staticTexts["Tool"].appears(within: 5))
@@ -63,8 +68,8 @@ final class JoinWorkspaceTests: ScreenCapture {
         request.tap()
         let failed = app.buttons["Failed to request access"]
         XCTAssertTrue(failed.appears(within: 5))
-        XCTAssertEqual(failed.frame.midY, toast_y, accuracy: 2)
         try save("agent/join_workspace", "failed")
+        XCTAssertEqual(failed.frame.midY, toast_y, accuracy: 2)
         failed.tap()
         request.tap()
         let cancel = app.buttons["Cancel request for Studio"]
@@ -89,17 +94,40 @@ final class JoinWorkspaceTests: ScreenCapture {
         app.buttons["Use an invite"].tap()
         app.buttons["Use a secret key"].tap()
         key.tap()
-        key.typeText("JoinGalleryFixtureOnly")
+        let secret = "JoinGalleryFixtureOnly"
+        key.typeText(secret)
         XCTAssertTrue(lookup_failure.appears(within: 5))
         XCTAssertTrue(app.keyboards.firstMatch.disappears(within: 2))
         let sheet_settled = NSPredicate { _, _ in abs(key.frame.minY - resting_key_y) <= 2 }
         let settled = XCTNSPredicateExpectation(predicate: sheet_settled, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 2), .completed)
         try save("agent/join_workspace", "key_unavailable")
-        app.buttons["Use an invite"].tap()
-        app.buttons["Use a secret key"].tap()
-        key.tap()
-        key.typeText("JoinGalleryFixtureOnly")
+
+        lookup_failure.tap()
+        XCTAssertTrue(lookup_failure.disappears(within: 2))
+        XCTAssertTrue(key.isEnabled)
+
+        let end = key.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5))
+        end.tap()
+        key.typeText(XCUIKeyboardKey.delete.rawValue)
+
+        // XCTest can return from Delete before the masked value updates.
+        let one_deleted = NSPredicate { _, _ in
+            (key.value as? String)?.count == secret.count - 1
+        }
+        let edited = XCTNSPredicateExpectation(predicate: one_deleted, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [edited], timeout: 2), .completed)
+
+        // Finish an unknown key, then replace it with one paste.
+        key.typeText("x")
+        XCTAssertTrue(app.keyboards.firstMatch.disappears(within: 2))
+        XCTAssertTrue(key.isEnabled || key.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertEqual((key.value as? String)?.count, secret.count)
+
+        UIPasteboard.general.setItems([[UTType.plainText.identifier: secret]], options: [.localOnly: true])
+        end.tap()
+        key.typeKey("v", modifierFlags: .command)
+
         let link = app.buttons["Link device"]
         XCTAssertTrue(link.appears(within: 5))
         XCTAssertTrue(link.isEnabled || link.wait(for: \.isEnabled, toEqual: true, timeout: 5))
@@ -113,9 +141,9 @@ final class JoinWorkspaceTests: ScreenCapture {
         link.tap()
         let link_failure = app.buttons["Failed to link device"]
         XCTAssertTrue(link_failure.appears(within: 5))
-        XCTAssertEqual(link_failure.frame.midY, toast_y, accuracy: 2)
         XCTAssertTrue(link.isEnabled)
         try save("agent/join_workspace", "key_failed")
+        XCTAssertEqual(link_failure.frame.midY, toast_y, accuracy: 2)
 
         link_failure.tap()
         link.tap()
@@ -142,8 +170,13 @@ final class JoinWorkspaceTests: ScreenCapture {
 
         // Let SpringBoard finish the transition before reactivating the app.
         XCTAssertTrue(app.wait(for: .runningBackgroundSuspended, timeout: 5))
+
+        // activate() can block on animations before the foreground wait starts.
+        let resume = ContinuousClock.now
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
+        let elapsed = resume.duration(to: .now)
+        XCTAssertLessThan(elapsed, .seconds(5), "XCTest stalled returning to the \(state) preview")
 
         // The app reaches the foreground before the sheet finishes zooming in.
         // Capture as soon as it settles. The edge changes when the Home indicator fades.

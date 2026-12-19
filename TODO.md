@@ -2,15 +2,6 @@
 
 ## fix
 
-- Fix intermittent workspace switching on iPhone. Dismiss Add workspace by dragging the
-  grabber down, then swipe up on Quiet Lake in the short list. The picker sometimes closes
-  and selects Quiet Lake. It should stay open with Amber Grove selected. Check whether this
-  also happens by hand. See the [Workspaces log](logs/2026-12-17-12-39-workspaces.md#follow-ups).
-
-- Investigate the intermittent iPhone XCTest animation timeout after returning from Home
-  in Join. Keep the toast deadline and screenshot stability checks. See the
-  [Tahoe gallery log](logs/2026-12-16-02-18-tahoe-gallery.md).
-
 - [Central service availability](docs/central-service.md#availability). Move the service off
   the Mac mini to dedicated remote infrastructure. Target 99.99% availability. With every Mac
   off, verify that the iPhone can open a workspace and continue a conversation.

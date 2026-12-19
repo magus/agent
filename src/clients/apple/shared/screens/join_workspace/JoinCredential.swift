@@ -5,6 +5,8 @@ enum JoinCredential: Equatable {
     case invite(String)
     case key(String)
 
+    static let key_byte_count = 22
+
     static func invite_id(_ url: URL) -> String? {
         guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
               parts.scheme?.lowercased() == "agent",

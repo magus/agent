@@ -25,6 +25,7 @@ final class JoinWorkspaceTests: ScreenCapture {
         let lookup_failure = app.buttons["Failed to load workspace"]
         XCTAssertTrue(lookup_failure.appears(within: 5))
         try save("agent/join_workspace", "unavailable")
+        XCTAssertTrue(field.isEnabled)
 
         try await open_link(tool)
         XCTAssertTrue(app.staticTexts["Tool"].appears(within: 5))
@@ -67,6 +68,7 @@ final class JoinWorkspaceTests: ScreenCapture {
         key.typeText("FixtureOnly")
         XCTAssertTrue(lookup_failure.appears(within: 5))
         try save("agent/join_workspace", "key_unavailable")
+        XCTAssertTrue(key.isEnabled)
         lookup_failure.short_click()
 
         app.buttons["Use an invite"].short_click()
