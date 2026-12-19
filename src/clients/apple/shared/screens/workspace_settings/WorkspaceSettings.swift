@@ -58,7 +58,7 @@ struct WorkspaceSettings: View {
                     replaced: { dismiss() }
                 )
             } else {
-                Text("Workspace settings")
+                Text("Settings")
                     .font(.title2.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
 

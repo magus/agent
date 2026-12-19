@@ -16,6 +16,8 @@ final class WorkspaceSettingsTests: ScreenCapture {
         press(settings)
         let edit = app.buttons["Edit workspace name"]
         XCTAssertTrue(edit.appears(within: 5))
+        let title = app.staticTexts["Settings"]
+        XCTAssertTrue(title.exists)
         try save(screen, "initial")
 
         // The service rejects the first rename. Saving unchanged must leave that failure unused.
@@ -39,7 +41,7 @@ final class WorkspaceSettingsTests: ScreenCapture {
         XCTAssertFalse(submit.isEnabled)
         field.typeText("Quiet Lake")
         #if os(iOS)
-        app.staticTexts["Workspace settings"].tap()
+        title.tap()
         XCTAssertTrue(app.keyboards.firstMatch.disappears(within: 3))
         XCTAssertTrue(submit.isEnabled)
         #endif
