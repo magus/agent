@@ -14,6 +14,10 @@ struct AppNavigation: View {
     @State private var direct_join: JoinRequest?
     @State private var create_after_dismissal = false
 
+    #if os(macOS)
+    @State private var showing_mac_settings = false
+    #endif
+
     @State private var pending: Welcome.Action?
     @State private var greeted = false
     @State private var refresh = 0
@@ -46,6 +50,11 @@ struct AppNavigation: View {
                     .presentationDragIndicator(.visible)
             }
             #else
+            .focusedSceneValue(\.showing_mac_settings, mac_settings)
+            .sheet(isPresented: $showing_mac_settings) {
+                MacSettings()
+                    .presentationBackground(sheet_background)
+            }
             .sheet(isPresented: $showing_picker, onDismiss: picker_dismissed) {
                 if let request = nested_join {
                     join_workspace(request, from_add: true)
@@ -95,10 +104,20 @@ struct AppNavigation: View {
                 create_after_dismissal = false
                 draft = nil
                 settings_id = nil
+                #if os(macOS)
+                showing_mac_settings = false
+                #endif
                 close_picker()
                 direct_join = JoinRequest(invite: url.absoluteString)
             }
     }
+
+    #if os(macOS)
+    private var mac_settings: Binding<Bool>? {
+        guard !showing_picker, settings_id == nil, direct_join == nil else { return nil }
+        return $showing_mac_settings
+    }
+    #endif
 
     private var settings_workspace: Binding<WorkspaceMembership?> {
         Binding(get: {

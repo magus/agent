@@ -31,7 +31,7 @@ are described in its row. The names are working titles.
 | 5   | Workspaces         | Approved | List memberships and pending requests. An approved request becomes a normal entry. Select → 4. The toolbar + opens Add workspace as an iPhone sheet or Mac dialog. Create → 2. Join → 3. Opens as a sheet when a workspace is active. |
 | 6   | Workspace settings | Approved | Edit the name inline. Replace the secret key → 4. Close → 4.                                                                                                                                                                          |
 | 7   | Devices            | TODO     | Review incoming requests first. Below, edit device names and access in place. Invite → 3 on the recipient.                                                                                                                            |
-| 8   | Settings           | TODO     | Open from the Mac menu bar via Agent → Settings. Close to return to the previous view. Includes Open at login and Computer Use permissions.                                                                                           |
+| 8   | Settings           | Approved | Open from the Mac menu bar via Agent → Settings. Close to return to the previous view. Includes Open at login and Computer Use permissions.                                                                                           |
 | 9   | Clients            | TODO     | List clients and their pairing status or last seen time. New → 10. Select → 11.                                                                                                                                                       |
 | 10  | New client         | TODO     | Name the client. Select any devices it can use, or leave the selection empty. Create → 11.                                                                                                                                            |
 | 11  | Client details     | TODO     | Sheet over Clients. Copy the command or review pairing. Confirm deletion only for a paired CLI. Close or delete → 9.                                                                                                                  |
@@ -69,6 +69,12 @@ current key valid. Linked devices keep their access and pending invite requests 
 
 Removing the last Admin requires the saved secret key. If it is unavailable, the Admin can replace it
 from the removal warning. Removing Admin access remains a separate decision.
+
+**Mac app settings.** Choose **Agent → Settings…** or press Command-comma to open the
+**Settings** sheet over the current screen. **Open at login** starts Agent when you log in to
+this Mac. Under **Computer Use**, select **Accessibility** or **Screen Recording** to open
+that permission in System Settings. Agent checks both permissions again when you return.
+Close the sheet with ×, Escape, or a click outside it. Your previous screen stays in place.
 
 The diagram uses the same numbers and names. A fresh install starts at 1, an invite at 3,
 and a returning member at 4. Arrows show forward choices and switches. The table includes exits.

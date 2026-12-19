@@ -88,7 +88,12 @@ const WORKSPACE_SETTINGS: &[Column] = &[
     ],
 ];
 
-pub(super) const MAC_ONLY: &[&str] = &[];
+pub(super) const MAC_ONLY: &[&str] = &["settings"];
+
+const SETTINGS: &[Column] = &[
+    &[("agent/settings/initial", "Open at login off", "")],
+    &[("agent/settings/open_at_login", "Open at login on", "")],
+];
 
 const TOAST: Column = &[
     ("agent/toast/styles", "Styles", ""),
@@ -102,6 +107,7 @@ pub(super) const SECTIONS: &[(&str, &[Flow])] = &[
             ("welcome", "Welcome", &[WELCOME]),
             ("secret_key", "Secret key", &[SECRET_KEY]),
             ("join_workspace", "Join workspace", JOIN_WORKSPACE),
+            ("settings", "Settings", SETTINGS),
             ("toast", "Toast", &[TOAST]),
         ],
     ),

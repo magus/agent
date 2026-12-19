@@ -9,15 +9,17 @@ For the signed native app containing this helper, see
 [native builds](../../packaging/apple/README.md). Run the service through that app so it uses
 Agent's permission identity.
 
-Agent's desktop permission window shows permission status and a capture preview. Remaining checks
-are in the [desktop permission plan](../../docs/plans/desktop-permissions/README.md).
+**Agent → Settings… → Computer Use** shows this Mac's Accessibility and Screen Recording
+permissions. Select a row to open its pane in System Settings. If Agent is missing,
+use the add button to choose Agent.app. Follow any macOS instructions to quit and reopen Agent.
 
 ## Install and run
 
 Build and launch Agent.app using the [native build instructions](../../packaging/apple/README.md).
 The app starts this helper in the logged-in graphical session.
-Grant Accessibility and Screen & System Audio Recording to Agent. After reboot, login is still required to create
-that desktop. Launch at login is not implemented yet.
+Grant Accessibility and Screen & System Audio Recording to Agent. Turn on **Open at login**
+in **Agent → Settings…** to start the app automatically when you log in. After a reboot, you still
+need to log in to start the graphical session.
 
 The runtime directory is `~/Library/Application Support/Agent/`, with mode 0700;
 `agent.sock` is mode 0600. The Swift helper has no TCP listener. Agent's Rust device service can expose
@@ -30,9 +32,7 @@ even after a crash or forced quit, and the next launch stops any leftover helper
 bundle whose app is gone. The central
 Rust service runs independently and continues when the desktop app quits.
 
-Closing the setup window leaves the service running. Reopen it through
-**Agent → Desktop Permissions…**. Reopening Agent or choosing **Window → Agent** shows the chat window.
-**Quit Agent** stops both processes.
+Closing Settings leaves the desktop helper running. **Quit Agent** stops the app and its helper.
 
 Actions run whether the Mac is locked or unlocked. Each result reports `locked` from the session lock
 flag and `IOConsoleLocked`. The service never unlocks the Mac. While unlocked, input moves the user's

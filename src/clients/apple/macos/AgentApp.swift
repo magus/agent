@@ -15,5 +15,6 @@ struct AgentApp: App {
         .windowStyle(.hiddenTitleBar)
         .windowBackgroundDragBehavior(.disabled)
         .defaultSize(width: 960, height: 720)
+        .commands { MacSettingsCommand() }
     }
 }

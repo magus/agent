@@ -6,6 +6,7 @@ fn every_scenario_runs_once_across_nonempty_groups() {
     let cases = scenario_list::selected("iphone").unwrap();
     let registered: BTreeSet<_> = cases.iter().map(|scenario| scenario.name).collect();
     assert_eq!(registered.len(), cases.len());
+    assert!(!registered.contains("settings"));
 
     for count in 1..=cases.len() + 1 {
         let group_list = schedule(cases.clone(), count);

@@ -56,3 +56,11 @@ fn valid_capture_does_not_hide_wrong_platform() -> io::Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn settings_requires_only_a_mac_capture() {
+    let settings = "agent/settings/initial";
+    assert!(capture_paths("macos").any(|path| path == settings));
+    assert!(!capture_paths("iphone").any(|path| path == settings));
+    assert!(capture_paths("iphone").any(|path| path == "agent/workspace_settings/initial"));
+}

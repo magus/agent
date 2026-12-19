@@ -460,10 +460,10 @@ private func screen_is_locked() -> Bool {
 
 private func require_permissions() throws {
     guard AXIsProcessTrusted() else {
-        throw control_error("Accessibility is unavailable. Open Agent setup to check permissions.")
+        throw control_error("Accessibility is unavailable. Open Agent → Settings… → Computer Use.")
     }
     guard CGPreflightScreenCaptureAccess() else {
-        throw control_error("Screen Recording is unavailable. Open Agent setup to check permissions.")
+        throw control_error("Screen Recording is unavailable. Open Agent → Settings… → Computer Use.")
     }
 }
 

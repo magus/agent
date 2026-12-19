@@ -32,7 +32,7 @@ fn status(accessibility: bool, screen_recording: bool) -> Result<(), String> {
     let missing = missing.join(" and ");
     Err(format!(
         "Computer use is off because Agent lacks the {missing} {noun} on this Mac. \
-         Open Agent → Desktop Permissions… (or System Settings → Privacy & Security → {missing}), \
+         Open Agent → Settings… → Computer Use (or System Settings → Privacy & Security → {missing}), \
          turn on Agent, then quit and reopen Agent."
     ))
 }
@@ -88,6 +88,7 @@ mod tests {
         assert_eq!(status(true, true), Ok(()));
         let accessibility = status(false, true).unwrap_err();
         assert!(accessibility.contains("lacks the Accessibility permission"));
+        assert!(accessibility.contains("Agent → Settings… → Computer Use"));
         assert!(accessibility.contains("Privacy & Security → Accessibility"));
         let both = status(false, false).unwrap_err();
         assert!(both.contains("Accessibility and Screen & System Audio Recording permissions"));

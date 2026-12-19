@@ -21,6 +21,7 @@ pub(super) const ALL: &[Scenario] = &[
     scenario!(workspaces),
     scenario!(workspace_settings),
     scenario!(toast),
+    scenario!(settings),
 ];
 
 pub(super) fn selected(platform: &str) -> io::Result<Vec<&'static Scenario>> {
