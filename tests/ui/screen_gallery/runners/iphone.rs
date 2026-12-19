@@ -14,7 +14,7 @@ fn workspace_entry() -> io::Result<()> {
 }
 
 fn capture(path: &Path) -> io::Result<()> {
-    let group_list = schedule(scenario_list::selected()?, Simulator::count());
+    let group_list = schedule(scenario_list::selected(PLATFORM)?, Simulator::count());
 
     thread::scope(|scope| {
         let mut worker_list = Vec::new();
@@ -59,16 +59,15 @@ fn wait_for_first_capture(simulator: &Simulator, worker: &ScopedJoinHandle<'_, i
 }
 
 pub(super) fn schedule(
-    scenario_list: &[runner::Scenario],
+    mut pending: Vec<&runner::Scenario>,
     simulator_count: usize,
 ) -> Vec<Vec<&runner::Scenario>> {
-    let count = simulator_count.min(scenario_list.len());
+    let count = simulator_count.min(pending.len());
     if count == 1 {
-        return vec![scenario_list.iter().collect()];
+        return vec![pending];
     }
 
     // Assign the longest remaining scenario to the least busy simulator.
-    let mut pending: Vec<_> = scenario_list.iter().collect();
     pending.sort_by_key(|scenario| Reverse(scenario.estimated_seconds.iphone));
 
     let mut group_list = vec![Vec::new(); count];

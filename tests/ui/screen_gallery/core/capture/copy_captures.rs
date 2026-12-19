@@ -23,17 +23,17 @@ pub(super) fn copy_captures(
         )));
     }
 
-    let expected = format!("{platform}.png");
-    check_registration(&captures, &captures, &expected)
+    check_registration(&captures, &captures, platform)
 }
 
 // Check only files from XCTest. The report folder also holds references and diffs.
-fn check_registration(root: &Path, directory: &Path, expected: &str) -> io::Result<()> {
+fn check_registration(root: &Path, directory: &Path, platform: &str) -> io::Result<()> {
+    let expected = format!("{platform}.png");
     for entry in fs::read_dir(directory)? {
         let entry = entry?;
         let path = entry.path();
         if entry.file_type()?.is_dir() {
-            check_registration(root, &path, expected)?;
+            check_registration(root, &path, platform)?;
             continue;
         }
         if path.extension().is_none_or(|ext| ext != "png") {
@@ -42,7 +42,7 @@ fn check_registration(root: &Path, directory: &Path, expected: &str) -> io::Resu
 
         let relative = path.strip_prefix(root).unwrap();
         let state = relative.parent().unwrap();
-        let registered = capture_paths().any(|registered| state == Path::new(registered));
+        let registered = capture_paths(platform).any(|registered| state == Path::new(registered));
         if !registered {
             return Err(io::Error::other(format!(
                 "Unregistered gallery capture: {}. Correct the save call or add {} to \
@@ -52,7 +52,7 @@ fn check_registration(root: &Path, directory: &Path, expected: &str) -> io::Resu
             )));
         }
 
-        if entry.file_name() != expected {
+        if entry.file_name() != expected.as_str() {
             return Err(io::Error::other(format!(
                 "Unexpected gallery image: {}. Expected {expected}.",
                 relative.display()

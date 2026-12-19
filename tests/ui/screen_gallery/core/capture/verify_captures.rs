@@ -20,7 +20,7 @@ pub(super) fn verify_captures(
 }
 
 fn clear_previous_captures(directory: &Path, platform: &str) -> io::Result<()> {
-    for path in capture_paths() {
+    for path in capture_paths(platform) {
         let state_dir = directory.join(path);
         for suffix in ["png", "key.json"] {
             let previous = state_dir.join(format!("{platform}.{suffix}"));
@@ -37,7 +37,7 @@ fn clear_previous_captures(directory: &Path, platform: &str) -> io::Result<()> {
 fn compare_captures(directory: &Path, platform: &str, focused: bool) -> io::Result<()> {
     let filename = format!("{platform}.png");
     let (captured, missing): (Vec<_>, Vec<_>) =
-        capture_paths().partition(|path| directory.join(path).join(&filename).is_file());
+        capture_paths(platform).partition(|path| directory.join(path).join(&filename).is_file());
 
     let mut result = check_coverage(&captured, &missing, platform, focused);
     for path in captured {

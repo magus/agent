@@ -130,7 +130,8 @@ capture there. For example, Create workspace captures `workspace_role_admin` on 
 - Use `appears(within:)` and `disappears(within:)` from `core/xctest/shared/` to check an element
   immediately and wait only if needed. Keep assertions and the screenshot stability checks.
 - Add a new visible state to its screen’s column in `core/capture/sections.rs`. That entry sets its
-  position and label in the gallery and requires a capture from each platform.
+  position and label in the gallery and requires a capture from each platform. For Mac-only
+  screens, add the scenario name to `MAC_ONLY` in that file. Use the same name for the flow.
   For another product, add its own entry in `SECTIONS`. The folder name alone adds no group.
 
 Both platforms write `agent/<screen>/<state>/<platform>.png`. Each simulator writes its own

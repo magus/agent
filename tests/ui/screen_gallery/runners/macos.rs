@@ -34,7 +34,7 @@ fn run_tests() -> io::Result<()> {
         device: &Vm { home: &home.0 },
     };
 
-    runner::run(&context, scenario_list::selected()?)
+    runner::run(&context, scenario_list::selected(PLATFORM)?)
 }
 
 struct Vm<'a> {

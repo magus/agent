@@ -1,14 +1,15 @@
-use super::{EstimatedSeconds, iphone::schedule, runner::Scenario, scenario_list::ALL};
+use super::{EstimatedSeconds, iphone::schedule, runner::Scenario, scenario_list};
 use std::collections::BTreeSet;
 
 #[test]
 fn every_scenario_runs_once_across_nonempty_groups() {
-    let registered: BTreeSet<_> = ALL.iter().map(|scenario| scenario.name).collect();
-    assert_eq!(registered.len(), ALL.len());
+    let cases = scenario_list::selected("iphone").unwrap();
+    let registered: BTreeSet<_> = cases.iter().map(|scenario| scenario.name).collect();
+    assert_eq!(registered.len(), cases.len());
 
-    for count in 1..=ALL.len() + 1 {
-        let group_list = schedule(ALL, count);
-        assert_eq!(group_list.len(), count.min(ALL.len()));
+    for count in 1..=cases.len() + 1 {
+        let group_list = schedule(cases.clone(), count);
+        assert_eq!(group_list.len(), count.min(cases.len()));
 
         let mut remaining = registered.clone();
         for group in group_list {
@@ -23,8 +24,9 @@ fn every_scenario_runs_once_across_nonempty_groups() {
 
 #[test]
 fn a_single_simulator_keeps_registration_order() {
-    let group_list = schedule(ALL, 1);
-    for (scheduled, registered) in group_list[0].iter().zip(ALL) {
+    let cases = scenario_list::selected("iphone").unwrap();
+    let group_list = schedule(cases.clone(), 1);
+    for (scheduled, registered) in group_list[0].iter().zip(cases) {
         assert_eq!(scheduled.name, registered.name);
     }
 }
@@ -37,7 +39,7 @@ fn the_longest_scenario_balances_three_shorter_scenarios() {
         run: |_| unreachable!(),
     });
 
-    let group_list = schedule(&scenario_list, 2);
+    let group_list = schedule(scenario_list.iter().collect(), 2);
     assert_eq!(group_list[0].len(), 1);
     assert_eq!(group_list[0][0].name, "d");
     assert_eq!(group_list[1].len(), 3);
@@ -46,8 +48,8 @@ fn the_longest_scenario_balances_three_shorter_scenarios() {
 
 #[test]
 fn a_focused_scenario_uses_one_simulator() {
-    for scenario in ALL {
-        let group_list = schedule(std::slice::from_ref(scenario), 2);
+    for scenario in scenario_list::selected("iphone").unwrap() {
+        let group_list = schedule(vec![scenario], 2);
         assert_eq!(group_list.len(), 1);
         assert_eq!(group_list[0].len(), 1);
         assert_eq!(group_list[0][0].name, scenario.name);

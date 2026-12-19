@@ -5,7 +5,7 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use super::sections::SECTIONS;
+use super::sections::{MAC_ONLY, SECTIONS};
 
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -78,6 +78,7 @@ pub(super) fn record(
     );
     let report = serde_json::json!({
         "sections": SECTIONS,
+        "mac_only": MAC_ONLY,
         "captures": *captures,
         "source_fingerprint": std::env::var("AGENT_GALLERY_SOURCE_FINGERPRINT").ok(),
     });

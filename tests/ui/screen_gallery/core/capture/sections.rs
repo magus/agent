@@ -88,6 +88,8 @@ const WORKSPACE_SETTINGS: &[Column] = &[
     ],
 ];
 
+pub(super) const MAC_ONLY: &[&str] = &[];
+
 const TOAST: Column = &[
     ("agent/toast/styles", "Styles", ""),
     ("agent/toast/widths", "Message widths", ""),
@@ -117,10 +119,12 @@ pub(super) const SECTIONS: &[(&str, &[Flow])] = &[
     ),
 ];
 
-pub(super) fn capture_paths() -> impl Iterator<Item = &'static str> {
+pub(super) fn capture_paths(platform: &str) -> impl Iterator<Item = &'static str> {
+    let mac = platform == "macos";
     SECTIONS
         .iter()
         .flat_map(|(_, flows)| flows.iter())
+        .filter(move |(name, _, _)| mac || !MAC_ONLY.contains(name))
         .flat_map(|(_, _, columns)| columns.iter())
         .flat_map(|column| column.iter())
         .map(|(path, _, _)| *path)

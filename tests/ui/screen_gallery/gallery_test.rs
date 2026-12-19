@@ -1,8 +1,29 @@
+use super::sections::{MAC_ONLY, SECTIONS, capture_paths};
 use super::temp_dir::TempDir;
+use std::collections::BTreeSet;
 use std::fs;
 use std::io;
 use std::path::Path;
 use std::process::Command;
+
+#[test]
+fn every_screen_requires_captures_on_its_supported_platforms() {
+    let mac_path_set = capture_paths("macos").collect::<BTreeSet<_>>();
+    let iphone_path_set = capture_paths("iphone").collect::<BTreeSet<_>>();
+
+    for (_, flow_list) in SECTIONS {
+        for (name, _, column_list) in *flow_list {
+            let requires_iphone = !MAC_ONLY.contains(name);
+            for (path, _, _) in column_list.iter().copied().flatten() {
+                assert!(
+                    mac_path_set.contains(path),
+                    "Missing Mac capture for {path}"
+                );
+                assert_eq!(iphone_path_set.contains(path), requires_iphone, "{path}");
+            }
+        }
+    }
+}
 
 #[test]
 fn check_rejects_uncommitted_changes() -> io::Result<()> {

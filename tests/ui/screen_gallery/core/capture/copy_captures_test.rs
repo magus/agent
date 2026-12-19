@@ -26,10 +26,10 @@ fn registered_state_rejects_extra_images() -> io::Result<()> {
     fs::create_dir_all(&state)?;
     fs::write(state.join("macos.png"), [])?;
     fs::write(state.join("macos.key.json"), [])?;
-    check_registration(&root.0, &root.0, "macos.png")?;
+    check_registration(&root.0, &root.0, "macos")?;
 
     fs::write(state.join("extra.png"), [])?;
-    let error = check_registration(&root.0, &root.0, "macos.png").unwrap_err();
+    let error = check_registration(&root.0, &root.0, "macos").unwrap_err();
     assert!(
         error
             .to_string()

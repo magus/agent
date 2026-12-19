@@ -1,3 +1,4 @@
+use super::super::sections::MAC_ONLY;
 use super::runner::{Scenario, focused_scenario};
 use super::scenarios::*;
 use std::io;
@@ -22,13 +23,16 @@ pub(super) const ALL: &[Scenario] = &[
     scenario!(toast),
 ];
 
-pub(super) fn selected() -> io::Result<&'static [Scenario]> {
-    let Some(name) = focused_scenario() else {
-        return Ok(ALL);
-    };
+pub(super) fn selected(platform: &str) -> io::Result<Vec<&'static Scenario>> {
+    let supported = |name: &str| platform == "macos" || !MAC_ONLY.contains(&name);
+    if let Some(name) = focused_scenario() {
+        if !supported(&name) {
+            return Err(io::Error::other(format!("{name} is available only on Mac")));
+        }
+        return Ok(vec![scenario_named(&name)?]);
+    }
 
-    let scenario = scenario_named(&name)?;
-    Ok(std::slice::from_ref(scenario))
+    Ok(ALL.iter().filter(|case| supported(case.name)).collect())
 }
 
 pub(in super::super) fn scenario_named(name: &str) -> io::Result<&'static Scenario> {
