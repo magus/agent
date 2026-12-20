@@ -2,6 +2,10 @@
 
 ## fix
 
+- Run the full test suite on another Mac by default so it doesn’t slow down the MacBook.
+  Compare hosted macOS runners with the Mac mini and choose a low-cost, reliable option.
+  Keep quick, one-off tests easy to run locally.
+
 - [Central service availability](docs/central-service.md#availability). Move the service off
   the Mac mini to dedicated remote infrastructure. Target 99.99% availability. With every Mac
   off, verify that the iPhone can open a workspace and continue a conversation.
