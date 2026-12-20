@@ -20,8 +20,7 @@ loopback endpoints and checks each destination independently.
 
 Use Agent's existing paired TLS device connection (`RemoteRequest` in
 `src/agent/devices/device_service/remote_request.rs`). The copy request uses the same listener,
-certificates, and directional grants. [Remote app updates](../remote-app-updates/README.md)
-can use it to copy a new build to a paired Mac before installation.
+certificates, and directional grants.
 
 ### API
 

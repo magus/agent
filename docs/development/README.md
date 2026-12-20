@@ -25,6 +25,8 @@ after its tests pass. Add `--debug` to the installer to include the
    open .build/native/macos/development/Agent.app
    ```
 
+[Deploy to another Mac](../../packaging/macos/README.md#deploy-to-another-mac)
+
 ## iPhone
 
 ### simulator

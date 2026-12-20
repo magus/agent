@@ -36,7 +36,7 @@ use it. If you asked for the idle Mac, check which one is idle.
   Leave permission changes to the user in System Settings.
 - **Change.** Agent could propose turning on **Open at login**. The app should show the
   device, current value and proposed change. Let the user confirm, then read back the
-  result. For an [app update][updates], tie approval to the exact Mac and build.
+  result.
 
 Give the model a small set of named app actions. The app supplies their labels, checks
 access and reports what happened. A button created as an answer can only send a reply.
@@ -124,7 +124,6 @@ text version and the same service checks.
   Reopening history must never repeat an action.
 
 [clients]: ../workspace-clients/README.md
-[updates]: ../remote-app-updates/README.md
 [previous]: ../../../logs/2026-11-26-06-26-model-answer-buttons.md
 [reset]: ../../../logs/2026-12-05-19-56-bare-shell.md
 [buttons]: ../../../src/agent/service/chat/answer_buttons.rs

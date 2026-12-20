@@ -56,6 +56,12 @@ tests/run.sh mac join_workspace
 tests/run.sh iphone secret_key
 ```
 
+### Remote app updates
+
+Run `cargo test -p deploy` for the host checks. Run `tests/run.sh mac-update` for the
+[rollback tests](../../packaging/macos/deploy_test.rs) in a disposable Mac VM. The VM
+runs the receiving command locally, so it needs no Tailscale account.
+
 ## Lint
 
 ```sh

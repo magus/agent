@@ -33,6 +33,9 @@ def main():
     )
     parser.add_argument("--debug", action="store_true", help="Include the debug overlay.")
     parser.add_argument(
+        "--copy-to", type=pathlib.Path, help="Copy the signed app to a new path under the build lock.",
+    )
+    parser.add_argument(
         "--distribution", action="store_true", help="Build the Mac app for distribution.",
     )
     parser.add_argument(
@@ -49,6 +52,8 @@ def main():
         distribution=args.distribution,
         notarize=args.notarize,
     ) as app:
+        if args.copy_to:
+            app = shutil.copytree(app, args.copy_to, symlinks=True)
         print(app, flush=True)
 
 

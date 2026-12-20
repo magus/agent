@@ -32,8 +32,8 @@ fi
 export AGENT_GALLERY_SCENARIO=${2:-}
 case "$mode" in
     1|4) count=$mode ;;
-    mac|iphone|gallery|prepare) count=1 ;;
-    *) echo "Usage: tests/run.sh [1|4|mac|iphone|gallery|prepare|non-ui]" >&2; exit 2 ;;
+    mac|iphone|gallery|prepare|mac-update) count=1 ;;
+    *) echo "Usage: tests/run.sh [1|4|mac|iphone|gallery|prepare|mac-update|non-ui]" >&2; exit 2 ;;
 esac
 (umask 077 && mkdir -p "$queue")
 if ! /usr/bin/shlock -p $$ -f "$queue/suite.lock"; then
@@ -65,9 +65,9 @@ mkdir -m 700 "$candidate"
 batch=$candidate
 echo "Suite logs: $batch"
 mkdir "$batch/input"
-if [[ $mode == prepare ]]; then
+if [[ $mode == prepare || $mode == mac-update ]]; then
     mkdir "$batch/output"
-    "$vm/host.sh" "$batch/input" "$batch/output" prepare
+    "$vm/host.sh" "$batch/input" "$batch/output" "$mode"
     exit
 fi
 

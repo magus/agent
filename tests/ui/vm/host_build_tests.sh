@@ -52,6 +52,17 @@ build_iphone() {
 }
 
 case "$mode" in
+    mac-update)
+        export CARGO_TARGET_DIR="$PWD/.build/cargo"
+        cargo build --locked -p deploy
+        cp "$CARGO_TARGET_DIR/debug/deploy" "$input/"
+        cargo test --locked -p deploy --no-run --message-format=json > "$input/../build.json"
+        binary=$(jq -er 'select(.profile.test and .executable) | .executable' "$input/../build.json")
+        cp "$binary" "$input/deploy-tests"
+        "$binary"
+        build_app mac-update . build-mac.log
+        exit
+        ;;
     mac) build_mac ;;
     iphone) build_iphone ;;
     gallery|prepare)

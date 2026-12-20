@@ -125,6 +125,10 @@ if [[ $mode == prepare ]]; then
     wait "$vm_pid"
     start_vm
     wait_for_vm vm_prepare.sh
+elif [[ $mode == mac-update ]]; then
+    wait_for_vm deploy-tests
+    # Stop the clone's idle iPhone simulators before advancing its clock.
+    /usr/bin/perl -e 'alarm 60; exec @ARGV' tart exec "$name" /usr/bin/xcrun simctl shutdown all
 else
     wait_for_vm vm.sh
 fi
@@ -138,6 +142,17 @@ if [[ $mode == prepare ]]; then
     vm_pid=""
     tart rename "$name" "$snapshot"
     echo "Prepared $snapshot"
+    exit
+fi
+
+if [[ $mode == mac-update ]]; then
+    test_name=deploy_test::install_and_restore
+    "$input/deploy-tests" --ignored --exact "$test_name" --list | grep -Fx "$test_name: test"
+    # Nine launches can use 270 seconds before counting signing checks and transfers.
+    /usr/bin/perl -e 'alarm 600; exec @ARGV' tart exec "$name" \
+        '/Volumes/My Shared Files/input/deploy-tests' --ignored --exact "$test_name" --nocapture \
+        2>&1 | tee "$output/mac-update.log"
+    grep -q 'test result: ok. 1 passed;' "$output/mac-update.log"
     exit
 fi
 

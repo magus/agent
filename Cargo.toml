@@ -1,3 +1,6 @@
+[workspace]
+members = ["packaging/macos"]
+
 [package]
 name = "agent"
 version = "0.1.0"

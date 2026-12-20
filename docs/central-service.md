@@ -114,10 +114,13 @@ Implementation is tracked in the [delivery log](../logs/2026-11-09-15-37-central
 
 These steps describe the current Mac mini installation while remote hosting is pending.
 
-Install the signed app at a stable path on the service host, then run its installer.
+Install the service from its own copy of the signed CLI so replacing Agent.app leaves
+the running service alone.
 
 ```sh
-~/Applications/Agent.app/Contents/MacOS/agent service install
+mkdir -p ~/Applications/AgentService
+cp -n ~/Applications/Agent.app/Contents/MacOS/agent ~/Applications/AgentService/agent
+~/Applications/AgentService/agent service install
 ```
 
 This installs `~/Library/LaunchAgents/com.iamnoah.agent.service.plist`. The service starts at login,

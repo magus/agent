@@ -1,0 +1,15 @@
+[package]
+name = "deploy"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "deploy"
+path = "deploy.rs"
+
+[dependencies]
+libc = "0.2"
+serde_json = "1"
+sha2 = "0.10"
+uuid = { version = "1", features = ["v4"] }

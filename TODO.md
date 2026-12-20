@@ -54,9 +54,6 @@
 - [Always-on agent](docs/plans/always-on-agent/README.md). Ask Agent over iMessage to recall
   a word saved in the app.
 
-- [Remote app updates](docs/plans/remote-app-updates/README.md). Update Agent.app on a paired Mac
-  without SSH and restore the previous build if the update fails.
-
 - [Interactive replies](docs/plans/interactive-replies/README.md). Let Agent offer answer
   buttons, show visual comparisons and open the right settings from a conversation.
   Start with one question you can answer on Mac, iPhone or over iMessage.
