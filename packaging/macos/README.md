@@ -6,15 +6,17 @@ Run from the repository root on macOS 15+ with Node.js and npm installed.
 
 ```sh
 ./packaging/macos/app.sh
-open dist/Agent.app
+open .build/native/macos/development/Agent.app
 ```
 
 The script runs the shared [native Apple build](../apple/README.md) for Apple silicon with a macOS 15
 deployment target. The build uses `Agent.app.template/Contents/Info.plist`, fills in the Cargo package
 version, and signs the native interface, independent service, and desktop helper.
-The previous `dist/Agent.app` is replaced only after the requested checks pass.
 Use `./packaging/macos/app.sh --debug` to include the debug overlay at that same path.
 Omit the flag to build without it.
+
+Run `./packaging/macos/app.sh --distribution` to build `.build/native/macos/distribution/Agent.app`
+without the signed development marker. This leaves the development app in place.
 
 ## Signing and permissions
 
@@ -34,7 +36,7 @@ See [service commands](../../src/desktop_service/README.md) for runtime requests
 ./packaging/macos/app.sh --notarize
 ```
 
-This submits the app to Apple, staples the approval ticket, and verifies the result.
+This submits the distribution build to Apple, staples the approval ticket and verifies the result.
 Without `--notarize`, the build is signed only. Notarization does not grant desktop permissions.
 
 The default Keychain profile is `apple-notary`. Create it once if needed.

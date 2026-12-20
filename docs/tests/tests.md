@@ -16,11 +16,11 @@ state, or when a change could affect timing or test isolation. For an intentiona
 review the diff first, then run the four checks against the approved reference. The runner stops
 at the first failure.
 
-After all runs pass, the installer checks build inputs again, reuses current signed builds,
-and installs Agent in `dist/Agent.app` and on **Agent Manual**. It checks both signatures and
-running executables. The suite also compares the SHA-256 of the MacBook executable with the
-copy in each VM. A failed install or verification fails the command. Updates preserve workspace
-data.
+After all runs pass, the installer checks build inputs again and reuses current signed builds.
+It launches `.build/native/macos/development/Agent.app` on the MacBook and installs Agent on
+**Agent Manual**. It checks both signatures and running executables. The suite compares the
+SHA-256 of the MacBook executable with the copy in each VM. A failed install or verification
+fails the command. Updates preserve workspace data.
 
 ## Screen captures
 
@@ -142,7 +142,7 @@ This keeps simulator installation from delaying the first frame of Welcome.
 The platforms then run in parallel.
 
 - On Mac, the VM uses its own desktop and clipboard, a 2× display and Display P3.
-  The host copies the signed MacBook app from `dist/Agent.app` under the build lock.
+  The host holds the build lock while it copies `.build/native/macos/development/Agent.app`.
   Rust launches that copy with a temporary home and limits connections to localhost.
   XCTest attaches to it. The [Mac tests](../../tests/ui/screen_gallery/README.md#how-the-suite-publishes-the-gallery)
   capture the window without needing Screen Recording permission.

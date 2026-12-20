@@ -2,16 +2,20 @@
 
 [docs/setup](../../docs/setup/README.md)
 
+All targets build for development by default. On Mac, `--distribution` and `--notarize`
+write a separate app for distribution.
+
+| Target    | Build        | App                                             |
+| --------- | ------------ | ----------------------------------------------- |
+| Mac       | Development  | `.build/native/macos/development/Agent.app`     |
+| Mac       | Distribution | `.build/native/macos/distribution/Agent.app`    |
+| Simulator | Development  | `.build/native/simulator/development/Agent.app` |
+| iPhone    | Development  | `.build/native/iphone/development/Agent.app`    |
+
 ## Debug overlay
 
 Add `--debug` to include the floating ladybug. Omit it to build without the debug sources.
-Each build replaces the same app for its target. The flag does not change signing.
-
-| Target | App |
-| --- | --- |
-| Mac | `dist/Agent.app` |
-| Simulator | `.build/native/simulator/Agent.app` |
-| iPhone | `.build/native/iphone/Agent.app` |
+The flag does not change the output path or signing.
 
 Build and run on the Mac and Agent Manual together.
 
@@ -28,7 +32,7 @@ Choose **Return to Workspace** or **Exit Preview** to return to the previous scr
 
 ```sh
 packaging/apple/build_app.py macos
-open dist/Agent.app
+open .build/native/macos/development/Agent.app
 ```
 
 `packaging/macos/app.sh` runs the same build and accepts the same flags.
@@ -84,7 +88,7 @@ The profile must include the phone and have a matching signing certificate in Ke
 ```sh
 rustup target add aarch64-apple-ios
 packaging/apple/build_app.py iphone
-xcrun devicectl device install app --device <device-id> .build/native/iphone/Agent.app
+xcrun devicectl device install app --device <device-id> .build/native/iphone/development/Agent.app
 xcrun devicectl device process launch --device <device-id> com.iamnoah.agent
 ```
 

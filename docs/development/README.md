@@ -22,7 +22,7 @@ after its tests pass. Add `--debug` to the installer to include the
 2. Open Agent
 
    ```sh
-   open dist/Agent.app
+   open .build/native/macos/development/Agent.app
    ```
 
 ## iPhone
@@ -59,7 +59,7 @@ after its tests pass. Add `--debug` to the installer to include the
    Replace `SIMULATOR_ID` in both commands with the identifier from step 5.
 
    ```sh
-   xcrun simctl install SIMULATOR_ID .build/native/simulator/Agent.app
+   xcrun simctl install SIMULATOR_ID .build/native/simulator/development/Agent.app
    xcrun simctl launch SIMULATOR_ID com.iamnoah.agent
    ```
 
@@ -110,7 +110,7 @@ packaging/apple/install_iphone.py my-iphone --debug
    Replace `DEVICE_ID` in both commands with the identifier from step 6.
 
    ```sh
-   xcrun devicectl device install app --device DEVICE_ID .build/native/iphone/Agent.app
+   xcrun devicectl device install app --device DEVICE_ID .build/native/iphone/development/Agent.app
    xcrun devicectl device process launch --device DEVICE_ID com.iamnoah.agent
    ```
 

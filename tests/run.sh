@@ -167,7 +167,7 @@ install_start=$SECONDS
 python3 packaging/apple/install_review_apps.py
 
 # Compare the copy launched in each VM with the verified MacBook executable.
-mac_hash=$(shasum -a 256 dist/Agent.app/Contents/MacOS/AgentApp | cut -d ' ' -f 1)
+mac_hash=$(shasum -a 256 .build/native/macos/development/Agent.app/Contents/MacOS/AgentApp | cut -d ' ' -f 1)
 for ((run=1; run<=count; run++)); do
     if [[ $(<"$batch/run-$run/mac.sha256") != "$mac_hash" ]]; then
         echo "The Mac executable in run $run differs from the MacBook review app." >&2

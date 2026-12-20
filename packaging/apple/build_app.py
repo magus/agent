@@ -23,41 +23,71 @@ REPO_DIR = pathlib.Path(__file__).resolve().parents[2]
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build the native Agent app.", allow_abbrev=False)
+    parser = argparse.ArgumentParser(
+        description="Build Agent for development on Mac, iPhone or the iPhone simulator.",
+        allow_abbrev=False,
+    )
     parser.add_argument(
         "platform", nargs="?", default="macos",
         choices=["macos", "iphone", "simulator"],
     )
-    parser.add_argument("--notarize", action="store_true")
     parser.add_argument("--debug", action="store_true", help="Include the debug overlay.")
+    parser.add_argument(
+        "--distribution", action="store_true", help="Build the Mac app for distribution.",
+    )
+    parser.add_argument(
+        "--notarize", action="store_true", help="Build the distribution app and notarize it.",
+    )
     args = parser.parse_args()
-    if args.notarize and args.platform != "macos":
-        parser.error("--notarize applies only to Mac builds")
+    if args.platform != "macos" and (args.distribution or args.notarize):
+        parser.error("--distribution and --notarize apply only to Mac builds")
 
     os.chdir(REPO_DIR)
-    with signed_app(args.platform, debug=args.debug, notarize=args.notarize) as app:
+    with signed_app(
+        args.platform,
+        debug=args.debug,
+        distribution=args.distribution,
+        notarize=args.notarize,
+    ) as app:
         print(app, flush=True)
 
 
 @contextlib.contextmanager
-def signed_app(platform, *, debug=False, notarize=False):
-    # Keep the lock until the caller has copied, installed or packaged this build.
-    build_dir = REPO_DIR / ".build/native" / platform
-    output_dir = REPO_DIR / "dist" if platform == "macos" else build_dir
-    destination = output_dir / "Agent.app"
+def signed_app(
+    platform,
+    *,
+    debug=False,
+    distribution=False,
+    notarize=False,
+):
+    development = not (distribution or notarize)
+    if not development and platform != "macos":
+        raise ValueError("Only Mac builds support distribution")
 
-    with build_inputs.build_lock(build_dir):
+    platform_dir = REPO_DIR / ".build/native" / platform
+    build_type = "development" if development else "distribution"
+    destination = platform_dir / build_type / "Agent.app"
+
+    # Both Mac builds share Cargo outputs. Keep the lock through installation.
+    with build_inputs.build_lock(platform_dir):
         build(
             platform,
-            build_dir=build_dir,
             destination=destination,
             debug=debug,
             notarize=notarize,
+            development=development,
         )
         yield destination
 
 
-def build(platform, *, build_dir, destination, debug, notarize):
+def build(
+    platform,
+    *,
+    destination,
+    debug,
+    notarize,
+    development,
+):
     match platform:
         case "macos":
             rust_target = "aarch64-apple-darwin"
@@ -116,6 +146,8 @@ def build(platform, *, build_dir, destination, debug, notarize):
         entitlements = pathlib.Path("packaging/apple/simulator.entitlements")
         platform_input_list.append(entitlements)
 
+    build_dir = destination.parent
+    build_dir.mkdir(exist_ok=True)
     stamp = build_dir / "signed-inputs.json"
     with tempfile.TemporaryDirectory(prefix="build.", dir=build_dir) as stage:
         stage = pathlib.Path(stage)
@@ -125,6 +157,7 @@ def build(platform, *, build_dir, destination, debug, notarize):
             platform=platform,
             template=template,
             package_id=package_id,
+            development=development,
         )
         asset_list = [stage / "Agent.icon", stage / "Agent.xcassets"]
         with build_inputs.build_lock(REPO_DIR / ".build/native/shared"):
@@ -245,7 +278,6 @@ def build(platform, *, build_dir, destination, debug, notarize):
         signature, diagnostic = verified_cdhash(app_dir)
         if diagnostic:
             raise ValueError(diagnostic)
-        destination.parent.mkdir(exist_ok=True)
         stamp.unlink(missing_ok=True)
         if destination.exists():
             if destination.is_dir() and not destination.is_symlink():
@@ -258,7 +290,14 @@ def build(platform, *, build_dir, destination, debug, notarize):
             stamp.write_text(json.dumps(receipt, sort_keys=True, indent=2))
 
 
-def prepare_bundle(app_dir, *, platform, template, package_id):
+def prepare_bundle(
+    app_dir,
+    *,
+    platform,
+    template,
+    package_id,
+    development,
+):
     if platform == "macos":
         executable_dir = app_dir / "Contents/MacOS"
         plist_path = app_dir / "Contents/Info.plist"
@@ -275,6 +314,10 @@ def prepare_bundle(app_dir, *, platform, template, package_id):
         info["CFBundleVersion"] = version
     else:
         info["CFBundleSupportedPlatforms"] = ["iPhoneOS" if platform == "iphone" else "iPhoneSimulator"]
+
+    if development:
+        info["AgentBuild"] = "development"
+
     plist_path.write_bytes(plistlib.dumps(info))
     return executable_dir
 
