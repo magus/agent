@@ -64,7 +64,7 @@ function Gallery() {
 
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       if (comparison || !screen_list.length) return
-      const index = screen_list.findIndex((screen) => screen.focus_card.capture.key === selected?.capture.key)
+      const index = screen_list.findIndex((screen) => screen.focus_card.state_key === selected?.state_key)
       const step = event.key === "ArrowDown" ? 1 : -1
       const next_index = Math.max(0, Math.min(index + step, screen_list.length - 1))
       event.preventDefault()

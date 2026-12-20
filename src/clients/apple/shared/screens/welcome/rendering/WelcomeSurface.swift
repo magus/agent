@@ -95,6 +95,10 @@ struct WelcomeSurface: WelcomeRepresentable {
 extension WelcomeRenderer {
     @MainActor
     static func load() async -> WelcomeRenderer? {
+        #if targetEnvironment(simulator)
+        if ProcessInfo.processInfo.environment["AGENT_DISABLE_WELCOME_METAL"] == "1" { return nil }
+        #endif
+
         guard let device = MTLCreateSystemDefaultDevice(),
             let url = Bundle.main.url(forResource: "WelcomeShaders", withExtension: "metal")
         else { return nil }

@@ -17,6 +17,7 @@ type Flow = [string, string, Column[]]
 export type Report = { sections: [string, Flow[]][]; captures: Record<string, Capture> }
 export type Card = Rect & {
   id: string
+  state_key: string
   capture: Capture
   label: string
   note: string
@@ -163,47 +164,70 @@ function flow_layout(columns: Column[], captures: Report["captures"], group: str
   let left = 48
   for (const column of columns) {
     let column_width = 0
-    for (const [variant, [key, label, note]] of column.entries()) {
-      const card_list: Card[] = []
-      for (const [platform, scale] of Object.entries(pixels_per_point)) {
-        const id = platform + "/" + key
-        const capture = captures[id]
-        if (!capture) continue
-        const source = capture.current ?? capture.reference
-        const width = (source?.width ?? 800) / scale
-        const height = (source?.height ?? 600) / scale
-        card_list.push({
-          id,
-          capture,
-          label,
-          note,
-          group,
-          platform: platform === "macos" ? "Mac" : "iPhone",
-          width,
-          height,
-          x: 0,
-          y: 0,
-          frame: { x: 0, y: 0, width: width + 48, height: height + 84 },
-        })
+    let row_number = -1
+    for (let index = 0; index < column.length; index++) {
+      row_number++
+      const entry = column[index]
+      const [key, label, note] = entry
+      const entries = [entry]
+      const next = column[index + 1]
+      if (next?.[0] === key + "_static") {
+        entries.push(next)
+        index++
       }
-      if (!card_list.length) continue
 
-      const width = Math.max(520, ...card_list.map((card) => card.frame.width))
+      const row_list: Card[][] = []
+      for (const [platform, scale] of Object.entries(pixels_per_point)) {
+        const row: Card[] = []
+        const platform_label = platform === "macos" ? "Mac" : "iPhone"
+        for (const [state, title] of entries) {
+          const id = platform + "/" + state
+          const capture = captures[id]
+          if (!capture) continue
+          const source = capture.current ?? capture.reference
+          const width = (source?.width ?? 800) / scale
+          const height = (source?.height ?? 600) / scale
+          row.push({
+            id,
+            state_key: key,
+            capture,
+            label: title,
+            note,
+            group,
+            platform: state === key ? platform_label : platform_label + " · Static icon",
+            width,
+            height,
+            x: 0,
+            y: 0,
+            frame: { x: 0, y: 0, width: width + 48, height: height + 84 },
+          })
+        }
+        if (row.length) row_list.push(row)
+      }
+      if (!row_list.length) continue
+
+      const card_list = row_list.flat()
+      const row_width = (row: Card[]) => row.reduce((sum, card) => sum + card.frame.width, 0)
+      const width = Math.max(520, ...row_list.map(row_width))
       let top = 0
-      for (const card of card_list) {
-        card.frame.x = left + (width - card.frame.width) / 2
-        card.frame.y = top
-        card.x = card.frame.x + 24
-        card.y = top + 60
-        top += card.frame.height
+      for (const row of row_list) {
+        let x = left + (width - row_width(row)) / 2
+        for (const card of row) {
+          card.frame.x = x
+          card.frame.y = top
+          card.x = x + 24
+          card.y = top + 60
+          x += card.frame.width
+        }
+        top += Math.max(...row.map((card) => card.frame.height))
       }
       const caption_lines = wrap_caption(note, { measure, width: width - 48 })
       const header_height = 76 + caption_lines.length * caption_line_height
       const height = top
       const state = { key, label, header_height, caption_lines, card_list, x: left, y: 0, width, height }
-      const row = states_by_variant.get(variant) ?? []
+      const row = states_by_variant.get(row_number) ?? []
       row.push(state)
-      states_by_variant.set(variant, row)
+      states_by_variant.set(row_number, row)
       column_width = Math.max(column_width, width)
     }
     if (column_width) left += column_width + 40

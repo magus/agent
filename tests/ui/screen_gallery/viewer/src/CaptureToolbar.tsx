@@ -21,7 +21,7 @@ export function CaptureToolbar(props: Props) {
   const [open, set_open] = useState(false)
   const [query, set_query] = useState("")
   const { screen_list } = props
-  const selected_key = props.selected?.capture.key
+  const selected_key = props.selected?.state_key
   const groups = new Map<string, PickerScreen[]>()
   for (const screen of filter_screens(screen_list, query)) {
     const group = screen.focus_card.group
@@ -138,8 +138,8 @@ export function CaptureToolbar(props: Props) {
                   >
                     {screens.map((screen) => (
                       <Command.Item
-                        key={screen.focus_card.capture.key}
-                        value={screen.focus_card.capture.key}
+                        key={screen.focus_card.state_key}
+                        value={screen.focus_card.state_key}
                         onSelect={() => {
                           props.focus(screen.focus_card)
                           change_open(false)
@@ -147,7 +147,7 @@ export function CaptureToolbar(props: Props) {
                         className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-sm data-[selected=true]:bg-accent"
                       >
                         <span>{screen.focus_card.label}</span>
-                        {selected_key === screen.focus_card.capture.key && <Check size={14} />}
+                        {selected_key === screen.focus_card.state_key && <Check size={14} />}
                         <span className="ml-auto flex items-center gap-2">
                           {screen.change_list.map((card) => {
                             const position = props.changes.indexOf(card) + 1

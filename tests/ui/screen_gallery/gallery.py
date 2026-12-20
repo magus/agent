@@ -102,10 +102,11 @@ def merge_gallery(output, *, platform_dirs, missing_platforms):
         if sections is None:
             sections = report["sections"]
             mac_only = report["mac_only"]
+            iphone_only = report["iphone_only"]
             source_fingerprint = report.get("source_fingerprint")
         if source_fingerprint != report.get("source_fingerprint"):
             raise ValueError("Gallery captures come from different builds. Run tests/run.sh again.")
-        if sections != report["sections"] or mac_only != report["mac_only"]:
+        if sections != report["sections"] or mac_only != report["mac_only"] or iphone_only != report["iphone_only"]:
             raise ValueError("Gallery sections differ between platforms")
 
         for capture_id, capture in report["captures"].items():
@@ -144,6 +145,8 @@ def merge_gallery(output, *, platform_dirs, missing_platforms):
                     continue
                 for column in column_list:
                     for key, _, _ in column:
+                        if platform == "macos" and key in iphone_only:
+                            continue
                         captures[f"{platform}/{key}"] = {
                             "platform": platform, "key": key, "status": "missing_capture",
                             "current": None, "reference": None, "diff": None, "summary": None,

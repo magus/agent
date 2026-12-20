@@ -1,4 +1,4 @@
-use super::sections::{MAC_ONLY, SECTIONS, capture_paths};
+use super::sections::{IPHONE_ONLY, MAC_ONLY, SECTIONS, capture_paths};
 use super::temp_dir::TempDir;
 use std::collections::BTreeSet;
 use std::fs;
@@ -15,9 +15,10 @@ fn every_screen_requires_captures_on_its_supported_platforms() {
         for (name, _, column_list) in *flow_list {
             let requires_iphone = !MAC_ONLY.contains(name);
             for (path, _, _) in column_list.iter().copied().flatten() {
-                assert!(
+                assert_eq!(
                     mac_path_set.contains(path),
-                    "Missing Mac capture for {path}"
+                    !IPHONE_ONLY.contains(path),
+                    "{path}"
                 );
                 assert_eq!(iphone_path_set.contains(path), requires_iphone, "{path}");
             }

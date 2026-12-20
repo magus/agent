@@ -42,6 +42,15 @@ final class WelcomeTests: ScreenCapture {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertFalse(app.buttons["Create workspace"].appears(within: 1))
         assert_welcome()
+
+        app.terminate()
+        app.launchEnvironment["AGENT_DISABLE_WELCOME_METAL"] = "1"
+        app.launch()
+        assert_welcome()
+
+        app.buttons["Join workspace"].tap()
+        XCTAssertTrue(app.buttons["Request access"].appears(within: 5))
+        try save("agent/join_workspace", "initial_static")
     }
 
     private func assert_welcome() {

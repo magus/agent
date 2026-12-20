@@ -20,7 +20,6 @@ struct Welcome: View {
 
     @State private var layout = WelcomeLayout()
     @State private var renderer: WelcomeRenderer?
-    @State private var render_failed = false
     @State private var playback: WelcomePlayback?
     @State private var touch: WelcomeTouch?
     @State private var chime: WelcomeChime?
@@ -43,7 +42,7 @@ struct Welcome: View {
                 join: join,
                 pending: pending != nil,
                 checking: !greeting && destination == .checking,
-                show_fallback: renderer == nil && (render_failed || !motion_enabled),
+                show_fallback: renderer == nil && !greeting,
                 layout: $layout
             )
             .background {
@@ -64,9 +63,9 @@ struct Welcome: View {
         .task(id: ready) { await prepare() }
         .task(id: preparing) {
             guard preparing else { return }
-            // Keep the screen usable even when the GPU takes too long to prepare.
+            // A slow renderer can still draw the final frame. Never start the greeting late.
             try? await Task.sleep(for: .seconds(2))
-            if !Task.isCancelled { use_fallback() }
+            if !Task.isCancelled && preparing { use_fallback() }
         }
         // The lookup may finish while Metal is presenting the first frame.
         .onChange(of: playback == nil ? .checking : destination) { _, result in
@@ -98,8 +97,12 @@ struct Welcome: View {
         .onDisappear { stop() }
     }
 
+    private var allows_motion: Bool {
+        !reduce_motion && !voice_over
+    }
+
     private var motion_enabled: Bool {
-        !reduce_motion && !voice_over && !covered
+        allows_motion && !covered
     }
 
     private var greeting: Bool {
@@ -116,7 +119,8 @@ struct Welcome: View {
     }
 
     private var ready: Bool {
-        motion_enabled && layout.measured && !render_failed
+        // Opening Join stops motion but keeps the same icon behind the sheet.
+        allows_motion && layout.measured
     }
 
     private var create: ActionButton {
@@ -240,7 +244,6 @@ struct Welcome: View {
     }
 
     private func use_fallback() {
-        render_failed = true
         renderer = nil
         stop()
     }

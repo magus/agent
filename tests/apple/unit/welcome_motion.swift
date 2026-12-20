@@ -1,5 +1,5 @@
 import Foundation
-import Metal
+import MetalKit
 import simd
 
 @main
@@ -192,15 +192,8 @@ enum WelcomeMotionTests {
         let source_path = "src/clients/apple/shared/screens/welcome/rendering/WelcomeShaders.metal"
         let source = try String(contentsOfFile: source_path, encoding: .utf8)
         let renderer = try WelcomeRenderer(device: device, source: source)
-        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: .bgra8Unorm,
-            width: Int(layout.bounds.width),
-            height: Int(layout.bounds.height),
-            mipmapped: false
-        )
-        descriptor.usage = .renderTarget
-        descriptor.storageMode = .shared
-        let texture = device.makeTexture(descriptor: descriptor)!
+        try check_still(renderer)
+        let texture = render_target(device, size: layout.bounds.size)
 
         func draw(
             at seconds: Float,
@@ -236,20 +229,13 @@ enum WelcomeMotionTests {
         precondition(alpha(x: 195, y: 313) == 0)
 
         // The two endings share every pixel up to and including the nod.
-        func frame_pixels() -> [UInt8] {
-            let region = MTLRegionMake2D(0, 0, texture.width, texture.height)
-            var pixels = [UInt8](repeating: 0, count: texture.width * texture.height * 4)
-            texture.getBytes(&pixels, bytesPerRow: texture.width * 4, from: region, mipmapLevel: 0)
-            return pixels
-        }
-
         for time in [WelcomeTiming.nod - 0.02, WelcomeTiming.nod] {
             let timing = WelcomeTiming(seconds: time)
             let wave = WelcomeRipple.nod(timing: timing, bounds: layout.bounds, scale: layout.scale)
             try draw(at: time, ripple_list: wave)
-            let first_launch = frame_pixels()
+            let first_launch = pixels(texture)
             try draw(at: time, show_choices: false, ripple_list: wave)
-            precondition(frame_pixels() == first_launch)
+            precondition(pixels(texture) == first_launch)
         }
 
         // The rim submerges before the raised porcelain at the center.
@@ -266,7 +252,7 @@ enum WelcomeMotionTests {
         precondition(alpha(x: 48, y: 510) == 0)
         precondition(alpha(x: 329, y: 521) == 0)
         try draw(at: WelcomeTiming.nod + 0.53, show_choices: false)
-        precondition(frame_pixels().allSatisfy { $0 == 0 })
+        precondition(pixels(texture).allSatisfy { $0 == 0 })
 
         try draw(at: 5.3)
         precondition(alpha(x: 195, y: 313) == 255)
@@ -310,6 +296,56 @@ enum WelcomeMotionTests {
         try draw(at: WelcomeTiming.duration, ripple_list: [pulse])
         precondition(alpha(x: 195, y: 70) > 0)
         precondition(alpha(x: 95, y: 70) == 0)
+    }
+
+    private static func check_still(_ renderer: WelcomeRenderer) throws {
+        let url = URL(fileURLWithPath: "assets/Agent.xcassets/WelcomeStill.imageset/still.png")
+        let loader = MTKTextureLoader(device: renderer.device)
+        let still = try loader.newTexture(
+            URL: url,
+            options: [.SRGB: false, .textureStorageMode: MTLStorageMode.shared.rawValue]
+        )
+        precondition(still.width == 640 && still.height == 640 && still.pixelFormat == .bgra8Unorm)
+
+        let bounds = CGRect(x: 0, y: 0, width: 640, height: 640)
+        let layout = WelcomeLayout(bounds: bounds, icon: bounds.insetBy(dx: 64, dy: 64))
+        let frame = scene(WelcomeTiming.duration, layout: layout)
+        let texture = render_target(renderer.device, size: bounds.size)
+        let commands = try renderer.draw(scene: frame, into: texture)
+        commands.commit()
+        commands.waitUntilCompleted()
+        if let error = commands.error { throw error }
+
+        // PNG stores straight color. Metal multiplies each color by its opacity.
+        var saved = pixels(still)
+        for offset in stride(from: 0, to: saved.count, by: 4) {
+            let alpha = Int(saved[offset + 3])
+            if alpha == 255 { continue }
+
+            for channel in offset..<(offset + 3) {
+                saved[channel] = UInt8((Int(saved[channel]) * alpha + 127) / 255)
+            }
+        }
+        precondition(pixels(texture) == saved, "WelcomeStill does not match the final Metal frame")
+    }
+
+    private static func render_target(_ device: MTLDevice, size: CGSize) -> MTLTexture {
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .bgra8Unorm,
+            width: Int(size.width),
+            height: Int(size.height),
+            mipmapped: false
+        )
+        descriptor.usage = .renderTarget
+        descriptor.storageMode = .shared
+        return device.makeTexture(descriptor: descriptor)!
+    }
+
+    private static func pixels(_ texture: MTLTexture) -> [UInt8] {
+        let region = MTLRegionMake2D(0, 0, texture.width, texture.height)
+        var bytes = [UInt8](repeating: 0, count: texture.width * texture.height * 4)
+        texture.getBytes(&bytes, bytesPerRow: texture.width * 4, from: region, mipmapLevel: 0)
+        return bytes
     }
 
     private static let layout = WelcomeLayout(

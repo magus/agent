@@ -37,6 +37,29 @@ test("each state keeps its Mac and iPhone together, including Startup error", ()
   assert.ok(startup_error.y > first_launch.y + first_launch.height)
 })
 
+test("the static icon sits beside the live iPhone below the same Mac", () => {
+  globalThis.document = { createElement: () => ({ getContext: () => ({}) }) }
+  const column = [["invite", "Invite link", ""], ["invite_static", "Static icon", ""]]
+  const flow = ["join", "Join workspace", [column]]
+  const captures = {}
+  for (const id of ["macos/invite", "iphone/invite", "iphone/invite_static"]) {
+    const [platform, key] = id.split("/")
+    const width = platform === "macos" ? 2000 : 1170
+    const height = platform === "macos" ? 1480 : 2532
+    captures[id] = { platform, key, status: "matched", current: { path: id, width, height } }
+  }
+
+  const board = board_layout({ sections: [["Agent", [flow]]], captures })
+  assert.equal(board.state_list.length, 1)
+  const [mac, live, still] = board.cards
+  assert.equal(mac.frame.y + mac.frame.height, live.frame.y)
+  assert.equal(live.y, still.y)
+  assert.equal(live.frame.x + live.frame.width, still.frame.x)
+  assert.equal(live.x + still.x + still.width, 2 * mac.x + mac.width)
+  assert.equal(still.state_key, live.state_key)
+  assert.equal(still.id, "iphone/invite_static")
+})
+
 test("navigation reads each row across before visiting the next row", () => {
   globalThis.document = { createElement: () => ({ getContext: () => ({}) }) }
   const columns = [["First launch", "Startup error"], ["Link workspace", "Save key"], ["Use key"]]

@@ -23,7 +23,7 @@ struct WelcomeContent: View {
                     Color.clear
                         .frame(width: size, height: size)
                         .overlay {
-                            if show_fallback { fallback_icon(size) }
+                            if show_fallback { fallback_icon(size).accessibilityHidden(true) }
                         }
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { layout.icon = $0 }
 
@@ -62,33 +62,23 @@ struct WelcomeContent: View {
         .ignoresSafeArea(.keyboard)
     }
 
-    private func fallback_icon(_ icon_size: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: icon_size * 0.22, style: .continuous)
-
-        return Image(decorative: "WelcomeIcon")
-            .resizable()
-            .scaledToFit()
-            .frame(width: icon_size, height: icon_size)
-            .overlay {
-                Image(decorative: "WelcomeFinish")
-                    .resizable()
-                    .blendMode(.overlay)
-            }
-            .compositingGroup()
-            .clipShape(shape)
-            .overlay {
-                shape.strokeBorder(
-                    LinearGradient(
-                        colors: [.white.opacity(0.22), .clear, .black.opacity(0.7)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                    lineWidth: 0.7
-                )
-            }
-            .shadow(color: .black.opacity(0.5), radius: 1, y: 1)
-            .shadow(color: .black.opacity(0.32), radius: icon_size * 0.035, y: icon_size * 0.02)
+    @ViewBuilder private func fallback_icon(_ icon_size: CGFloat) -> some View {
+        if let still = Self.still {
+            // The 640 px Metal frame includes the shadow around the 512 px tile.
+            let side = icon_size * 640 / 512
+            still.resizable().frame(width: side, height: side)
+        } else {
+            Image(decorative: "WelcomeIcon")
+                .resizable()
+                .clipShape(.rect(cornerRadius: icon_size * 0.22, style: .continuous))
+        }
     }
+
+    #if os(macOS)
+    private static let still = NSImage(named: "WelcomeStill").map { Image(nsImage: $0) }
+    #else
+    private static let still = UIImage(named: "WelcomeStill").map { Image(uiImage: $0) }
+    #endif
 
     private var choices: some View {
         VStack(spacing: 12) {

@@ -82,7 +82,7 @@ export function board_camera(options: Options) {
 
   function draw_state(state: ScreenState) {
     const scale = transform.k
-    const is_selected = selected?.capture.key === state.key
+    const is_selected = selected?.state_key === state.key
     const changed_labels = state.card_list
       .filter((card) => card.capture.status !== "matched")
       .map((card) => review_style(card.capture).label)
@@ -309,7 +309,7 @@ export function board_camera(options: Options) {
 
   function fitted_transform() {
     let bounds: Rect = selected?.frame ?? board.bounds
-    const state = selected && board.state_list.find((item) => item.key === selected?.capture.key)
+    const state = selected && board.state_list.find((item) => item.key === selected?.state_key)
     if (state && framing === "pair") bounds = state
 
     const align_top = selected && mobile_viewport.matches

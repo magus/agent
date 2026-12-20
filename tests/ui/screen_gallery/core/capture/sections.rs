@@ -11,9 +11,11 @@ const SECRET_KEY: Column = &[
     ("agent/secret_key/created", "Create workspace success", ""),
     ("agent/secret_key/failed", "Create workspace failed", ""),
 ];
+const STATIC_INVITE: &str = "agent/join_workspace/initial_static";
 const JOIN_WORKSPACE: &[Column] = &[
     &[
         ("agent/join_workspace/initial", "Invite link input", ""),
+        (STATIC_INVITE, "Invite link with static icon", ""),
         ("agent/join_workspace/key_input", "Secret key input", ""),
         (
             "agent/join_workspace/unavailable",
@@ -89,6 +91,7 @@ const WORKSPACE_SETTINGS: &[Column] = &[
 ];
 
 pub(super) const MAC_ONLY: &[&str] = &["settings"];
+pub(super) const IPHONE_ONLY: &[&str] = &[STATIC_INVITE];
 
 const SETTINGS: &[Column] = &[
     &[("agent/settings/initial", "Open at login off", "")],
@@ -134,4 +137,5 @@ pub(super) fn capture_paths(platform: &str) -> impl Iterator<Item = &'static str
         .flat_map(|(_, _, columns)| columns.iter())
         .flat_map(|column| column.iter())
         .map(|(path, _, _)| *path)
+        .filter(move |path| !mac || !IPHONE_ONLY.contains(path))
 }
