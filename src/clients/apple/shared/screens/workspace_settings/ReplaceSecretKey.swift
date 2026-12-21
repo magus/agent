@@ -20,6 +20,7 @@ struct ReplaceSecretKey: View {
             Text("Linked devices keep their access.")
             Text("Save this new key before continuing.")
         }
+        .font(.dialog_body)
         .fixedSize(horizontal: false, vertical: true)
 
         CopyField(kind: .secret_key, value: key.value, copied_at: $copied_at)

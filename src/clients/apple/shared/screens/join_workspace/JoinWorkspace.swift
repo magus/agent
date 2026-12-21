@@ -73,7 +73,7 @@ struct JoinWorkspace: View {
                     .padding(.vertical, 8)
             } else {
                 Text(using_key ? "This device can join without approval." : "A workspace admin needs to approve your request.")
-                    .font(.body)
+                    .font(.dialog_body)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, 8)
             }

@@ -88,9 +88,7 @@ struct SaveKey: View {
             Text("Anyone with it can grant Admin access.")
             Text("You’ll need it to recover access if you lose your last Admin device.")
         }
-        #if os(macOS)
-        .font(.title3)
-        #endif
+        .font(.dialog_body)
         .fixedSize(horizontal: false, vertical: true)
     }
 
