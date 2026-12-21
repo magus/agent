@@ -82,9 +82,22 @@ app and Agent Manual. A passing `tests/run.sh` updates both automatically. After
 tests, use `python3 packaging/apple/install_review_apps.py` to build, install, and verify both apps.
 Wait for both verification lines. Use the focused command when only deployment needs checking.
 
+The review installer leaves the [workspace service](docs/central-service.md#startup) on the
+Mac mini unchanged. When a client change needs new service behavior, check the live service.
+Update it if needed and verify the feature from the review app. Check for active work before
+restarting the service. A client-only change needs no service restart.
+
 Name the target and each component updated. Verify that its running executable matches the intended
 build and test the changed behavior through its normal entry point. Name any component left on an
 older build.
+
+## Mac mini SSH sign-in
+
+For authorized work on `joah@joahs-mac-mini`, Noah grants standing approval to complete recurring
+Tailscale SSH checks in Chrome. Verify the destination and open the link from the current SSH
+command. Choose **Sign in with Google** and select the signed-in account `noah@iamnoah.com`
+by its exact email. Do not ask again when the check expires. Ask Noah if the account is
+unavailable or a personal challenge needs him, such as a phone prompt or security key.
 
 ## Ask Claude for a second opinion
 

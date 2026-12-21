@@ -69,9 +69,9 @@ interrupts recovery, check `~/Applications/Agent.app` and `~/Applications/.agent
 ### Tailscale SSH sign-in
 
 If Tailscale [asks you to sign in][ssh-check], leave SSH running. Open the printed link
-in Chrome if it does not open automatically. Confirm the destination Mac. Codex can use
-the intended Google account already signed in to Chrome. Ask the account owner to
-complete any phone, security key or other personal challenge.
+in Chrome if it does not open automatically. Confirm the destination Mac. For the Mac mini,
+follow the [standing sign-in approval](../../AGENTS.md#mac-mini-ssh-sign-in).
+The account owner handles any phone prompt, security key or other personal challenge.
 
 [ssh-check]: https://tailscale.com/docs/features/tailscale-ssh#configure-tailscale-ssh-with-check-mode
 
