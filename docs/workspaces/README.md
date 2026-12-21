@@ -8,12 +8,13 @@ The [linking log](../../logs/2026-11-28-05-34-workspace-linking.md) covers the M
 
 ## Access
 
-A public workspace ID or invite link identifies where to request access. An existing admin
-reviews the device name and requested grants. A workspace secret key can authorize enrollment
-directly. A request can wait for approval for ten minutes, including across a service restart.
-The requester and reviewing admins see the time left until the same deadline. The requesting
-device can be offline when an admin decides. Replacing the secret key keeps the public ID and
-existing grants. Revoke a lost device separately.
+An Admin chooses which roles to offer in an [invite](../central-service.md#link-a-device).
+The recipient can request those roles. An Admin reviews the device name and roles in **Devices**.
+The request expires after ten minutes, even if the service restarts. Both devices show the time
+left until the same deadline. The requesting device can be offline when an Admin decides.
+
+The workspace secret key grants Admin access without approval. Replacing it keeps the workspace
+ID, existing roles and pending requests. If you lose a device, remove its roles separately.
 
 One installation has one device identity and can belong to multiple workspaces. In each workspace:
 
@@ -21,9 +22,14 @@ One installation has one device identity and can belong to multiple workspaces. 
 - **Tool** lets the service run enabled tools on that device. The service checks the workspace
   grant and the conversation’s allowed targets. The device enforces its local permissions.
 
-A Mac can hold either or both grants. iPhone currently supports Admin only. Linked devices
-shows both grants for each device that has them. Removing Admin on one Mac leaves its Tool grant
-and other devices’ access intact. The last admin needs the secret key to remove its own access.
+Mac and iPhone can have both roles, either role or neither. Tool access only covers tools
+the device provides. **Devices** shows each granted role beside the device name.
+Removing both roles keeps the device in the workspace. Removing the last Admin role requires
+the saved secret key. If you lost the key, replace it before removing the role.
+
+Device names must be unique within a workspace. If a new device has a name already in use,
+the service adds a number. Only an Admin can change a name. The checkmark saves the name
+and roles together.
 
 Two workspaces can enable the same Mac for tools. Shell commands and computer use on that Mac
 have the access of its macOS account. Both workspaces can therefore reach files available to

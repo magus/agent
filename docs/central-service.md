@@ -141,10 +141,16 @@ pending requests before sending more work.
 
 ## Link a device
 
-Choose **Link workspace** or open an invite link. Select the access this device needs and
-request approval. An admin reviews the request in Workspace. Admins manage existing grants in
-Linked devices. The [workspace access model](workspaces/README.md#access)
-describes which grants apply. The target also needs local approval for the tools it provides.
+On a device with Admin access, open **Workspace → Devices → +**. Choose the roles to offer.
+Send the invite link or let the other device scan the QR code. Changing the roles updates
+both the link and the code. Previously shared links still offer their original roles.
+
+On the other device, open the link, check the workspace and roles, and choose **Request access**.
+The request appears at the top of **Devices** for ten minutes. Choose **Approve** to add the
+device or **×** to deny the request.
+
+Use the pencil in **Devices** to edit a name or change [access](workspaces/README.md#access).
+The device also needs local approval for the tools it provides.
 
 For manual service-to-target pairing, run `agent service device request.json` on the service
 host. Use `{"operation":"find_device","host":"DEVICE_HOSTNAME"}`, then

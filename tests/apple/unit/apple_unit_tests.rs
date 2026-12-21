@@ -1,6 +1,15 @@
 use std::process::Command;
 
 #[test]
+fn device_list() {
+    check(&[
+        "src/clients/apple/shared/screens/devices/DeviceList.swift",
+        "src/clients/apple/shared/screens/devices/DeviceEdit.swift",
+        "tests/apple/unit/device_list.swift",
+    ]);
+}
+
+#[test]
 fn single_line_toast() {
     check(&[
         "src/clients/apple/shared/interaction.swift",

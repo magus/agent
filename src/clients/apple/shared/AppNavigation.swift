@@ -8,6 +8,7 @@ struct AppNavigation: View {
     @State private var list = WorkspaceList(memberships: [], pending_requests: [])
     @State private var choosing = false
     @State private var settings_id: String?
+    @State private var devices_id: String?
     @State private var showing_picker = false
     @State private var showing_add = false
     @State private var nested_join: JoinRequest?
@@ -83,10 +84,10 @@ struct AppNavigation: View {
                     #endif
             }
             .task(id: refresh) { await load() }
-            .task(id: needs_polling) {
-                guard needs_polling else { return }
+            .task(id: polling_interval) {
+                guard let interval = polling_interval else { return }
                 while !Task.isCancelled {
-                    do { try await Task.sleep(for: .seconds(5)) }
+                    do { try await Task.sleep(for: interval) }
                     catch { return }
                     refresh += 1
                 }
@@ -103,6 +104,7 @@ struct AppNavigation: View {
                 create_after_dismissal = false
                 draft = nil
                 settings_id = nil
+                devices_id = nil
                 #if os(macOS)
                 showing_mac_settings = false
                 #endif
@@ -125,8 +127,10 @@ struct AppNavigation: View {
         }, set: { settings_id = $0?.id })
     }
 
-    private var needs_polling: Bool {
-        scene_phase == .active && !list.waiting.isEmpty
+    private var polling_interval: Duration? {
+        guard scene_phase == .active, !list.is_empty else { return nil }
+        // Membership checks also tell other Admins that this device is online.
+        return list.waiting.isEmpty ? .seconds(20) : .seconds(5)
     }
 
     private func load() async {
@@ -144,6 +148,7 @@ struct AppNavigation: View {
         connection = .online
         list = reply
         if settings_workspace.wrappedValue == nil { settings_id = nil }
+        if workspace?.id != devices_id || workspace?.admin != true { devices_id = nil }
         if list.memberships.isEmpty {
             choosing = !list.is_empty
             if !showing_add { showing_picker = false }
@@ -243,16 +248,20 @@ struct AppNavigation: View {
     @ViewBuilder private var navigation: some View {
         #if os(macOS)
         ZStack {
+            let covered = draft != nil || devices_id != nil
             landing
-                .opacity(draft == nil ? 1 : 0)
-                .accessibilityHidden(draft != nil)
-                .disabled(draft != nil)
+                .opacity(covered ? 0 : 1)
+                .accessibilityHidden(covered)
+                .disabled(covered)
 
             if let draft { save_key(draft) }
+            if let devices_id { devices(devices_id) }
         }
         #else
         NavigationStack {
-            landing.navigationDestination(item: $draft, destination: save_key)
+            landing
+                .navigationDestination(item: $draft, destination: save_key)
+                .navigationDestination(item: $devices_id, destination: devices)
         }
         #endif
     }
@@ -267,6 +276,7 @@ struct AppNavigation: View {
                         showing_picker = true
                         refresh += 1
                     },
+                    devices: { devices_id = workspace.id },
                     settings: { settings_id = workspace.id }
                 )
                 .allowsHitTesting(greeted)
@@ -317,6 +327,20 @@ struct AppNavigation: View {
         case .create: draft = WorkspaceDraft()
         case .join: direct_join = JoinRequest(invite: "")
         }
+    }
+
+    private func devices(_ id: String) -> some View {
+        Devices(requests: DeviceRequests(workspace_id: id), back: {
+            guard devices_id == id else { return }
+            devices_id = nil
+            refresh += 1
+        }, membership_changed: { member in
+            if let index = list.memberships.firstIndex(where: { $0.id == id }) {
+                list.memberships[index] = member
+            }
+            if !member.admin { devices_id = nil }
+            refresh += 1
+        })
     }
 
     private func save_key(_ current: WorkspaceDraft) -> some View {

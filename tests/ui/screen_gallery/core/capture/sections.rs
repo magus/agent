@@ -65,7 +65,7 @@ const WORKSPACES: &[Column] = &[
 
 const WORKSPACE_SETTINGS: &[Column] = &[
     &[
-        ("agent/workspace_settings/initial", "Workspace settings", ""),
+        ("agent/workspace_settings/initial", "Settings", ""),
         (
             "agent/workspace_settings/key_initial",
             "Before saved key",
@@ -87,6 +87,36 @@ const WORKSPACE_SETTINGS: &[Column] = &[
             "Replace key failed",
             "",
         ),
+    ],
+];
+
+const DEVICES: &[Column] = &[
+    &[
+        ("agent/devices/initial", "Devices", ""),
+        ("agent/devices/editing", "Edit device", ""),
+        ("agent/devices/remove_admin", "Remove Admin", ""),
+        ("agent/devices/last_admin", "Last Admin", ""),
+        ("agent/devices/invite", "Invite with Tool", ""),
+        ("agent/devices/approve_failed", "Approval failed", ""),
+    ],
+    &[
+        ("agent/devices/incoming", "Incoming request", ""),
+        ("agent/devices/name_taken", "Name already in use", ""),
+        ("agent/devices/remove_tool", "Remove Tool", ""),
+        ("agent/devices/verify", "Verify secret key", ""),
+        ("agent/devices/invite_admin", "Invite with Admin", ""),
+        ("agent/devices/deny_failed", "Denial failed", ""),
+    ],
+    &[
+        ("agent/devices/empty", "No devices", ""),
+        ("agent/devices/save_failed", "Save changes failed", ""),
+        ("agent/devices/remove_both", "Remove both roles", ""),
+        ("agent/devices/key_mismatch", "Incorrect secret key", ""),
+        ("agent/devices/invite_failed", "Invite change failed", ""),
+    ],
+    &[
+        ("agent/devices/load_failed", "Load devices failed", ""),
+        ("agent/devices/changed", "Edited by another Admin", ""),
     ],
 ];
 
@@ -119,11 +149,8 @@ pub(super) const SECTIONS: &[(&str, &[Flow])] = &[
         &[
             ("workspace", "Workspace", &[WORKSPACE]),
             ("workspaces", "Workspaces", WORKSPACES),
-            (
-                "workspace_settings",
-                "Workspace settings",
-                WORKSPACE_SETTINGS,
-            ),
+            ("devices", "Devices", DEVICES),
+            ("workspace_settings", "Settings", WORKSPACE_SETTINGS),
         ],
     ),
 ];

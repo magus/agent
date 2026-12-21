@@ -19,12 +19,13 @@
 
    To run one scenario, use `tests/run.sh mac join_workspace` or
    `tests/run.sh iphone join_workspace`. Choose `welcome`, `secret_key`, `join_workspace`,
-   `workspace`, `workspaces`, `workspace_settings` or `toast`. For Mac app settings, use
+   `workspace`, `workspaces`, `workspace_settings`, `devices` or `toast`. For Mac app settings, use
    `tests/run.sh mac settings`. A focused iPhone run uses one disposable simulator. The command
    prints the dated output directory. Find the images and report under `run-1/mac`
    or `run-1/iphone`. Secret key also checks the Admin image captured after creation.
    Workspace checks the Tool and no-role states. Join captures the pending request.
-   Workspaces checks approval, switching, and Add workspace. Focused runs compare the images
+   Workspaces checks approval, switching, and Add workspace. Devices covers invites, requests,
+   names, role changes and the last Admin warning. Focused runs compare the images
    they produce and fail if none appear. Run the whole platform to check for missing images.
    Both modes reject unregistered screenshots. Correct the path in the Swift test or add the
    new state to `core/capture/sections.rs`.

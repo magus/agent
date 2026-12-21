@@ -7,12 +7,21 @@ import UIKit
 @MainActor
 func workspace_request<Result: Decodable>(_ fields: [String: String]) async -> Result? {
     var request = fields
-    #if os(iOS)
-    request["name"] = UIDevice.current.name
-    #else
-    request["name"] = Host.current().localizedName ?? ProcessInfo.processInfo.hostName
-    #endif
+    request["name"] = workspace_device_name
+    return await send_workspace_request(request)
+}
 
+@MainActor
+var workspace_device_name: String {
+    #if os(iOS)
+    UIDevice.current.name
+    #else
+    Host.current().localizedName ?? ProcessInfo.processInfo.hostName
+    #endif
+}
+
+@MainActor
+func send_workspace_request<Result: Decodable>(_ request: some Encodable & Sendable) async -> Result? {
     return await Task.detached { [request] in
         guard let data = try? JSONEncoder().encode(request) else { return nil }
 

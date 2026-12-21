@@ -28,6 +28,7 @@ struct ActionButton: View {
             .overlay {
                 if prominent && !is_enabled && !working {
                     button_title
+                        .padding(.horizontal, 16)
                         .foregroundStyle(Color(white: color_scheme == .dark ? 0.17 : 0.91))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Color(white: color_scheme == .dark ? 0.59 : 0.35), in: Capsule())

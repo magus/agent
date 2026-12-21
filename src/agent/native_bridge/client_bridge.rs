@@ -52,6 +52,48 @@ fn dispatch(request: Request) -> io::Result<Value> {
         Request::WorkspaceMemberships { name } => {
             return workspace_service_request(name, json!({"workspace_action": "memberships"}));
         }
+        Request::WorkspaceDevices { name, workspace_id } => {
+            let list = json!({"workspace_action": "access", "workspace_id": workspace_id});
+            return workspace_service_request(name, list);
+        }
+        Request::CreateInvite {
+            name,
+            workspace_id,
+            access,
+        } => {
+            let invite = json!({
+                "workspace_action": "create_invite",
+                "workspace_id": workspace_id,
+                "access": access
+            });
+            return workspace_service_request(name, invite);
+        }
+        Request::DecideLink {
+            name,
+            workspace_id,
+            request_id,
+            approve,
+        } => {
+            let decision = json!({
+                "workspace_action": "decide_link",
+                "workspace_id": workspace_id,
+                "request_id": request_id,
+                "approve": approve
+            });
+            return workspace_service_request(name, decision);
+        }
+        Request::UpdateDevice {
+            name,
+            workspace_id,
+            change,
+        } => {
+            let update = json!({
+                "workspace_action": "update_device",
+                "workspace_id": workspace_id,
+                "change": change
+            });
+            return workspace_service_request(name, update);
+        }
         Request::RenameWorkspace {
             name,
             workspace_id,
@@ -337,6 +379,10 @@ fn dispatch(request: Request) -> io::Result<Value> {
         },
         Request::Initialize { .. }
         | Request::WorkspaceMemberships { .. }
+        | Request::WorkspaceDevices { .. }
+        | Request::CreateInvite { .. }
+        | Request::DecideLink { .. }
+        | Request::UpdateDevice { .. }
         | Request::RenameWorkspace { .. }
         | Request::ReplaceSecretKey { .. }
         | Request::CreateWorkspace { .. }
@@ -389,6 +435,26 @@ enum Request {
     },
     WorkspaceMemberships {
         name: String,
+    },
+    WorkspaceDevices {
+        name: String,
+        workspace_id: String,
+    },
+    CreateInvite {
+        name: String,
+        workspace_id: String,
+        access: Value,
+    },
+    DecideLink {
+        name: String,
+        workspace_id: String,
+        request_id: String,
+        approve: bool,
+    },
+    UpdateDevice {
+        name: String,
+        workspace_id: String,
+        change: Value,
     },
     Initialize {
         directory: String,

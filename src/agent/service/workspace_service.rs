@@ -1,6 +1,7 @@
 use super::central_service::CentralService;
 use super::chatgpt::ChatGptClient;
 use super::service_store::{ServiceStore, save_json};
+use super::workspace_devices::DeviceChange;
 use super::workspace_registry::{DeviceAccess, Workspace, WorkspaceInvite, WorkspaceRegistry};
 use crate::devices::{DeviceService, ToolConnection};
 use crate::protocol::Endpoint;
@@ -57,6 +58,10 @@ impl WorkspaceService {
     }
 
     pub fn handle(&self, sender: Target, request: Value) -> io::Result<Value> {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
         if let Some(workspace_id) = request["workspace_id"].as_str() {
             let registry = self.registry.read().unwrap();
             let member = registry
@@ -64,10 +69,6 @@ impl WorkspaceService {
                 .get(workspace_id)
                 .is_some_and(|workspace| workspace.access_by_device.contains_key(&sender.id));
             if member {
-                let now = std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap_or_default()
-                    .as_secs();
                 self.last_contact
                     .lock()
                     .unwrap()
@@ -89,10 +90,12 @@ impl WorkspaceService {
                     .as_ref()
                     .filter(|id| ids.contains(id));
                 let mut memberships = Vec::new();
+                let mut contact = self.last_contact.lock().unwrap();
                 for (id, workspace) in &registry.workspace_by_id {
                     let Some(access) = workspace.access_by_device.get(&sender.id) else {
                         continue;
                     };
+                    contact.insert((id.clone(), sender.id.clone()), now);
                     let device_name = workspace
                         .name_by_device
                         .get(&sender.id)
@@ -105,6 +108,7 @@ impl WorkspaceService {
                         "device_name": device_name
                     }));
                 }
+                drop(contact);
 
                 let mut pending_requests = Vec::new();
                 for (id, link) in &registry.link_by_id {
@@ -152,10 +156,9 @@ impl WorkspaceService {
                     let mut workspace = Workspace {
                         name: super::default_workspace_name::default_workspace_name(&id),
                         recovery_verifier,
-                        name_by_device: BTreeMap::from([(sender.id.clone(), sender.name)]),
-                        access_by_device: BTreeMap::from([(sender.id.clone(), first_admin)]),
                         ..Default::default()
                     };
+                    workspace.grant_access(&sender, &first_admin);
                     workspace.record_access("create", &sender.id, &sender.id);
                     registry.workspace_by_id.insert(id.clone(), workspace);
                     Ok(())
@@ -330,13 +333,7 @@ impl WorkspaceService {
                 {
                     return Err(denied());
                 }
-                let mut requests = BTreeMap::new();
-                for (id, link) in &registry.link_by_id {
-                    if link.workspace_id == workspace_id && link.valid() && link.decision.is_none()
-                    {
-                        requests.insert(id, json!({"device":link.requester, "access":link.access, "expires_at":link.expiry_timestamp()}));
-                    }
-                }
+                let requests = registry.pending_requests(&workspace_id);
                 Ok(json!({"request_by_id":requests}))
             }
             WorkspaceRequest::DecideLink {
@@ -394,6 +391,13 @@ impl WorkspaceService {
                 };
                 Ok(json!({"status":state}))
             }
+            WorkspaceRequest::UpdateDevice {
+                workspace_id,
+                change,
+            } => self.update(|registry| {
+                let workspace = registry.admin_workspace_mut(&workspace_id, &sender.id)?;
+                workspace.update_device(&sender.id, change)
+            }),
             WorkspaceRequest::RemoveAccess {
                 workspace_id,
                 device_id,
@@ -402,23 +406,13 @@ impl WorkspaceService {
             } => {
                 self.update(|registry| {
                     let workspace = registry.admin_workspace_mut(&workspace_id, &sender.id)?;
-                    let last_admin = access.admin
-                        && workspace.is_admin(&device_id)
-                        && workspace
-                            .access_by_device
-                            .values()
-                            .filter(|grant| grant.admin)
-                            .count()
-                            == 1;
-                    if last_admin {
+                    if access.admin && workspace.last_admin(&device_id) {
                         let key = recovery_key.as_ref().ok_or_else(|| {
                             io::Error::other(
                                 "Verify your secret key before removing the last admin",
                             )
                         })?;
-                        if format!("{:x}", Sha256::digest(key.as_bytes()))
-                            != workspace.recovery_verifier
-                        {
+                        if !workspace.key_matches(key) {
                             return Err(denied());
                         }
                     }
@@ -475,10 +469,14 @@ impl WorkspaceService {
                     .keys()
                     .filter_map(|id| {
                         let at = contact.get(&(workspace_id.clone(), id.clone()))?;
-                        Some((id, at))
+                        Some((id, *at))
                     })
                     .collect();
+                drop(contact);
                 Ok(json!({
+                    "viewer_id":sender.id,
+                    "workspace_name":workspace.name,
+                    "request_by_id":registry.pending_requests(&workspace_id),
                     "access_by_device":workspace.access_by_device,
                     "name_by_device":workspace.name_by_device,
                     "last_contact_by_device":last_contact_by_device
@@ -602,6 +600,22 @@ impl DeviceAccess {
 }
 
 impl WorkspaceRegistry {
+    fn pending_requests(&self, workspace_id: &str) -> BTreeMap<&str, Value> {
+        let mut requests = BTreeMap::new();
+        for (id, link) in &self.link_by_id {
+            if link.workspace_id != workspace_id || link.decision.is_some() || !link.valid() {
+                continue;
+            }
+            let request = json!({
+                "device":link.requester,
+                "access":link.access,
+                "expires_at":link.expiry_timestamp()
+            });
+            requests.insert(id.as_str(), request);
+        }
+        requests
+    }
+
     fn check_distinct_key(&self, id: &str, verifier: &str) -> io::Result<()> {
         if self
             .workspace_by_id
@@ -624,20 +638,6 @@ impl WorkspaceRegistry {
 impl Workspace {
     fn join_preview(&self, access: &DeviceAccess) -> Value {
         json!({"name": self.name, "admin": access.admin, "tool": access.tool})
-    }
-
-    fn grant_access(&mut self, device: &Target, access: &DeviceAccess) {
-        let grant = self.access_by_device.entry(device.id.clone()).or_default();
-        grant.admin |= access.admin;
-        grant.tool |= access.tool;
-        self.name_by_device
-            .insert(device.id.clone(), device.name.clone());
-    }
-
-    fn is_admin(&self, device: &str) -> bool {
-        self.access_by_device
-            .get(device)
-            .is_some_and(|grant| grant.admin)
     }
 }
 
@@ -706,6 +706,10 @@ enum WorkspaceRequest {
     RequestStatus {
         workspace_id: String,
         request_id: String,
+    },
+    UpdateDevice {
+        workspace_id: String,
+        change: DeviceChange,
     },
     RemoveAccess {
         workspace_id: String,

@@ -72,7 +72,12 @@ final class SecretKeyTests: ScreenCapture {
 
         XCTAssertTrue(app.buttons["Devices"].appears(within: 5))
         XCTAssertTrue(app.buttons["Devices"].isEnabled)
-        app.buttons["Devices"].tap()
+        XCTAssertTrue(app.windows.element(boundBy: 1).disappears(within: 2))
         try save("agent/workspace", "workspace_role_admin")
+
+        app.buttons["Devices"].tap()
+        XCTAssertTrue(app.buttons["Edit device"].appears(within: 5))
+        app.buttons["Back"].tap()
+        XCTAssertTrue(app.buttons["Devices"].appears(within: 5))
     }
 }

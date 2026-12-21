@@ -26,6 +26,8 @@ mod device;
 #[path = "core/runner/runner.rs"]
 mod runner;
 
+#[path = "screens/agent/devices/mod.rs"]
+mod devices;
 #[path = "screens/agent/join_workspace/mod.rs"]
 mod join_workspace;
 #[path = "screens/agent/secret_key/mod.rs"]

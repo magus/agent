@@ -4,6 +4,7 @@ struct WorkspaceHome: View {
     let workspace: WorkspaceMembership
     let connected: Bool
     let switch_workspace: () -> Void
+    let devices: () -> Void
     let settings: () -> Void
 
     var body: some View {
@@ -25,7 +26,7 @@ struct WorkspaceHome: View {
 
                 if workspace.admin {
                     VStack(spacing: 12) {
-                        ActionButton("Devices") {}
+                        ActionButton("Devices", action: devices)
                         ActionButton("Clients") {}
                         ActionButton("Settings", action: settings)
                     }
