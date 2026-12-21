@@ -22,7 +22,7 @@ struct ReplaceSecretKey: View {
         }
         .fixedSize(horizontal: false, vertical: true)
 
-        SecretKeyField(secret_key: key.value, copied_at: $copied_at)
+        CopyField(kind: .secret_key, value: key.value, copied_at: $copied_at)
 
         VStack(spacing: 12) {
             SecretKeyConfirmation(

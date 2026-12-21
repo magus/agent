@@ -24,9 +24,17 @@ final class WorkspaceSettingsTests: ScreenCapture {
         let submit = app.buttons["Save name"]
         press(edit)
         XCTAssertTrue(submit.appears(within: 5))
+        #if os(iOS)
+        // The keyboard lifts the sheet after the checkmark appears.
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.appears(within: 5))
+        #endif
         press(submit)
         XCTAssertTrue(edit.appears(within: 5))
         XCTAssertFalse(app.buttons["Failed to rename workspace"].exists)
+        #if os(iOS)
+        XCTAssertTrue(keyboard.disappears(within: 5))
+        #endif
 
         press(edit)
         let field = app.textFields["Workspace name"]
@@ -42,7 +50,7 @@ final class WorkspaceSettingsTests: ScreenCapture {
         field.typeText("Quiet Lake")
         #if os(iOS)
         title.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.disappears(within: 3))
+        XCTAssertTrue(keyboard.disappears(within: 3))
         XCTAssertTrue(submit.isEnabled)
         #endif
         try save(screen, "editing")

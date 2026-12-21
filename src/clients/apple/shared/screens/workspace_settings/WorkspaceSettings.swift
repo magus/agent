@@ -12,9 +12,6 @@ struct WorkspaceSettings: View {
     @State private var saving = false
     @State private var proposed_key: SecretKey?
     @FocusState private var focused: Bool
-    #if os(iOS)
-    @State private var height: CGFloat = 260
-    #endif
 
     init(workspace: WorkspaceMembership, renamed: @escaping (String) -> Void) {
         self.workspace = workspace
@@ -23,32 +20,7 @@ struct WorkspaceSettings: View {
     }
 
     var body: some View {
-        Group {
-            #if os(iOS)
-            ScrollView {
-                content
-                    .padding(.top, 8)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .presentationDetents([.height(height)])
-            .presentationDragIndicator(.visible)
-            #else
-            content
-                .frame(width: 420)
-                .fixedSize(horizontal: false, vertical: true)
-                .onExitCommand(perform: cancel)
-                .background { OutsideSheetClick(dismiss: cancel) }
-            #endif
-        }
-        .interactiveDismissDisabled(saving)
-        .onChange(of: workspace.name) {
-            if !editing { name = workspace.name }
-        }
-    }
-
-    private var content: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        WorkspaceSheet(saving: saving, cancel: cancel, dismiss_keyboard: { focused = false }) {
             if let proposed_key {
                 ReplaceSecretKey(
                     workspace_id: workspace.id,
@@ -76,15 +48,9 @@ struct WorkspaceSettings: View {
                 .disabled(editing)
             }
         }
-        .padding(24)
-        #if os(iOS)
-        .background {
-            Color.clear
-                .contentShape(.rect)
-                .onTapGesture { focused = false }
-                .accessibilityHidden(true)
+        .onChange(of: workspace.name) {
+            if !editing { name = workspace.name }
         }
-        #endif
     }
 
     private var trimmed: String {

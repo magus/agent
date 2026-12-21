@@ -18,7 +18,7 @@ struct SaveKey: View {
                         .font(.largeTitle.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
 
-                    SecretKeyField(secret_key: draft.secret_key, copied_at: $copied_at)
+                    CopyField(kind: .secret_key, value: draft.secret_key, copied_at: $copied_at)
                     key_notes
                     confirmation
                 }
@@ -44,7 +44,7 @@ struct SaveKey: View {
                     Spacer(minLength: 0)
 
                     VStack(alignment: .leading, spacing: 24) {
-                        SecretKeyField(secret_key: draft.secret_key, copied_at: $copied_at)
+                        CopyField(kind: .secret_key, value: draft.secret_key, copied_at: $copied_at)
                         key_notes
                     }
                     .padding(24)

@@ -75,7 +75,6 @@ struct AppNavigation: View {
                     }
                     refresh += 1
                 }
-                .presentationBackground(sheet_background)
             }
             .sheet(item: $direct_join) { request in
                 join_workspace(request, from_add: false)
