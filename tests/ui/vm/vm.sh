@@ -4,7 +4,12 @@ set -euo pipefail
 input='/Volumes/My Shared Files/input'
 output='/Volumes/My Shared Files/output'
 cd "$input"
-xcodebuild -version | diff -u xcode-version -
+
+host_xcode=$(paste -sd ' ' xcode-version)
+vm_xcode=$(xcodebuild -version | paste -sd ' ' -)
+if [[ $host_xcode != "$vm_xcode" ]]; then
+    echo "warning: host_xcode='$host_xcode' vm_xcode='$vm_xcode'" >&2
+fi
 
 workspace=$(mktemp -d)
 ditto tests "$workspace/tests"

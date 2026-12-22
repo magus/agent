@@ -144,7 +144,7 @@ for ((run=1; run<=count; run++)); do
             continue
         fi
         echo "$group group: $(awk '/^Group elapsed: / { print $3 }' "$out/$group.log")"
-        grep '^test result:' "$out/$group.log" || true
+        grep -E '^(test result:|warning: host_xcode=)' "$out/$group.log" || true
         if (( status )); then tail -15 "$out/$group.log"; fi
     done
     if [[ ! -s "$out/mac/report.json" || ! -s "$out/iphone/report.json" ]]; then

@@ -114,8 +114,16 @@ sudo inside the VM for installation and clock synchronization.
 The snapshot contains no Agent installation or test results. Each UI run supplies the
 current app and tests. Editing either does not require another `prepare`.
 
-Refresh the snapshot after changing Xcode, the runtime or the base, or increasing
-the simulator count. Preparation refuses to overwrite an existing snapshot.
+After a host Xcode update, keep using the existing snapshot. Normal runs warn when the
+Xcode builds differ and still run the tests. Refresh the snapshot if the VM can no longer
+run the host's test bundles, if you change the runtime or base, or if you increase the
+simulator count.
+
+If the host reports an outdated CoreSimulator, check `xcodebuild -checkFirstLaunchStatus`
+on the Mac. Open Xcode there to finish installing any pending support packages. The VM
+uses its own copy of CoreSimulator.
+
+Preparation refuses to overwrite an existing snapshot.
 To keep a fallback during a refresh, stop tests and rename the old snapshot with
 `tart rename agent-gallery-ready agent-gallery-previous`. Run `tests/run.sh prepare`
 and then `tests/run.sh 4` to verify the new image before removing the previous one.
@@ -137,9 +145,8 @@ Append a scenario to either single-platform command to run it alone. For example
 Single-platform runs leave the combined gallery intact. The runner prints the dated run folder.
 
 While the VM resumes, `tests/ui/vm/host_build_tests.sh` builds the requested apps and
-XCTest targets on the host. Each target uses two build jobs. The VM checks the
-Xcode version and copies the products from the read-only input folder. Only the
-capture folder is writable from the VM.
+XCTest targets on the host. Each target uses two build jobs. The VM copies the products
+from the read-only input folder. Only the capture folder is writable from the VM.
 
 The platforms run the same Rust scenario list. Each scenario has a separate service
 directory. When both platforms run, `vm.sh` starts the Mac tests first. It waits for
