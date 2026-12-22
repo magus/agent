@@ -1,15 +1,11 @@
 type Column = &'static [(&'static str, &'static str, &'static str)];
 type Flow = (&'static str, &'static str, &'static [Column]);
 
-const WELCOME: Column = &[
-    ("agent/welcome/initial", "Welcome", ""),
-    ("agent/welcome/startup_error", "Service unavailable", ""),
-];
+const WELCOME: Column = &[("agent/welcome/initial", "Welcome", "")];
 const SECRET_KEY: Column = &[
     ("agent/secret_key/initial", "Before saved key", ""),
     ("agent/secret_key/ready", "After saved key", ""),
     ("agent/secret_key/created", "Create workspace success", ""),
-    ("agent/secret_key/failed", "Create workspace failed", ""),
 ];
 const STATIC_INVITE: &str = "agent/join_workspace/initial_static";
 const JOIN_WORKSPACE: &[Column] = &[
@@ -17,11 +13,6 @@ const JOIN_WORKSPACE: &[Column] = &[
         ("agent/join_workspace/initial", "Invite link input", ""),
         (STATIC_INVITE, "Invite link with static icon", ""),
         ("agent/join_workspace/key_input", "Secret key input", ""),
-        (
-            "agent/join_workspace/unavailable",
-            "Invite lookup failed",
-            "",
-        ),
     ],
     &[
         (
@@ -30,19 +21,10 @@ const JOIN_WORKSPACE: &[Column] = &[
             "",
         ),
         ("agent/join_workspace/key_partial", "Partial secret key", ""),
-        (
-            "agent/join_workspace/key_unavailable",
-            "Secret key lookup failed",
-            "",
-        ),
     ],
     &[
         ("agent/join_workspace/invite", "Invite workspace", ""),
         ("agent/join_workspace/key", "Secret key workspace", ""),
-    ],
-    &[
-        ("agent/join_workspace/failed", "Request access failed", ""),
-        ("agent/join_workspace/key_failed", "Link device failed", ""),
     ],
 ];
 
@@ -76,18 +58,6 @@ const WORKSPACE_SETTINGS: &[Column] = &[
         ("agent/workspace_settings/editing", "Editing name", ""),
         ("agent/workspace_settings/key_ready", "After saved key", ""),
     ],
-    &[
-        (
-            "agent/workspace_settings/rename_failed",
-            "Rename failed",
-            "",
-        ),
-        (
-            "agent/workspace_settings/key_failed",
-            "Replace key failed",
-            "",
-        ),
-    ],
 ];
 
 const DEVICES: &[Column] = &[
@@ -96,27 +66,18 @@ const DEVICES: &[Column] = &[
         ("agent/devices/editing", "Edit device", ""),
         ("agent/devices/remove_admin", "Remove Admin", ""),
         ("agent/devices/last_admin", "Last Admin", ""),
-        ("agent/devices/invite", "Invite with Tool", ""),
-        ("agent/devices/approve_failed", "Approval failed", ""),
     ],
     &[
         ("agent/devices/incoming", "Incoming request", ""),
-        ("agent/devices/name_taken", "Name already in use", ""),
+        ("agent/devices/invite", "Invite with Tool", ""),
         ("agent/devices/remove_tool", "Remove Tool", ""),
         ("agent/devices/verify", "Verify secret key", ""),
-        ("agent/devices/invite_admin", "Invite with Admin", ""),
-        ("agent/devices/deny_failed", "Denial failed", ""),
     ],
     &[
         ("agent/devices/empty", "No devices", ""),
-        ("agent/devices/save_failed", "Save changes failed", ""),
+        ("agent/devices/invite_admin", "Invite with Admin", ""),
         ("agent/devices/remove_both", "Remove both roles", ""),
         ("agent/devices/key_mismatch", "Incorrect secret key", ""),
-        ("agent/devices/invite_failed", "Invite change failed", ""),
-    ],
-    &[
-        ("agent/devices/load_failed", "Load devices failed", ""),
-        ("agent/devices/changed", "Edited by another Admin", ""),
     ],
 ];
 

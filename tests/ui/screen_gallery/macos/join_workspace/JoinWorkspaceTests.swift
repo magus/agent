@@ -25,7 +25,6 @@ final class JoinWorkspaceTests: ScreenCapture {
         try await open_link(tool)
         let lookup_failure = app.buttons["Failed to load workspace"]
         XCTAssertTrue(lookup_failure.appears(within: 5))
-        try save("agent/join_workspace", "unavailable")
         XCTAssertTrue(field.isEnabled)
 
         try await open_link(tool)
@@ -45,7 +44,6 @@ final class JoinWorkspaceTests: ScreenCapture {
 
         request.short_click()
         XCTAssertTrue(app.buttons["Failed to request access"].appears(within: 5))
-        try save("agent/join_workspace", "failed")
         request.short_click()
         let cancel = app.buttons["Cancel request for Studio"]
         XCTAssertTrue(cancel.appears(within: 5))
@@ -68,7 +66,6 @@ final class JoinWorkspaceTests: ScreenCapture {
 
         key.typeText("FixtureOnly")
         XCTAssertTrue(lookup_failure.appears(within: 5))
-        try save("agent/join_workspace", "key_unavailable")
         XCTAssertTrue(key.isEnabled)
         lookup_failure.short_click()
 
@@ -84,7 +81,6 @@ final class JoinWorkspaceTests: ScreenCapture {
         link.short_click()
         let failure = app.buttons["Failed to link device"]
         XCTAssertTrue(failure.appears(within: 5))
-        try save("agent/join_workspace", "key_failed")
         failure.short_click()
         link.short_click()
         let approved = app.buttons["Studio"]

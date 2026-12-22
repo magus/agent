@@ -108,6 +108,15 @@ reports through `core/capture/gallery_index.rs`. The web page and its build scri
 Start with the test that already reaches the state. Assert what should be visible, then save the
 capture there. For example, Create workspace captures `workspace_role_admin` on arrival.
 
+Keep distinct layouts such as empty lists, inline errors and confirmation dialogs. When a
+failure only shows a toast, check its message and recovery in the test. The Toast gallery
+already covers the shared appearance and message widths.
+
+If no test visits the state, set up the starting data in the service fixture. For example,
+the Devices tests start with an existing workspace and open the list in one tap. For a
+component that can be reviewed in isolation, render the view directly as
+[ToastTests](core/xctest/shared/ToastTests.swift) does.
+
 - Put XCTest cases under `macos/<screen>/` and `iphone/<screen>/`. The two targets in
   `tests/ui/UITests.xcodeproj` discover Swift files in their platform directories.
   Use the same class and method names, such as `WorkspaceTests/test_workspace_role_tool`.

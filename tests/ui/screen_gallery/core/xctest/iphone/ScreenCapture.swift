@@ -17,6 +17,21 @@ class ScreenCapture: XCTestCase {
         app.launch()
     }
 
+    // XCTest can find a toast while it is still sliding into place.
+    func toast_center_y(_ toast: XCUIElement) -> CGFloat {
+        let deadline = ContinuousClock.now + .seconds(2)
+        var frame = toast.frame
+        repeat {
+            Thread.sleep(forTimeInterval: 0.05)
+            let next = toast.frame
+            if !next.isEmpty && next == frame { return next.midY }
+            frame = next
+        } while ContinuousClock.now < deadline
+
+        XCTFail("The toast did not settle")
+        return frame.midY
+    }
+
     func save(_ screen: String, _ state: String) throws {
         let start = ContinuousClock.now
         defer { print("Capture \(screen)/\(state): \(start.duration(to: .now))") }

@@ -37,7 +37,6 @@ final class SecretKeyTests: ScreenCapture {
 
         XCTAssertTrue(app.buttons["Failed to create workspace"].appears(within: 8))
         XCTAssertEqual(key.value as? String, saved)
-        try save_key("agent/secret_key", "failed", key: key)
         create.short_click()
 
         let toast = app.buttons["Workspace created"]

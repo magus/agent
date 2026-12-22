@@ -54,7 +54,6 @@ final class WorkspaceSettingsTests: ScreenCapture {
         let failed = app.buttons["Failed to rename workspace"]
         XCTAssertTrue(failed.appears(within: 5))
         XCTAssertEqual(field.value as? String, "Quiet Lake")
-        try save(screen, "rename_failed")
         press(submit)
         XCTAssertTrue(edit.appears(within: 5))
         XCTAssertTrue(app.staticTexts["Quiet Lake"].exists)
@@ -88,7 +87,6 @@ final class WorkspaceSettingsTests: ScreenCapture {
         press(activate)
         XCTAssertTrue(app.buttons["Failed to replace secret key"].appears(within: 5))
         XCTAssertEqual(key.value as? String, saved)
-        try save_key(screen, "key_failed", key: key)
         press(activate)
         XCTAssertTrue(activate.disappears(within: 5))
         XCTAssertTrue(app.buttons["Quiet Lake, switch workspace"].appears(within: 5))

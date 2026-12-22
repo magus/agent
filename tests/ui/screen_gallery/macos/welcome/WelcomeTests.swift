@@ -15,7 +15,6 @@ final class WelcomeTests: ScreenCapture {
         app.buttons["Create workspace"].short_click()
         XCTAssertTrue(error.appears(within: 5))
         assert_welcome()
-        try save("agent/welcome", "startup_error")
 
         app.buttons["Join workspace"].short_click()
         XCTAssertTrue(app.sheets.firstMatch.appears(within: 5))

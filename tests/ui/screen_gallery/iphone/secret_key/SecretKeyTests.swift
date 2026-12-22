@@ -43,10 +43,9 @@ final class SecretKeyTests: ScreenCapture {
         let failure = app.buttons["Failed to create workspace"]
         XCTAssertTrue(failure.appears(within: 10))
         XCTAssertEqual(key.value as? String, saved)
-        try save_key("agent/secret_key", "failed", key: key)
         let back = bar.buttons["Back"]
         XCTAssertTrue(back.isHittable)
-        XCTAssertEqual(failure.frame.midY, back.frame.midY, accuracy: 1)
+        XCTAssertEqual(toast_center_y(failure), back.frame.midY, accuracy: 1)
         failure.tap()
 
         // The message leaves the accessibility tree before its overlay stops handling touches.

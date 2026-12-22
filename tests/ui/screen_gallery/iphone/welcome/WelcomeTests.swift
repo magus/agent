@@ -27,7 +27,6 @@ final class WelcomeTests: ScreenCapture {
         XCTAssertEqual(app.windows.count, 2)
         XCTAssertTrue(app.buttons["Create workspace"].isEnabled)
         XCTAssertTrue(app.buttons["Join workspace"].isEnabled)
-        try save("agent/welcome", "startup_error")
 
         app.buttons["Create workspace"].tap()
         XCTAssertTrue(app.navigationBars["Secret key"].appears(within: 5))

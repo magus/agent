@@ -29,9 +29,7 @@ final class JoinWorkspaceTests: ScreenCapture {
         let lookup_failure = app.buttons["Failed to load workspace"]
         XCTAssertTrue(lookup_failure.appears(within: 5))
 
-        // The toast enters the accessibility tree while it is sliding in.
-        try save("agent/join_workspace", "unavailable")
-        let toast_y = lookup_failure.frame.midY
+        let toast_y = toast_center_y(lookup_failure)
         XCTAssertLessThan(toast_y, app.frame.height * 0.15)
         XCTAssertFalse(app.buttons["Retry"].exists)
         XCTAssertFalse(request.isEnabled)
@@ -66,8 +64,7 @@ final class JoinWorkspaceTests: ScreenCapture {
         request.tap()
         let failed = app.buttons["Failed to request access"]
         XCTAssertTrue(failed.appears(within: 5))
-        try save("agent/join_workspace", "failed")
-        XCTAssertEqual(failed.frame.midY, toast_y, accuracy: 2)
+        XCTAssertEqual(toast_center_y(failed), toast_y, accuracy: 2)
         failed.tap()
         request.tap()
         let cancel = app.buttons["Cancel request for Studio"]
@@ -99,7 +96,6 @@ final class JoinWorkspaceTests: ScreenCapture {
         let sheet_settled = NSPredicate { _, _ in abs(key.frame.minY - resting_key_y) <= 2 }
         let settled = XCTNSPredicateExpectation(predicate: sheet_settled, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 2), .completed)
-        try save("agent/join_workspace", "key_unavailable")
 
         lookup_failure.tap()
         XCTAssertTrue(lookup_failure.disappears(within: 2))
@@ -140,8 +136,7 @@ final class JoinWorkspaceTests: ScreenCapture {
         let link_failure = app.buttons["Failed to link device"]
         XCTAssertTrue(link_failure.appears(within: 5))
         XCTAssertTrue(link.isEnabled)
-        try save("agent/join_workspace", "key_failed")
-        XCTAssertEqual(link_failure.frame.midY, toast_y, accuracy: 2)
+        XCTAssertEqual(toast_center_y(link_failure), toast_y, accuracy: 2)
 
         link_failure.tap()
         link.tap()
