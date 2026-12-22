@@ -35,6 +35,11 @@ class ScreenCapture: XCTestCase {
         super.tearDown()
     }
 
+    func start_after_welcome() {
+        // The Mac app is already running. Escape ends just the opening animation.
+        app.typeKey(.escape, modifierFlags: [])
+    }
+
     func open_link(_ url: URL) async throws {
         // A direct sandbox launch does not register the invite scheme with Launch Services.
         let bundle = try XCTUnwrap(agent.bundleURL)

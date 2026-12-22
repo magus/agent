@@ -6,7 +6,7 @@ final class DevicesTests: ScreenCapture {
     private let screen = "agent/devices"
 
     func test_devices() throws {
-        try open_devices()
+        open_devices()
         let phone = app.buttons["edit-phone"]
         let studio = app.buttons["edit-studio"]
         let test = app.buttons["edit-test"]
@@ -37,14 +37,23 @@ final class DevicesTests: ScreenCapture {
         XCTAssertTrue(field.appears(within: 5))
         XCTAssertEqual(field.value as? String, "Test Mac")
 
+        try check_conflicting_edit()
+        press(test)
+        XCTAssertTrue(field.appears(within: 5))
+        XCTAssertEqual(field.value as? String, "Design Mac")
+        check_switch(app.switches["Admin"], on: false)
+        check_switch(app.switches["Tool"], on: false)
+
         replace_text(field, with: "Mac mini")
         press(app.switches["Tool"])
         press(submit)
-        try check_error("Device name already in use", state: "name_taken")
+        let duplicate = expect_error("Device name already in use")
+        try save(screen, "name_taken")
         XCTAssertEqual(field.value as? String, "Mac mini")
         replace_text(field, with: "Office Mac")
         field.typeText("\n")
         XCTAssertTrue(test.appears(within: 5))
+        XCTAssertTrue(duplicate.disappears(within: 2))
 
         press(test)
         XCTAssertTrue(field.appears(within: 5))
@@ -84,63 +93,34 @@ final class DevicesTests: ScreenCapture {
     }
 
     func test_device_requests() throws {
-        try open_devices()
+        open_devices()
         let approve = app.buttons["Approve"]
         XCTAssertTrue(approve.appears(within: 5))
         XCTAssertGreaterThanOrEqual(approve.frame.height, 44)
         XCTAssertLessThan(approve.frame.midY, app.buttons["edit-phone"].frame.midY)
         try save(screen, "incoming")
         press(approve)
-        let failure = app.buttons["Failed to approve request"]
-        XCTAssertTrue(failure.appears(within: 5))
+        let approval = expect_error("Failed to approve request")
         try save(screen, "approve_failed")
 
         // Retrying while the previous error is visible should clear it.
         press(approve)
-        XCTAssertTrue(failure.disappears(within: 2))
+        XCTAssertTrue(approval.disappears(within: 2))
         XCTAssertTrue(app.buttons["edit-MacBook"].appears(within: 5))
 
         // A second device now requests access. Denying it leaves the first enrolled.
         press(app.buttons["Deny request"])
-        try check_error("Failed to deny request", state: "deny_failed")
+        let denial = expect_error("Failed to deny request")
+        try save(screen, "deny_failed")
         press(app.buttons["Deny request"])
+        XCTAssertTrue(denial.disappears(within: 2))
         XCTAssertTrue(approve.disappears(within: 5))
         XCTAssertTrue(app.buttons["edit-MacBook"].exists)
         XCTAssertFalse(app.buttons["edit-Office Mac"].exists)
     }
 
-    func test_device_errors() throws {
-        try open_devices()
-        let edit = app.buttons["edit-test"]
-        XCTAssertTrue(edit.appears(within: 5))
-
-        // The previous offer stays intact if loading the new link fails.
-        press(app.buttons["Invite device"])
-        let tool = try check_code()
-        press(app.switches["Admin"])
-        try check_error("Failed to create invite", state: "invite_failed")
-        XCTAssertEqual(try check_code(), tool)
-        dismiss_invite()
-
-        press(edit)
-        let submit = app.buttons["Save changes"]
-        press(app.switches["Admin"])
-        press(submit)
-        try check_error("Failed to save changes", state: "save_failed")
-        XCTAssertTrue(submit.exists)
-
-        // On retry the service has a newer edit. Never overwrite it with this draft.
-        press(submit)
-        try check_error("Device changed elsewhere", state: "changed")
-        XCTAssertTrue(edit.appears(within: 5))
-        press(edit)
-        let name = app.textFields["Device name"]
-        XCTAssertTrue(name.appears(within: 5))
-        XCTAssertEqual(name.value as? String, "Design Mac")
-    }
-
     func test_last_admin() throws {
-        try open_devices()
+        open_devices()
         let edit = app.buttons["Edit device"]
         XCTAssertTrue(edit.appears(within: 5))
         try save(screen, "last_admin")
@@ -193,22 +173,37 @@ final class DevicesTests: ScreenCapture {
     }
 
     func test_devices_empty() throws {
-        try open_devices()
-        try check_error("Failed to load devices", state: "load_failed")
+        open_devices()
+        let failure = expect_error("Failed to load devices")
+        try save(screen, "load_failed")
+        dismiss_error(failure)
         press(app.buttons["Devices"])
         XCTAssertTrue(app.staticTexts["No devices"].appears(within: 5))
         try save(screen, "empty")
     }
 
-    private func open_devices() throws {
-        #if os(iOS)
-        let endpoint = try XCTUnwrap(ProcessInfo.processInfo.environment["AGENT_LOCAL_WORKSPACE_SERVICE"])
-        app.launchEnvironment["AGENT_LOCAL_WORKSPACE_SERVICE"] = endpoint
-        app.launch()
-        #endif
+    private func open_devices() {
+        start_after_welcome()
         let devices = app.buttons["Devices"]
         XCTAssertTrue(devices.appears(within: 15))
         press(devices)
+    }
+
+    private func check_conflicting_edit() throws {
+        let submit = app.buttons["Save changes"]
+        press(app.switches["Admin"])
+        press(submit)
+        let failure = expect_error("Failed to save changes")
+        try save(screen, "save_failed")
+        XCTAssertTrue(submit.exists)
+
+        // Another Admin renames the device before the retry.
+        press(submit)
+        let conflict = expect_error("Device changed elsewhere")
+        try save(screen, "changed")
+        XCTAssertFalse(failure.exists)
+        dismiss_error(conflict)
+        XCTAssertTrue(app.buttons["edit-test"].appears(within: 5))
     }
 
     private func remove_last_admin() throws {
@@ -233,8 +228,16 @@ final class DevicesTests: ScreenCapture {
         check_switch(tool_role, on: true)
         try save(screen, "invite")
         let tool = try check_code()
+
+        // A failed change must keep the original Tool link and QR code.
+        press(admin_role)
+        let failure = expect_error("Failed to create invite")
+        try save(screen, "invite_failed")
+        XCTAssertEqual(try check_code(), tool)
+
         press(tool_role)
         let none = try check_code()
+        XCTAssertTrue(failure.disappears(within: 2))
         press(admin_role)
         let admin = try check_code()
         check_switch(admin_role, on: true)
@@ -284,10 +287,13 @@ final class DevicesTests: ScreenCapture {
         return expected
     }
 
-    private func check_error(_ label: String, state: String) throws {
+    private func expect_error(_ label: String) -> XCUIElement {
         let toast = app.buttons[label]
         XCTAssertTrue(toast.appears(within: 5))
-        try save(screen, state)
+        return toast
+    }
+
+    private func dismiss_error(_ toast: XCUIElement) {
         if toast.exists { press(toast) }
         XCTAssertTrue(toast.disappears(within: 5))
     }

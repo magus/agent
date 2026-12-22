@@ -3,9 +3,7 @@ import XCTest
 @MainActor
 final class SecretKeyTests: ScreenCapture {
     func test_secret_key() throws {
-        let endpoint = try XCTUnwrap(ProcessInfo.processInfo.environment["AGENT_LOCAL_WORKSPACE_SERVICE"])
-        app.launchEnvironment["AGENT_LOCAL_WORKSPACE_SERVICE"] = endpoint
-        app.launch()
+        start_after_welcome()
 
         let create = app.buttons["Create workspace"]
         XCTAssertTrue(create.appears(within: 15))

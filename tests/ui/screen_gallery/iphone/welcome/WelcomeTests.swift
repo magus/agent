@@ -3,8 +3,6 @@ import XCTest
 @MainActor
 final class WelcomeTests: ScreenCapture {
     func test_welcome() throws {
-        let endpoint = try XCTUnwrap(ProcessInfo.processInfo.environment["AGENT_LOCAL_WORKSPACE_SERVICE"])
-        app.launchEnvironment["AGENT_LOCAL_WORKSPACE_SERVICE"] = endpoint
         app.launch()
 
         assert_welcome()
@@ -44,8 +42,7 @@ final class WelcomeTests: ScreenCapture {
         assert_welcome()
 
         app.terminate()
-        app.launchEnvironment["AGENT_DISABLE_WELCOME_METAL"] = "1"
-        app.launch()
+        start_after_welcome()
         assert_welcome()
 
         app.buttons["Join workspace"].tap()

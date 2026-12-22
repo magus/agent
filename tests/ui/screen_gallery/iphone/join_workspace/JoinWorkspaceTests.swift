@@ -5,8 +5,6 @@ import XCTest
 @MainActor
 final class JoinWorkspaceTests: ScreenCapture {
     func test_join_workspace() throws {
-        let endpoint = try XCTUnwrap(ProcessInfo.processInfo.environment["AGENT_LOCAL_WORKSPACE_SERVICE"])
-        app.launchEnvironment["AGENT_LOCAL_WORKSPACE_SERVICE"] = endpoint
         app.launch()
 
         let join = app.buttons["Join workspace"]

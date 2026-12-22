@@ -3,11 +3,7 @@ import XCTest
 @MainActor
 final class WorkspacesTests: ScreenCapture {
     func test_workspaces() throws {
-        #if os(iOS)
-        let endpoint = try XCTUnwrap(ProcessInfo.processInfo.environment["AGENT_LOCAL_WORKSPACE_SERVICE"])
-        app.launchEnvironment["AGENT_LOCAL_WORKSPACE_SERVICE"] = endpoint
-        app.launch()
-        #endif
+        start_after_welcome()
 
         let approved = app.buttons["Amber Grove"]
         XCTAssertTrue(approved.appears(within: 15))

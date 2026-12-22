@@ -19,9 +19,11 @@ pub(in super::super) fn start(
     };
     seed_workspace(directory, device_name, viewer, case == "last_admin")?;
 
+    let home = directory.to_owned();
     let first_load = AtomicBool::new(true);
     let first_approval = AtomicBool::new(true);
     let first_denial = AtomicBool::new(true);
+    let first_admin_invite = AtomicBool::new(true);
     let first_save = AtomicBool::new(true);
     isolated_service::serve(directory, endpoint, move |service, mut sender, request| {
         // Map the test app's temporary identity to the matching member in the fixture.
@@ -48,25 +50,31 @@ pub(in super::super) fn start(
             return Err(io::Error::other("Denial unavailable"));
         }
 
-        if case == "device_errors" {
-            if action == "create_invite" && request["access"]["admin"] == true {
-                return Err(io::Error::other("Invite unavailable"));
-            }
-            if action == "update_device" {
-                if first_save.swap(false, Ordering::Relaxed) {
-                    return Err(io::Error::other("Save unavailable"));
-                }
+        let admin_invite = action == "create_invite" && request["access"]["admin"] == true;
+        if admin_invite && first_admin_invite.swap(false, Ordering::Relaxed) {
+            return Err(io::Error::other("Invite unavailable"));
+        }
 
-                // Another Admin saves first while this device retries its edit.
-                let other = if viewer == "phone" { "studio" } else { "phone" };
-                let mut rename = request.clone();
-                rename["change"]["updated"] = request["change"]["previous"].clone();
-                rename["change"]["updated"]["name"] = json!("Design Mac");
-                service.handle(requester(other), rename)?;
+        let grant_admin = action == "update_device"
+            && request["change"]["device_id"] == "test"
+            && request["change"]["updated"]["access"]["admin"] == true;
+        if grant_admin {
+            if first_save.swap(false, Ordering::Relaxed) {
+                return Err(io::Error::other("Save unavailable"));
             }
+            // Another Admin saves first while this device retries its edit.
+            let other = if viewer == "phone" { "studio" } else { "phone" };
+            let mut rename = request.clone();
+            rename["change"]["updated"] = request["change"]["previous"].clone();
+            rename["change"]["updated"]["name"] = json!("Design Mac");
+            service.handle(requester(other), rename)?;
         }
 
         let mut reply = service.handle(sender, request)?;
+        if grant_admin {
+            // Check the saved state before this test edits the same device again.
+            check(&home, "conflict")?;
+        }
         if approving {
             service.handle(requester("Office Mac"), join())?;
         }
@@ -174,9 +182,7 @@ pub(in super::super) fn check(directory: &Path, case: &str) -> io::Result<()> {
                 && access["studio"]["tool"] == true
         }
         "device_requests" => access["MacBook"]["tool"] == true && access["Office Mac"].is_null(),
-        "device_errors" => {
-            workspace["name_by_device"]["test"] == "Design Mac" && access["test"] == none
-        }
+        "conflict" => workspace["name_by_device"]["test"] == "Design Mac" && access["test"] == none,
         "last_admin" => access
             .as_object()
             .is_some_and(|map| map.len() == 1 && map.values().all(|grant| grant == &none)),

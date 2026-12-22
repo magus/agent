@@ -5,11 +5,7 @@ final class WorkspaceSettingsTests: ScreenCapture {
     private let screen = "agent/workspace_settings"
 
     func test_workspace_settings() throws {
-        #if os(iOS)
-        let endpoint = try XCTUnwrap(ProcessInfo.processInfo.environment["AGENT_LOCAL_WORKSPACE_SERVICE"])
-        app.launchEnvironment["AGENT_LOCAL_WORKSPACE_SERVICE"] = endpoint
-        app.launch()
-        #endif
+        start_after_welcome()
 
         let settings = app.buttons["Settings"]
         XCTAssertTrue(settings.appears(within: 15))
@@ -77,11 +73,13 @@ final class WorkspaceSettingsTests: ScreenCapture {
         let saved = try XCTUnwrap(key.value as? String)
         XCTAssertNotEqual(discarded, saved)
         XCTAssertEqual(saved.count, 22)
-        XCTAssertTrue(confirm.wait(for: \.isEnabled, toEqual: true, timeout: 6))
-        try save_key(screen, "key_initial", key: key)
+
+        // Copy while confirmation is disabled. Wait for both controls before capturing.
         press(app.buttons["Copy secret key"])
         XCTAssertTrue(app.buttons["Secret key copied"].exists)
+        XCTAssertTrue(confirm.wait(for: \.isEnabled, toEqual: true, timeout: 6))
         XCTAssertTrue(app.buttons["Copy secret key"].appears(within: 5))
+        try save_key(screen, "key_initial", key: key)
 
         press(confirm)
         let activate = app.buttons["Replace key"]

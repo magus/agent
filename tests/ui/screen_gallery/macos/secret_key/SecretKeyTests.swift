@@ -4,6 +4,7 @@ import XCTest
 @MainActor
 final class SecretKeyTests: ScreenCapture {
     func test_secret_key() throws {
+        start_after_welcome()
         let create = app.buttons["Create workspace"]
         XCTAssertTrue(create.appears(within: 10))
         create.short_click()

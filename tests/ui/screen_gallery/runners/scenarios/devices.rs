@@ -6,13 +6,7 @@ pub(in super::super) const ESTIMATED_SECONDS: EstimatedSeconds = EstimatedSecond
 
 pub(in super::super) fn run(context: &Context<'_>) -> io::Result<()> {
     let mut result = Ok(());
-    for case in [
-        "devices",
-        "device_requests",
-        "device_errors",
-        "last_admin",
-        "devices_empty",
-    ] {
+    for case in ["devices", "device_requests", "last_admin", "devices_empty"] {
         let home = context.home.join(case);
         fs::create_dir(&home)?;
         service::start(&home, context.endpoint, case, context.device.name())?;

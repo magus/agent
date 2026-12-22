@@ -3,19 +3,22 @@ import XCTest
 @MainActor
 final class WorkspaceTests: ScreenCapture {
     func test_workspace_role_tool() throws {
-        check_member(expects_tool_badge: true)
+        let row = app.staticTexts["Studio Mac, Connected, Tool"]
+        XCTAssertFalse(row.exists)
+        check_member(row)
         try save("agent/workspace", "workspace_role_tool")
     }
 
     func test_workspace_role_none() throws {
-        check_member(expects_tool_badge: false)
+        let row = app.staticTexts["Studio Mac, Connected"]
+        XCTAssertFalse(row.exists)
+        start_after_welcome()
+        check_member(row)
         try save("agent/workspace", "workspace_role_none")
     }
 
-    private func check_member(expects_tool_badge: Bool) {
-        let text = expects_tool_badge ? "Studio Mac, Connected, Tool" : "Studio Mac, Connected"
-        XCTAssertFalse(app.staticTexts[text].exists)
-        XCTAssertTrue(app.staticTexts[text].appears(within: 12))
+    private func check_member(_ row: XCUIElement) {
+        XCTAssertTrue(row.appears(within: 12))
         XCTAssertFalse(app.buttons["Create workspace"].exists)
 
         for action in ["Devices", "Clients", "Settings"] {

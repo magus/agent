@@ -7,6 +7,14 @@ class ScreenCapture: XCTestCase {
 
     override func setUpWithError() throws {
         continueAfterFailure = false
+        let endpoint = try XCTUnwrap(ProcessInfo.processInfo.environment["AGENT_LOCAL_WORKSPACE_SERVICE"])
+        app.launchEnvironment["AGENT_LOCAL_WORKSPACE_SERVICE"] = endpoint
+    }
+
+    func start_after_welcome() {
+        // Use the static Welcome icon when the test starts on the next screen.
+        app.launchEnvironment["AGENT_DISABLE_WELCOME_METAL"] = "1"
+        app.launch()
     }
 
     func save(_ screen: String, _ state: String) throws {

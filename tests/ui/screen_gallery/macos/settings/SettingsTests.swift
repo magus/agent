@@ -3,6 +3,7 @@ import XCTest
 @MainActor
 final class SettingsTests: ScreenCapture {
     func test_settings() throws {
+        start_after_welcome()
         let welcome = app.buttons["Create workspace"]
         XCTAssertTrue(welcome.appears(within: 10))
         app.menuBars.menuBarItems["Agent"].click()
@@ -20,15 +21,15 @@ final class SettingsTests: ScreenCapture {
         let accessibility = settings.buttons["Accessibility"]
         let recording = settings.buttons["Screen Recording"]
         let allowed = NSPredicate(format: "value == %@", "Allowed")
-        let permission_list = [accessibility, recording].map { row in
-            XCTNSPredicateExpectation(predicate: allowed, object: row)
+        for row in [accessibility, recording] where row.value as? String != "Allowed" {
+            let permission = XCTNSPredicateExpectation(predicate: allowed, object: row)
+            wait(for: [permission], timeout: 5)
         }
-        wait(for: permission_list, timeout: 5)
 
         XCTAssertEqual(login.value as? Int, 0)
         try save("agent/settings", "initial")
 
-        login.click()
+        login.short_click()
         XCTAssertEqual(login.value as? Int, 1, app.debugDescription)
         try save("agent/settings", "open_at_login")
 
@@ -40,11 +41,11 @@ final class SettingsTests: ScreenCapture {
         XCTAssertTrue(settings.appears(within: 3))
         XCTAssertEqual(login.value as? Int, 1)
 
-        login.click()
+        login.short_click()
         XCTAssertEqual(login.value as? Int, 0)
 
         check_privacy_panes(accessibility: accessibility, recording: recording)
-        settings.buttons["Close"].click()
+        settings.buttons["Close"].short_click()
         XCTAssertTrue(settings.disappears(within: 3))
 
         welcome.short_click()
@@ -68,7 +69,7 @@ final class SettingsTests: ScreenCapture {
             (recording, "Screen & System Audio Recording"),
         ]
         for (row, title) in pane_list {
-            row.click()
+            row.short_click()
             XCTAssertTrue(system.wait(for: .runningForeground, timeout: 8))
             XCTAssertTrue(system.windows[title].appears(within: 20), system.windows.firstMatch.title)
             app.activate()
