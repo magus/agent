@@ -47,13 +47,18 @@ struct DebugSheet: View {
                     ActionButton("Hide Debug Button") { select(.hide) }
                 }
             }
+
+            Text(verbatim: Bundle.main.build_label)
+                .font(.footnote.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
         }
         .padding(24)
         #if os(macOS)
         .frame(width: 336)
         #else
         .presentationDragIndicator(.visible)
-        .presentationDetents(type_size.isAccessibilitySize ? [.large] : [.height(216), .large])
+        .presentationDetents(type_size.isAccessibilitySize ? [.large] : [.height(250), .large])
         #endif
     }
 }

@@ -2,6 +2,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import contextlib
+import datetime
 import hashlib
 import json
 import os
@@ -140,14 +141,14 @@ def build(
     template = pathlib.Path("packaging/apple/Info.plist")
     service = native_dir / "agent"
     helper_source_list = []
-    package_id = ""
+    package_id = output(["cargo", "pkgid", "--locked"])
+    version = package_id.rsplit("#", 1)[-1].rsplit("@", 1)[-1]
     identity = ""
     platform_input_list = []
     if platform == "macos":
         template = pathlib.Path("packaging/macos/Agent.app.template/Contents/Info.plist")
         helper_source_list = sorted(pathlib.Path("src/desktop_service/swift").glob("*.swift"))
         platform_input_list = [service, *helper_source_list]
-        package_id = output(["cargo", "pkgid", "--locked"])
         identity = mac_identity()
     elif platform == "simulator":
         entitlements = pathlib.Path("packaging/apple/simulator.entitlements")
@@ -163,7 +164,7 @@ def build(
             app_dir,
             platform=platform,
             template=template,
-            package_id=package_id,
+            version=version,
             development=development,
         )
         asset_list = [stage / "Agent.icon", stage / "Agent.xcassets"]
@@ -233,6 +234,9 @@ def build(
             snapshot = [compile_root / path for path in input_list]
             inputs = fixed_inputs | build_inputs.file_hashes(snapshot, root=compile_root)
 
+        # The receipt omits this label so a new time or commit alone reuses the signed app.
+        label = label_build(app_dir, platform=platform, version=version)
+
         def run_swiftc(argument_list):
             command = [
                 "swiftc", "-whole-module-optimization", "-sdk", sdk_path, "-target", swift_target,
@@ -296,6 +300,7 @@ def build(
         if inputs:
             receipt = {"inputs": inputs, "signature": signature}
             stamp.write_text(json.dumps(receipt, sort_keys=True, indent=2))
+        print(f"[{platform}] Built {label}", flush=True)
 
 
 def prepare_bundle(
@@ -303,7 +308,7 @@ def prepare_bundle(
     *,
     platform,
     template,
-    package_id,
+    version,
     development,
 ):
     if platform == "macos":
@@ -316,11 +321,8 @@ def prepare_bundle(
     info = plistlib.loads(template.read_bytes())
     if info["CFBundleIdentifier"] != "com.iamnoah.agent":
         raise ValueError("All Agent builds must use com.iamnoah.agent")
-    if platform == "macos":
-        version = package_id.rsplit("#", 1)[-1].rsplit("@", 1)[-1]
-        info["CFBundleShortVersionString"] = version
-        info["CFBundleVersion"] = version
-    else:
+    info["CFBundleShortVersionString"] = version
+    if platform != "macos":
         info["CFBundleSupportedPlatforms"] = ["iPhoneOS" if platform == "iphone" else "iPhoneSimulator"]
 
     if development:
@@ -328,6 +330,38 @@ def prepare_bundle(
 
     plist_path.write_bytes(plistlib.dumps(info))
     return executable_dir
+
+
+def label_build(app_dir, *, platform, version):
+    now = datetime.datetime.now()
+    built = f"{now:%Y-%m-%d %H:%M}"
+    commit = output(["git", "rev-parse", "--short", "HEAD"])
+
+    # Uncommitted notes and tests do not change the app.
+    source_list = ["Cargo.lock", "Cargo.toml", "assets", "packaging", "src"]
+    if output(["git", "status", "--porcelain", "--", *source_list]):
+        commit += "-dirty"
+
+    label = f"{version} · {built} · {commit}"
+    plist_path = app_dir / ("Contents/Info.plist" if platform == "macos" else "Info.plist")
+    info = plistlib.loads(plist_path.read_bytes())
+    info["CFBundleVersion"] = f"{now:%Y%m%d.%H%M}"
+    info["AgentBuildLabel"] = label
+    plist_path.write_bytes(plistlib.dumps(info))
+
+    if platform != "macos":
+        # Production builds have no debug overlay. iPhone Settings lists these under Apps > Agent,
+        # below an "Agent Settings" header that iOS always adds.
+        row_list = [
+            {"Type": "PSTitleValueSpecifier", "Title": title, "Key": f"build.{title}", "DefaultValue": value}
+            for title, value in [("Version", version), ("Built", built), ("Commit", commit)]
+        ]
+        settings = app_dir / "Settings.bundle"
+        settings.mkdir()
+        page = {"PreferenceSpecifiers": row_list}
+        (settings / "Root.plist").write_bytes(plistlib.dumps(page))
+
+    return label
 
 
 def output(command):

@@ -12,6 +12,21 @@ write a separate, optimized app for distribution.
 | Simulator | Development  | `.build/native/simulator/development/Agent.app` |
 | iPhone    | Development  | `.build/native/iphone/development/Agent.app`    |
 
+## Check which build is running
+
+Every build has a label with its version, build time and commit, such as
+`0.1.0 · 2026-12-22 23:15 · 985bcf8-dirty`. The build prints the label when it finishes.
+
+| Where                                       | Builds                           |
+| ------------------------------------------- | -------------------------------- |
+| iPhone **Settings → Apps → Agent**          | All iPhone builds                |
+| Tap the ladybug to open **Developer Tools** | iPhone and Mac, with `--debug`   |
+| Mac menu bar, **Agent → About Agent**       | All Mac builds                   |
+
+`-dirty` means app sources or packaging had uncommitted changes. The label describes the last
+time the app was compiled. A Mac or simulator build with unchanged inputs reuses the signed
+app and keeps its label, even after a commit.
+
 ## Debug overlay
 
 Add `--debug` to include the floating ladybug. Omit it to build without the debug sources.
@@ -87,7 +102,7 @@ The profile must include the phone and have a matching signing certificate in Ke
 
 ```sh
 rustup target add aarch64-apple-ios
-packaging/apple/build_app.py iphone
+packaging/apple/build_app.py iphone --debug
 xcrun devicectl device install app --device <device-id> .build/native/iphone/development/Agent.app
 xcrun devicectl device process launch --device <device-id> com.iamnoah.agent
 ```

@@ -60,6 +60,12 @@ final class SettingsTests: ScreenCapture {
         outside.click()
         XCTAssertTrue(settings.disappears(within: 3))
         XCTAssertEqual(key.value as? String, original)
+
+        app.menuBars.menuBarItems["Agent"].click()
+        app.menuItems["About Agent"].click()
+        let label = #"Version \d+\.\d+\.\d+ · \d{4}-\d\d-\d\d \d\d:\d\d · [0-9a-f]{7,}(-dirty)?"#
+        let build = NSPredicate(format: "value MATCHES %@", label)
+        XCTAssertTrue(app.staticTexts.matching(build).firstMatch.appears(within: 5), app.debugDescription)
     }
 
     private func check_privacy_panes(accessibility: XCUIElement, recording: XCUIElement) {

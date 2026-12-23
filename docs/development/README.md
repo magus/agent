@@ -95,10 +95,10 @@ packaging/apple/install_iphone.py my-iphone --debug
    rustup target add aarch64-apple-ios
    ```
 
-5. Build Agent for the phone
+5. Build Agent for the phone with the [debug overlay](../../packaging/apple/README.md#debug-overlay)
 
    ```sh
-   packaging/apple/build_app.py iphone
+   packaging/apple/build_app.py iphone --debug
    ```
 
 6. Find your iPhone’s identifier in the paired device list
