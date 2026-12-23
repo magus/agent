@@ -99,15 +99,21 @@ estimate the failure rate of today’s build.**
 
 - Four pixels on the top edge of **Remove Admin access** changed on both machines.
   In a longer replay, five of 18 first frames failed and all 108 later frames passed.
-  The iPhone test now waits for two seconds of unchanged frames in both verification
-  states. The approved images and comparison limits are unchanged.
+  Two unchanged seconds still missed a later redraw. One replay first showed the
+  expected shade at 3.07 seconds. The iPhone test now requires six unchanged seconds
+  on just those two screens, long enough to cover a normal five-second list refresh.
+  The approved images and comparison limits are unchanged.
 - A missed tap left Admin off. With no changes to save, [the app][review-edit] closed
   the editor. The test then waited for a save error that [the test service][grant-admin]
-  only returns when granting Admin. The test now presses the iPhone switch for 150 ms
-  and checks that Admin turned on before saving. It does not retry a missed press.
-  On the same app build, 50 ms taps missed twice in 12 attempts on the mini and
-  three times in 24 attempts on the MacBook. All five misses still showed Admin off
-  after 450 ms. All 36 longer presses worked. Both trials used simulated iPhones.
+  only returns when granting Admin. On the same app build in iPhone Simulator, 50 ms
+  taps missed twice in 12 attempts on the mini and three times in 24 attempts on the
+  MacBook. All five misses still showed Admin off after 450 ms. All 36 presses at
+  150 ms worked in that trial, but a later full run left Tool on.
+- XCTest exposes both the whole row and the switch inside it. Quick taps on the
+  switch worked 32 times in one open row, then missed when changing rows. The
+  iPhone test now presses the open side of the switch itself for 300 ms. The
+  editor test checks each value before saving and checks which permissions the
+  confirmation names. It never retries a missed press.
 - The Settings recording showed the iOS typing tutorial covering the keyboard.
   The test now dismisses it when it appears. We saw the tutorial again in the final
   batch and verified that the test passed. Settings also waits for the name field

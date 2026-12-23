@@ -22,8 +22,7 @@ final class DevicesTests: ScreenCapture {
         let edit_frame = test.frame
         let submit = app.buttons["Save changes"]
         let field = app.textFields["Device name"]
-        press(test)
-        XCTAssertTrue(field.appears(within: 5))
+        edit_device(test)
         try save(screen, "editing")
         XCTAssertEqual(submit.frame.midX, edit_frame.midX, accuracy: 1)
         XCTAssertEqual(submit.frame.midY, edit_frame.midY, accuracy: 1)
@@ -33,19 +32,17 @@ final class DevicesTests: ScreenCapture {
         XCTAssertTrue(test.appears(within: 5))
         XCTAssertTrue(field.disappears(within: 5))
 
-        press(test)
-        XCTAssertTrue(field.appears(within: 5))
+        edit_device(test)
         XCTAssertEqual(field.value as? String, "Test Mac")
 
         check_conflicting_edit()
-        press(test)
-        XCTAssertTrue(field.appears(within: 5))
+        edit_device(test)
         XCTAssertEqual(field.value as? String, "Design Mac")
         check_switch(app.switches["Admin"], on: false)
         check_switch(app.switches["Tool"], on: false)
 
         replace_text(field, with: "Mac mini")
-        toggle(app.switches["Tool"])
+        change_access("Tool", on: true)
         press(submit)
         let duplicate = expect_error("Device name already in use")
         XCTAssertEqual(field.value as? String, "Mac mini")
@@ -54,36 +51,38 @@ final class DevicesTests: ScreenCapture {
         XCTAssertTrue(test.appears(within: 5))
         XCTAssertTrue(duplicate.disappears(within: 2))
 
-        press(test)
-        XCTAssertTrue(field.appears(within: 5))
+        edit_device(test)
         XCTAssertEqual(field.value as? String, "Office Mac")
-        toggle(app.switches["Tool"])
+        change_access("Tool", on: false)
         press(submit)
         let remove = app.buttons["Remove access"]
         XCTAssertTrue(remove.appears(within: 5))
+        XCTAssertTrue(app.staticTexts["Remove Tool access?"].exists)
         try save(screen, "remove_tool")
         press(remove)
         XCTAssertTrue(remove.disappears(within: 5))
 
-        press(phone)
-        toggle(app.switches["Admin"])
+        edit_device(phone)
+        change_access("Admin", on: false)
         press(submit)
         XCTAssertTrue(remove.appears(within: 5))
+        XCTAssertTrue(app.staticTexts["Remove Admin access?"].exists)
         try save(screen, "remove_admin")
         press(app.buttons["Cancel"])
         XCTAssertTrue(remove.disappears(within: 5))
 
         // Switching rows discards the previous draft.
-        press(studio)
-        toggle(app.switches["Admin"])
-        toggle(app.switches["Tool"])
+        edit_device(studio)
+        change_access("Admin", on: false)
+        change_access("Tool", on: false)
         press(submit)
         XCTAssertTrue(remove.appears(within: 5))
+        XCTAssertTrue(app.staticTexts["Remove Admin and Tool access?"].exists)
         try save(screen, "remove_both")
         press(app.buttons["Cancel"])
         XCTAssertTrue(remove.disappears(within: 5))
 
-        press(phone)
+        edit_device(phone)
         XCTAssertEqual(field.value as? String, "iPhone")
         check_switch(app.switches["Admin"], on: true)
 
@@ -186,15 +185,19 @@ final class DevicesTests: ScreenCapture {
         press(devices)
     }
 
-    private func check_conflicting_edit() {
-        let admin = app.switches["Admin"]
+    private func edit_device(_ button: XCUIElement) {
+        press(button)
+        XCTAssertTrue(app.textFields["Device name"].appears(within: 5))
+
         #if os(iOS)
-        // The name field appears while the row is still expanding over the switches.
+        // XCTest can find the name field while the screen still shows the pencil.
+        let admin = app.switches["Admin"]
         XCTAssertTrue(admin.wait(for: \.isHittable, toEqual: true, timeout: 5))
         #endif
-        check_switch(admin, on: false)
-        toggle(admin)
-        check_switch(admin, on: true)
+    }
+
+    private func check_conflicting_edit() {
+        change_access("Admin", on: true)
 
         let submit = app.buttons["Save changes"]
         press(submit)
@@ -217,8 +220,8 @@ final class DevicesTests: ScreenCapture {
 
     private func save_verification(_ state: String) throws {
         #if os(iOS)
-        // The button's upper edge can change after more than a second at rest.
-        try save(screen, state, stable_for: 2)
+        // The disabled button can redraw at the next five-second device list refresh.
+        try save(screen, state, stable_for: 6)
         #else
         try save(screen, state)
         #endif
@@ -227,12 +230,8 @@ final class DevicesTests: ScreenCapture {
     private func remove_last_admin() throws {
         let edit = app.buttons["Edit device"]
         XCTAssertTrue(edit.appears(within: 5))
-        press(edit)
-        let admin = app.switches["Admin"]
-        XCTAssertTrue(admin.appears(within: 5))
-        check_switch(admin, on: true)
-        toggle(admin)
-        check_switch(admin, on: false)
+        edit_device(edit)
+        change_access("Admin", on: false)
         press(app.buttons["Save changes"])
         XCTAssertTrue(app.buttons["Remove Admin access"].appears(within: 5))
     }
@@ -270,10 +269,22 @@ final class DevicesTests: ScreenCapture {
         dismiss_invite()
     }
 
+    private func change_access(_ role: String, on: Bool) {
+        let control = app.switches[role]
+        check_switch(control, on: !on)
+        toggle(control)
+        check_switch(control, on: on)
+    }
+
     private func toggle(_ control: XCUIElement) {
         #if os(iOS)
-        // A 50 ms tap can leave a switch unchanged even when it hits the center.
-        control.press(forDuration: 0.15)
+        // The named switch spans the row. A quick tap can miss even on the track.
+        let track = control.switches.firstMatch
+        XCTAssertTrue(track.isHittable || track.wait(for: \.isHittable, toEqual: true, timeout: 2))
+
+        let on = control.value as? String == "1"
+        let target = CGVector(dx: on ? 0.2 : 0.8, dy: 0.5)
+        track.coordinate(withNormalizedOffset: target).press(forDuration: 0.3)
         #else
         control.short_click()
         #endif
@@ -321,13 +332,11 @@ final class DevicesTests: ScreenCapture {
 
     private func replace_text(_ field: XCUIElement, with name: String) {
         press(field)
-        #if os(macOS)
+
+        // A triple tap can select only the last word of a device name.
         field.typeKey("a", modifierFlags: .command)
-        #else
-        // A tap can land between words at larger text sizes. Select the entire line.
-        field.tap(withNumberOfTaps: 3, numberOfTouches: 1)
-        #endif
         field.typeText(name)
+
         XCTAssertEqual(field.value as? String, name)
     }
 
