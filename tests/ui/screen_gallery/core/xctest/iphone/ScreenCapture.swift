@@ -11,9 +11,14 @@ class ScreenCapture: XCTestCase {
         app.launchEnvironment["AGENT_LOCAL_WORKSPACE_SERVICE"] = endpoint
     }
 
+    func start_with_welcome() {
+        app.launchEnvironment["AGENT_TEST_WELCOME_RENDERER"] = "metal"
+        app.launch()
+    }
+
     func start_after_welcome() {
         // Use the static Welcome icon when the test starts on the next screen.
-        app.launchEnvironment["AGENT_DISABLE_WELCOME_METAL"] = "1"
+        app.launchEnvironment["AGENT_TEST_WELCOME_RENDERER"] = "static"
         app.launch()
     }
 

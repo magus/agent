@@ -5,7 +5,7 @@ import XCTest
 @MainActor
 final class JoinWorkspaceTests: ScreenCapture {
     func test_join_workspace() throws {
-        app.launch()
+        start_with_welcome()
 
         let join = app.buttons["Join workspace"]
         XCTAssertTrue(join.appears(within: 15))

@@ -63,6 +63,12 @@ struct Welcome: View {
         .task(id: ready) { await prepare() }
         .task(id: preparing) {
             guard preparing else { return }
+
+            #if targetEnvironment(simulator)
+            // A gallery test that requires the Metal frame has its own launch deadline.
+            if ProcessInfo.processInfo.environment["AGENT_TEST_WELCOME_RENDERER"] == "metal" { return }
+            #endif
+
             // A slow renderer can still draw the final frame. Never start the greeting late.
             try? await Task.sleep(for: .seconds(2))
             if !Task.isCancelled && preparing { use_fallback() }

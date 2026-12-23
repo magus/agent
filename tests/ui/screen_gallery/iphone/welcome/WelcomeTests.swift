@@ -3,7 +3,7 @@ import XCTest
 @MainActor
 final class WelcomeTests: ScreenCapture {
     func test_welcome() throws {
-        app.launch()
+        start_with_welcome()
 
         assert_welcome()
         let error = app.buttons["Service unavailable"]

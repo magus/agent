@@ -96,7 +96,7 @@ extension WelcomeRenderer {
     @MainActor
     static func load() async -> WelcomeRenderer? {
         #if targetEnvironment(simulator)
-        if ProcessInfo.processInfo.environment["AGENT_DISABLE_WELCOME_METAL"] == "1" { return nil }
+        if ProcessInfo.processInfo.environment["AGENT_TEST_WELCOME_RENDERER"] == "static" { return nil }
         #endif
 
         guard let device = MTLCreateSystemDefaultDevice(),
