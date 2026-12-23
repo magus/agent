@@ -220,7 +220,7 @@ struct JoinWorkspace: View {
     }
 
     private var waiting_for_key: Bool {
-        using_key && input.utf8.count != JoinCredential.key_byte_count
+        using_key && !JoinCredential.is_complete_key(input)
     }
 
     private var can_join: Bool {
@@ -246,6 +246,7 @@ struct JoinWorkspace: View {
                 preview = .ready(credential, grant)
             } else {
                 preview = .empty
+                toast.show(using_key ? "Secret key not recognized" : "Invite not recognized", kind: .error)
             }
         } else {
             preview = .empty

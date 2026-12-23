@@ -115,8 +115,13 @@ final class JoinWorkspaceTests: ScreenCapture {
         XCTAssertTrue(app.keyboards.firstMatch.disappears(within: 2))
         XCTAssertTrue(key.isEnabled || key.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         XCTAssertEqual((key.value as? String)?.count, secret.count)
+        let not_recognized = app.buttons["Secret key not recognized"]
+        XCTAssertTrue(not_recognized.appears(within: 5))
+        not_recognized.dismiss_toast()
 
-        UIPasteboard.general.setItems([[UTType.plainText.identifier: secret]], options: [.localOnly: true])
+        // Copying from a note can include a trailing space.
+        let copied = secret + " "
+        UIPasteboard.general.setItems([[UTType.plainText.identifier: copied]], options: [.localOnly: true])
         end.tap()
         key.typeKey("v", modifierFlags: .command)
 

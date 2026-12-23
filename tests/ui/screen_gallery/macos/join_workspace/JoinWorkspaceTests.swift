@@ -31,13 +31,19 @@ final class JoinWorkspaceTests: ScreenCapture {
         XCTAssertTrue(app.staticTexts["Tool"].appears(within: 5))
         XCTAssertTrue(request.isEnabled)
 
+        let unknown = try XCTUnwrap(URL(string: prefix + "3"))
+        try await open_link(unknown)
+        let not_recognized = app.buttons["Invite not recognized"]
+        XCTAssertTrue(not_recognized.appears(within: 5))
+        XCTAssertTrue(field.isEnabled)
+        XCTAssertFalse(request.isEnabled)
+
         let invite = try XCTUnwrap(URL(string: prefix + "1"))
         try await open_link(invite)
 
-        // Both invites have the same title. Wait for the previous permission to clear.
-        XCTAssertTrue(app.staticTexts["Tool"].disappears(within: 5))
         let title = app.staticTexts["Join Studio"]
         XCTAssertTrue(title.appears(within: 5))
+        XCTAssertTrue(not_recognized.disappears(within: 2))
         XCTAssertTrue(app.staticTexts["A workspace admin needs to approve your request."].exists)
         XCTAssertFalse(app.staticTexts["Tool"].exists)
         try save("agent/join_workspace", "invite")
@@ -72,7 +78,7 @@ final class JoinWorkspaceTests: ScreenCapture {
         app.buttons["Use an invite"].short_click()
         use_key.short_click()
         key.short_click()
-        key.typeText("JoinGalleryFixtureOnly")
+        key.typeText("JoinGalleryFixtureOnly ")
         XCTAssertTrue(title.appears(within: 5))
         XCTAssertTrue(app.staticTexts["Admin"].exists)
         XCTAssertTrue(app.staticTexts["This device can join without approval."].exists)

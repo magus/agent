@@ -65,7 +65,7 @@ struct JoinKeyInput: UIViewRepresentable {
         }
 
         override func paste(_ sender: Any?) {
-            if text?.utf8.count == JoinCredential.key_byte_count { selectAll(nil) }
+            if let text, JoinCredential.is_complete_key(text) { selectAll(nil) }
             super.paste(sender)
         }
     }
