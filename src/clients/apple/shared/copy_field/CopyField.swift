@@ -61,8 +61,9 @@ struct CopyField: View {
 
     private func copy() {
         #if os(macOS)
+        // Keep the secret key off Universal Clipboard.
         let clipboard = NSPasteboard.general
-        clipboard.clearContents()
+        clipboard.prepareForNewContents(with: kind == .secret_key ? .currentHostOnly : [])
         guard clipboard.setString(value, forType: .string) else { return }
         #else
         UIPasteboard.general.setItems([[UTType.plainText.identifier: value]], options: [.localOnly: kind == .secret_key])
