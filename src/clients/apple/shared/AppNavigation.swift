@@ -9,6 +9,7 @@ struct AppNavigation: View {
     @State private var choosing = false
     @State private var settings_id: String?
     @State private var devices_id: String?
+    @State private var devices_showing_sheet = false
     @State private var showing_picker = false
     @State private var showing_add = false
     @State private var nested_join: JoinRequest?
@@ -22,6 +23,7 @@ struct AppNavigation: View {
     @State private var pending: Welcome.Action?
     @State private var greeted = false
     @State private var refresh = 0
+    @State private var refreshing = false
     @State private var connection = Connection.checking
     @State private var draft: WorkspaceDraft?
 
@@ -115,7 +117,9 @@ struct AppNavigation: View {
 
     #if os(macOS)
     private var mac_settings: Binding<Bool>? {
+        // AppKit would queue Settings behind an open sheet and show it later.
         guard !showing_picker, settings_id == nil, direct_join == nil else { return nil }
+        guard devices_id == nil || !devices_showing_sheet else { return nil }
         return $showing_mac_settings
     }
     #endif
@@ -128,14 +132,18 @@ struct AppNavigation: View {
     }
 
     private var polling_interval: Duration? {
-        guard scene_phase == .active, !list.is_empty else { return nil }
+        // Each refresh cancels the one before it. Wait for a slow reply before polling again.
+        guard scene_phase == .active, !list.is_empty, !refreshing else { return nil }
+
         // Membership checks also tell other Admins that this device is online.
         return list.waiting.isEmpty ? .seconds(20) : .seconds(5)
     }
 
     private func load() async {
+        refreshing = true
         let reply = await WorkspaceList.load()
         guard !Task.isCancelled else { return }
+        refreshing = false
 
         let action = pending
         pending = nil
@@ -330,7 +338,7 @@ struct AppNavigation: View {
     }
 
     private func devices(_ id: String) -> some View {
-        Devices(requests: DeviceRequests(workspace_id: id), back: {
+        Devices(requests: DeviceRequests(workspace_id: id), showing_sheet: $devices_showing_sheet, back: {
             guard devices_id == id else { return }
             devices_id = nil
             refresh += 1

@@ -59,8 +59,10 @@ final class DevicesTests: ScreenCapture {
         XCTAssertTrue(remove.appears(within: 5))
         XCTAssertTrue(app.staticTexts["Remove Tool access?"].exists)
         try save(screen, "remove_tool")
+        press_settings_shortcut()
         press(remove)
         XCTAssertTrue(remove.disappears(within: 5))
+        check_settings_closed()
 
         edit_device(phone)
         change_access("Admin", on: false)
@@ -266,7 +268,22 @@ final class DevicesTests: ScreenCapture {
         XCTAssertEqual(try check_code(), admin)
         press(app.buttons["Copy link"])
         XCTAssertTrue(app.buttons["Link copied"].appears(within: 3))
+        press_settings_shortcut()
         dismiss_invite()
+        check_settings_closed()
+    }
+
+    private func press_settings_shortcut() {
+        #if os(macOS)
+        app.typeKey(",", modifierFlags: .command)
+        #endif
+    }
+
+    // Settings opened behind a sheet appears once that sheet closes.
+    private func check_settings_closed() {
+        #if os(macOS)
+        XCTAssertFalse(app.staticTexts["Open at login"].appears(within: 1))
+        #endif
     }
 
     private func change_access(_ role: String, on: Bool) {

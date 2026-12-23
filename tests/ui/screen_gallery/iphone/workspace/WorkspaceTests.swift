@@ -29,8 +29,19 @@ final class WorkspaceTests: ScreenCapture {
         try save("agent/workspace", "workspace_role_none")
     }
 
-    private var member_row: XCUIElement {
-        let label = NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "iPhone", "Connected")
+    func test_service_outage() {
+        start_after_welcome()
+        XCTAssertTrue(member_row.appears(within: 12))
+
+        // Each check fails after six seconds. The pending request makes Agent check every five.
+        XCTAssertTrue(member_row(status: "Offline").appears(within: 20))
+        XCTAssertFalse(member_row.exists)
+    }
+
+    private var member_row: XCUIElement { member_row(status: "Connected") }
+
+    private func member_row(status: String) -> XCUIElement {
+        let label = NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "iPhone", status)
         return app.descendants(matching: .any).matching(label).firstMatch
     }
 

@@ -1,6 +1,8 @@
 use crate::protocol::Target;
 use crate::service::screen_gallery::{GALLERY_WORKSPACE_ID, isolated_service};
 use serde_json::json;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use std::{fs, io, path::Path};
 
 #[derive(Clone, Copy)]
@@ -56,5 +58,39 @@ pub(in super::super) fn start(
             }
         }
         service.handle(sender, request)
+    })
+}
+
+/// Answer the first membership check. Hold each later one past the app's next poll, then fail it.
+pub(in super::super) fn start_outage(directory: &Path, endpoint: &Path) -> io::Result<()> {
+    let home = directory.join("service_outage");
+    fs::create_dir(&home)?;
+
+    let answered = AtomicBool::new(false);
+    isolated_service::serve(&home, endpoint, move |service, sender, request| {
+        if request["workspace_action"] != "memberships" {
+            return service.handle(sender, request);
+        }
+        if answered.swap(true, Ordering::Relaxed) {
+            std::thread::sleep(Duration::from_secs(6));
+            return Err(io::Error::other("Service unavailable"));
+        }
+
+        // A pending request makes the app check every five seconds.
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        Ok(json!({
+            "workspace_list":[GALLERY_WORKSPACE_ID],
+            "migrated_workspace_id":null,
+            "memberships":[{
+                "id":GALLERY_WORKSPACE_ID, "name":"Studio", "device_name":"iPhone",
+                "admin":false, "tool":false
+            }],
+            "pending_requests":[{
+                "id":"pending", "workspace_id":"other", "name":"Office", "expires_at":now + 600
+            }]
+        }))
     })
 }

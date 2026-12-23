@@ -2,6 +2,7 @@ import SwiftUI
 
 struct Devices: View {
     let requests: DeviceRequests
+    @Binding var showing_sheet: Bool
     let back: () -> Void
     let membership_changed: (WorkspaceMembership) -> Void
 
@@ -33,6 +34,7 @@ struct Devices: View {
                     replaced: back
                 )
             }
+            .onChange(of: inviting || removal != nil, initial: true) { _, showing in showing_sheet = showing }
             .task(id: revision) { await refresh() }
             .onChange(of: scene_phase) { revision += 1 }
     }
