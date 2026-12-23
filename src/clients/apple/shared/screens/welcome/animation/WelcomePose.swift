@@ -61,14 +61,16 @@ struct WelcomePose {
     private mutating func gather(at seconds: Float) {
         let time = (seconds - 0.46) * 1.36
         join = WelcomeTiming.smooth(time, from: 1.09, to: 1.33)
-        tile = WelcomeTiming.interaction((time - 1.28) / 0.4)
+        tile = WelcomeTiming.interaction((time - 1.26) / 0.62)
         eyes = WelcomeTiming.interaction((time - 1.45) / 0.4)
         light = 0.56 * WelcomeTiming.bell(time - 1.25, width: 0.4)
 
         if seconds < WelcomeOrbit.end {
             let path_list = WelcomeOrbit.path_list
             head.y = 0
-            head.w = 29 + 15 * WelcomeTiming.smooth(seconds, from: 1.055, to: 1.244)
+            // Ease the center pearl in from nothing. A faster start would look like a pop.
+            let entrance = WelcomeTiming.glide((seconds + WelcomeOrbit.approach) / 0.4)
+            head.w = 29 * entrance + 15 * WelcomeTiming.smooth(seconds, from: 1.055, to: 1.244)
             antenna = path_list[0].sphere(at: seconds)
             left = path_list[1].sphere(at: seconds)
             right = path_list[2].sphere(at: seconds)
@@ -93,19 +95,25 @@ struct WelcomePose {
     }
 
     private mutating func wave(at time: Float, nod: Float, blend: Float) {
-        let lean = WelcomeTiming.gesture(time, rise: 0.58...1.04, fall: 1.59...2.17)
-        let raise = WelcomeTiming.gesture(time, rise: 0.68...1.03, fall: 1.57...1.99)
-        let wave = sin(15.5 * (time - 0.94)) * raise
+        let lean = Self.lean(at: time)
+        let raise = Self.raise(at: time)
+        let wave = Self.swing(at: time)
+        // The antenna follows the body a little late.
+        let late = time - 0.06
+        let drag = Self.lean(at: late)
+        let whip = Self.swing(at: late)
+        // Pull the hand toward the head at both ends of the wave so it swings on an arc.
+        let arc = wave * wave
         let land = WelcomeTiming.bell(time - 2.01, width: 0.109)
         let glance = WelcomeTiming.gesture(nod, rise: -0.19...0, fall: 0.16...0.46)
         let bow = WelcomeTiming.bell(nod, width: 0.136)
         let wake = WelcomeTiming.bell(time - 0.51, width: 0.126)
 
         let head_y = 12 - 8 * wake + 2.5 * WelcomeTiming.bell(time - 0.7, width: 0.1) - 5 * lean
-        let tip_x = 9 * wake - 24 * lean + 2.4 * wave + 3 * land
-        let tip_y = -66 - 11 * wake + 7 * WelcomeTiming.bell(time - 0.71, width: 0.14) - 4 * lean
-        let hand_x = 66.7 + 5 * wake + raise + 20 * wave
-        let hand_y = 48 - 4 * wake - 94 * raise + 19 * wave + 6 * land
+        let tip_x = 9 * wake - 24 * drag + 4 * whip + 3 * land
+        let tip_y = -66 - 11 * wake + 7 * WelcomeTiming.bell(time - 0.71, width: 0.14) - 4 * drag
+        let hand_x = 66.7 + 5 * wake + raise + 17 * wave - 3.4 * arc
+        let hand_y = 48 - 4 * wake - 94 * raise + 22 * wave + 2.2 * arc + 6 * land
 
         head += (SIMD4(-11 * lean + 1.7 * wave, head_y + 1.3 * land + 6.75 * bow, 0, 38) - head) * blend
         antenna += (SIMD4(tip_x, tip_y + 2 * land + 11 * bow, 0, 20.3) - antenna) * blend
@@ -117,5 +125,17 @@ struct WelcomePose {
         eyes += (1 - WelcomeTiming.bell(time - 1.88, width: 0.055) - eyes) * blend
         smile = WelcomeTiming.gesture(time, rise: 0.86...1.01, fall: 1.52...1.71)
         light += (0.23 * wake + 0.24 * raise - light) * blend
+    }
+
+    private static func lean(at time: Float) -> Float {
+        WelcomeTiming.gesture(time, rise: 0.58...1.04, fall: 1.59...2.17)
+    }
+
+    private static func raise(at time: Float) -> Float {
+        WelcomeTiming.gesture(time, rise: 0.68...1.03, fall: 1.57...1.99)
+    }
+
+    private static func swing(at time: Float) -> Float {
+        sin(15.5 * (time - 0.94)) * raise(at: time)
     }
 }

@@ -198,25 +198,31 @@ enum WelcomeMotionTests {
         func draw(
             at seconds: Float,
             show_choices: Bool = true,
+            light_mode: Bool = false,
             response: WelcomeResponse? = nil,
             ripple_list: [WelcomeRipple] = []
         ) throws {
-            let frame = scene(seconds, show_choices: show_choices, response: response)
+            let frame = scene(seconds, show_choices: show_choices, light_mode: light_mode, response: response)
             let commands = try renderer.draw(scene: frame, ripple_list: ripple_list, into: texture)
             commands.commit()
             commands.waitUntilCompleted()
             if let error = commands.error { throw error }
         }
 
-        func alpha(x: Int, y: Int) -> UInt8 {
+        func color(x: Int, y: Int) -> SIMD4<UInt8> {
             var pixel = SIMD4<UInt8>.zero
             let region = MTLRegionMake2D(x, y, 1, 1)
             texture.getBytes(&pixel, bytesPerRow: 4, from: region, mipmapLevel: 0)
-            return pixel.w
+            return pixel
         }
 
+        func alpha(x: Int, y: Int) -> UInt8 {
+            color(x: x, y: y).w
+        }
+
+        // The center pearl grows in as the other three cross the edges.
         try draw(at: -WelcomeOrbit.approach)
-        precondition(alpha(x: 195, y: 422) == 255)
+        precondition(alpha(x: 195, y: 422) == 0)
         precondition(alpha(x: 124, y: 295) == 0)
         try draw(at: -0.38)
         let entering = scene(-0.38)
@@ -227,6 +233,16 @@ enum WelcomeMotionTests {
         try draw(at: 0)
         precondition(alpha(x: 195, y: 422) == 255)
         precondition(alpha(x: 195, y: 313) == 0)
+
+        // On white, each pearl casts a soft shadow below it and none above.
+        try draw(at: 0.5, light_mode: true)
+        precondition(alpha(x: 195, y: 389) < 16)
+        precondition(alpha(x: 195, y: 455) > 32)
+
+        // Create turns black through bronze. Red stays well above blue halfway there.
+        try draw(at: WelcomeTiming.nod + WelcomeTiming.landing.x + 0.25, light_mode: true)
+        let bronze = color(x: 195, y: 687)
+        precondition(Int(bronze.z) - Int(bronze.x) > 40)
 
         // The two endings share every pixel up to and including the nod.
         for time in [WelcomeTiming.nod - 0.02, WelcomeTiming.nod] {
@@ -359,11 +375,13 @@ enum WelcomeMotionTests {
         _ seconds: Float,
         layout: WelcomeLayout = layout,
         show_choices: Bool = true,
+        light_mode: Bool = false,
         response: WelcomeResponse? = nil
     ) -> WelcomeScene {
         scene(
             timing: WelcomeTiming(seconds: seconds, show_choices: show_choices),
             layout: layout,
+            light_mode: light_mode,
             response: response
         )
     }
@@ -371,13 +389,14 @@ enum WelcomeMotionTests {
     private static func scene(
         timing: WelcomeTiming,
         layout: WelcomeLayout = layout,
+        light_mode: Bool = false,
         response: WelcomeResponse? = nil
     ) -> WelcomeScene {
         WelcomeScene(
             layout: layout,
             timing: timing,
             response: response,
-            light_mode: false,
+            light_mode: light_mode,
             display_scale: 1
         )
     }

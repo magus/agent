@@ -167,6 +167,7 @@ fragment half4 illuminate(Spark point [[stage_in]], float2 uv [[point_coord]]) {
     float2 d = 2 * uv - 1;
     return half4(half3(point.light * square(saturate(1 - dot(d, d)))), 0);
 }
+
 // The four spheres and three rounded stems share a smooth surface. Each sample
 // returns its normal in xyz and the signed distance to the surface in w.
 float4 sphere(float3 delta, float radius) {
@@ -244,7 +245,9 @@ float4 tile(float2 p, constant Scene &s) {
     float amount = s.pose.tile;
     if (amount <= 0 || any(abs(p) > 130)) return 0;
 
-    float radius = 100.6f * (0.94f + 0.06f * amount);
+    // Grow from behind the pearl. The tile turns solid while it is still small.
+    float radius = 100.6f * mix(0.42f, 1.f, amount);
+    amount = smoothstep(0.f, 0.3f, amount);
     float d = tile_distance(p, radius);
     float drop = tile_distance(p - float2(0, 4), radius);
     float shadow = 0.34f * (1 - smoothstep(-9.f, 17.f, drop)) + 0.52f * (1 - smoothstep(-2.f, 3.f, drop));
@@ -275,6 +278,10 @@ float4 agent(float2 p, constant Scene &s, thread float &height) {
 
     float shadow = 0.6f * (1 - smoothstep(-5.f, 12.f, d)) + 0.22f * (1 - smoothstep(0.f, 5.f, d));
     shadow *= 0.71f + 0.24f * sample.y + 0.09f * sample.x;
+    // Contact shadows suit the dark tile. On white they ring each pearl, so keep a soft one below.
+    float soft = 0.36f * (1 - smoothstep(-6.f, 12.f, d)) * saturate(0.3f + 0.8f * sample.y);
+    shadow = mix(soft, shadow, max(1 - s.light_mode, s.pose.tile));
+    shadow *= saturate(s.pose.head.w / 29);
     behind = mix(behind, float4(0, 0, 0, 1), shadow);
     if (d > 0.28f) return behind;
 
@@ -288,7 +295,7 @@ float4 agent(float2 p, constant Scene &s, thread float &height) {
     float3 ivory = porcelain(normalize(sample.xyz), d, s.pose);
     float show = s.seconds < 1.94f ? saturate(2 * s.pose.eyes) : 1;
     // Fine detail loses contrast just below the surface.
-    if (!s.show_choices) show *= 1 - smoothstep(0.24f, 0.35f, s.since_nod);
+    if (!s.show_choices) show *= 1 - smoothstep(0.26f, 0.345f, s.since_nod);
     ivory = face(ivory, p, s.pose, show);
     return mix(behind, float4(ivory, 1), 1 - smoothstep(-0.27f, 0.27f, d));
 }
@@ -309,7 +316,7 @@ float4 submerge(float2 p, constant Scene &s) {
     float height;
     float4 model = agent(refracted, s, height);
     float depth = water - height;
-    float visibility = 1 - smoothstep(-13.f, 21.f, depth);
+    float visibility = 1 - smoothstep(-8.f, 9.f, depth);
     float glint = bell(depth + 3, 4) * saturate(0.55f - 0.3f * normal.x - 0.4f * normal.y);
     model.rgb += float3(42, 51, 63) * (glint * model.a);
     return model * visibility;
@@ -368,7 +375,14 @@ float4 pearl(float4 base, float2 point, constant Scene &s, bool primary) {
     }
 
     float solid = primary == (s.light_mode == 0) ? 243 : 22;
-    float3 surface = mix(stone, float3(solid), glide((age + 0.07f) / 0.65f));
+    float ink = glide((age + 0.07f) / 0.65f);
+    float3 surface = mix(stone, float3(solid), ink);
+    if (primary && s.light_mode > 0) {
+        // Fading straight from porcelain to black passes through gray. Cool through bronze.
+        float3 bronze = tint * float3(0.55f, 0.48f, 0.46f) * (0.7f + 0.45f * key);
+        surface = mix(stone, bronze, smoothstep(0.f, 0.45f, ink));
+        surface = mix(surface, float3(solid), smoothstep(0.3f, 1.f, ink));
+    }
     float edge = 0.55f * bell(d + 0.59f, 0.52f) + 0.24f * glint * bell(d, 9);
     surface += tint * (edge * smoothstep(-0.03f, 0.19f, age) + 0.22f * spread * bell(q.y + radius * 0.77f, 4));
     return mix(result, float4(surface, 1), opacity * (1 - smoothstep(-0.36f, 0.36f, d)));

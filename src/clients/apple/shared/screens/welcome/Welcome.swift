@@ -28,7 +28,7 @@ struct Welcome: View {
     var body: some View {
         let idle = !greeting && touch == nil
 
-        TimelineView(.animation(minimumInterval: 1 / 60, paused: idle)) { _ in
+        TimelineView(.animation(minimumInterval: 1 / 120, paused: idle)) { _ in
             let now = CACurrentMediaTime()
             let timing = timing(at: now)
             let response = touch?.response(at: now, icon: layout.icon)
@@ -83,7 +83,7 @@ struct Welcome: View {
             try? await Task.sleep(for: .seconds(remaining))
             if !Task.isCancelled { finish_greeting() }
         }
-        // Clearing playback before the parent updates greeted can redraw the opening pearl.
+        // Clearing playback before the parent updates greeted can redraw the opening frame.
         .onChange(of: greeted) {
             if greeted { playback = nil }
         }
@@ -246,7 +246,6 @@ struct Welcome: View {
 
     private func finish_greeting() {
         greeted = true
-        renderer?.release_lights()
     }
 
     private func use_fallback() {

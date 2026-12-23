@@ -3,7 +3,16 @@ import XCTest
 @MainActor
 final class WorkspacesTests: ScreenCapture {
     func test_workspaces() throws {
+        let add = app.buttons["Add workspace"]
+        #if os(iOS)
+        // The greeting ends by uncovering the picker. Keep it out of reach until then.
+        start_with_welcome()
+        XCTAssertFalse(add.exists)
+        XCTAssertFalse(app.buttons["Amber Grove"].exists)
+        XCTAssertTrue(add.appears(within: 15))
+        #else
         start_after_welcome()
+        #endif
 
         let approved = app.buttons["Amber Grove"]
         XCTAssertTrue(approved.appears(within: 15))
@@ -14,7 +23,6 @@ final class WorkspacesTests: ScreenCapture {
         XCTAssertTrue(current.appears(within: 12))
         press(current)
 
-        let add = app.buttons["Add workspace"]
         XCTAssertTrue(add.appears(within: 5))
         XCTAssertTrue(app.buttons["Amber Grove"].isSelected)
         try save("agent/workspaces", "picker")

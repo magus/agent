@@ -96,10 +96,6 @@ final class WelcomeRenderer {
         return commands
     }
 
-    func release_lights() {
-        light_map = nil
-    }
-
     // Each trail includes a second, sparser set of halos. Metal uses the same counts
     // to tell the halo vertices apart from the brighter particles.
     private struct Trail {

@@ -3,6 +3,7 @@ import SwiftUI
 struct Workspaces: View {
     let list: WorkspaceList
     let selected_id: String
+    let covered: Bool
     let select: (WorkspaceMembership) -> Void
     let add: () -> Void
     let refresh: () -> Void
@@ -13,11 +14,18 @@ struct Workspaces: View {
     var body: some View {
         if #available(iOS 26, macOS 26, *) {
             rows
-                .safeAreaBar(edge: .top, spacing: 12) { header.padding(.top, 24) }
+                .safeAreaBar(edge: .top, spacing: 12) { bar }
                 .scrollEdgeEffectStyle(.soft, for: .vertical)
         } else {
-            rows.safeAreaInset(edge: .top, spacing: 12) { header.padding(.top, 24) }
+            rows.safeAreaInset(edge: .top, spacing: 12) { bar }
         }
+    }
+
+    private var bar: some View {
+        header
+            // accessibilityHidden does not reach controls in a safe area bar.
+            .accessibilityRepresentation { if !covered { header } }
+            .padding(.top, 24)
     }
 
     private var header: some View {

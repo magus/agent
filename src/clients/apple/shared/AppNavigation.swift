@@ -245,7 +245,7 @@ struct AppNavigation: View {
     }
 
     private var workspaces: some View {
-        Workspaces(list: list, selected_id: selected_id, select: { membership in
+        Workspaces(list: list, selected_id: selected_id, covered: !greeted, select: { membership in
             selected_id = membership.id
             choosing = false
             close_picker()
@@ -276,31 +276,34 @@ struct AppNavigation: View {
 
     private var landing: some View {
         ZStack {
-            if let workspace {
-                WorkspaceHome(
-                    workspace: workspace,
-                    connected: connection == .online,
-                    switch_workspace: {
-                        showing_picker = true
-                        refresh += 1
-                    },
-                    devices: { devices_id = workspace.id },
-                    settings: { settings_id = workspace.id }
-                )
-                .allowsHitTesting(greeted)
-                .accessibilityElement(children: greeted ? .contain : .ignore)
-                .accessibilityHidden(!greeted)
-            }
+            // The greeting ends by uncovering this screen. Keep it ready, but out of reach.
+            Group {
+                if let workspace {
+                    WorkspaceHome(
+                        workspace: workspace,
+                        connected: connection == .online,
+                        switch_workspace: {
+                            showing_picker = true
+                            refresh += 1
+                        },
+                        devices: { devices_id = workspace.id },
+                        settings: { settings_id = workspace.id }
+                    )
+                }
 
-            if choosing && greeted && !list.is_empty {
-                workspaces
-                    #if os(iOS)
-                    .sheet(isPresented: $showing_add, onDismiss: picker_dismissed) { add_workspace }
-                    #endif
-                    .frame(maxWidth: 480)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background { AppBackground() }
+                if choosing && !list.is_empty {
+                    workspaces
+                        #if os(iOS)
+                        .sheet(isPresented: $showing_add, onDismiss: picker_dismissed) { add_workspace }
+                        #endif
+                        .frame(maxWidth: 480)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background { AppBackground() }
+                }
             }
+            .allowsHitTesting(greeted)
+            .accessibilityElement(children: greeted ? .contain : .ignore)
+            .accessibilityHidden(!greeted)
 
             if list.is_empty || !greeted {
                 Welcome(

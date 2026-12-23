@@ -10,7 +10,9 @@ silent, so the preview adds the app’s synthesized chime at the tap. The origin
 
 The app adds a 520 ms entrance before the recorded orbit. The three device pearls enter
 from the left, top, and right. Each joins its orbit at the same speed and direction.
-They meet in a flash of blue and gold. Agent waves and nods. The tile dips 3.5 points with
+The center pearl grows in over 400 ms as they arrive. They meet in a flash of blue and gold.
+The tile grows out from behind the pearl over 456 ms on the `.interaction` curve.
+Agent waves and nods. The antenna follows the wave 60 ms late. The tile dips 3.5 points with
 Agent. On a fast launch they reach the bottom of the nod at 3.99 seconds.
 The same ripple moves through the dots in both endings. It starts at the tile and travels
 for 790 ms. It stretches to reach the corners of wide windows.
@@ -19,7 +21,8 @@ for 790 ms. It stretches to reach the corners of wide windows.
 
 Agent stays centered. As the tile recedes to 94% on the `.interaction` curve, the surface
 bends the light around its edges. The tile slips under first, followed by the hands, antenna
-and face. The wave clears the dots behind it to reveal the live workspace. The workspace
+and face. The wave clears the dots behind it to reveal the live workspace. With only pending
+requests, it reveals the workspace picker. The workspace
 accepts input when the wave ends, 4.78 seconds into the [full greeting][cold].
 
 ## Without a workspace
