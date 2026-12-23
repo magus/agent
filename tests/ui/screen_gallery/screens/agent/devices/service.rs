@@ -3,7 +3,7 @@ use crate::service::screen_gallery::{GALLERY_WORKSPACE_ID as WORKSPACE, isolated
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use std::{fs, io, path::Path, process::Output};
 
 pub(in super::super) fn start(
@@ -74,6 +74,11 @@ pub(in super::super) fn start(
         if grant_admin {
             // Check the saved state before this test edits the same device again.
             check(&home, "conflict")?;
+
+            // Reply during the first toast's 400 ms exit animation.
+            if viewer == "phone" {
+                std::thread::sleep(Duration::from_millis(120));
+            }
         }
         if approving {
             service.handle(requester("Office Mac"), join())?;

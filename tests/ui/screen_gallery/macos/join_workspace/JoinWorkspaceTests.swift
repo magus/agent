@@ -67,7 +67,7 @@ final class JoinWorkspaceTests: ScreenCapture {
         key.typeText("FixtureOnly")
         XCTAssertTrue(lookup_failure.appears(within: 5))
         XCTAssertTrue(key.isEnabled)
-        lookup_failure.short_click()
+        lookup_failure.dismiss_toast()
 
         app.buttons["Use an invite"].short_click()
         use_key.short_click()
@@ -81,7 +81,9 @@ final class JoinWorkspaceTests: ScreenCapture {
         link.short_click()
         let failure = app.buttons["Failed to link device"]
         XCTAssertTrue(failure.appears(within: 5))
-        failure.short_click()
+        failure.dismiss_toast()
+        XCTAssertTrue(link.isEnabled)
+
         link.short_click()
         let approved = app.buttons["Studio"]
         XCTAssertTrue(approved.appears(within: 5))

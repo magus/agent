@@ -173,7 +173,7 @@ final class DevicesTests: ScreenCapture {
     func test_devices_empty() throws {
         open_devices()
         let failure = expect_error("Failed to load devices")
-        dismiss_error(failure)
+        failure.dismiss_toast()
         press(app.buttons["Devices"])
         XCTAssertTrue(app.staticTexts["No devices"].appears(within: 5))
         try save(screen, "empty")
@@ -205,7 +205,13 @@ final class DevicesTests: ScreenCapture {
         press(submit)
         let conflict = expect_error("Device changed elsewhere")
         XCTAssertFalse(failure.exists)
-        dismiss_error(conflict)
+
+        #if os(iOS)
+        // The replacement must stay tappable after the first toast finishes leaving.
+        XCTAssertFalse(conflict.disappears(within: 0.5))
+        #endif
+
+        conflict.dismiss_toast()
         XCTAssertTrue(app.buttons["edit-test"].appears(within: 5))
     }
 
@@ -311,11 +317,6 @@ final class DevicesTests: ScreenCapture {
         let toast = app.buttons[label]
         XCTAssertTrue(toast.appears(within: 5))
         return toast
-    }
-
-    private func dismiss_error(_ toast: XCUIElement) {
-        if toast.exists { press(toast) }
-        XCTAssertTrue(toast.disappears(within: 5))
     }
 
     private func replace_text(_ field: XCUIElement, with name: String) {

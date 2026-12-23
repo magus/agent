@@ -6,6 +6,21 @@ extension XCUIElement {
         press(forDuration: 0.02)
     }
 
+    func dismiss_toast() {
+        // XCTest can find the toast while a click still reaches the sheet underneath.
+        let ready = isHittable || wait(for: \.isHittable, toEqual: true, timeout: 2)
+        XCTAssertTrue(ready, "The toast did not accept input")
+
+        #if os(macOS)
+        short_click()
+        #else
+        tap()
+        #endif
+
+        // Check before the toast's four-second timer can hide a missed tap.
+        XCTAssertTrue(disappears(within: 1), "The toast stayed visible after dismissal")
+    }
+
     func appears(within timeout: TimeInterval) -> Bool {
         wait_for_presence(true, within: timeout)
     }

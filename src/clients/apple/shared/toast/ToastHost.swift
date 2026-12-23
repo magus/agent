@@ -41,8 +41,11 @@ struct ToastOverlay: View {
                     guard toast.current?.id == message.id else { return }
                     toast.dismiss()
                 }
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { hit_area($0) }
-                .onDisappear { hit_area(.null) }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                    // A replacement can appear before the previous toast finishes leaving.
+                    guard toast.current?.id == message.id else { return }
+                    hit_area(frame)
+                }
                 .id(message.id)
                 .padding(.horizontal, ToastView.edge_inset(for: bounds.size.width))
                 .frame(minHeight: row_height)

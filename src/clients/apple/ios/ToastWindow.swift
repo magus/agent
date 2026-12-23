@@ -48,6 +48,9 @@ struct ToastWindow: UIViewRepresentable {
             if visible {
                 overlay?.isHidden = false
             } else if overlay?.isHidden == false {
+                // Stop catching taps as soon as the toast starts to leave.
+                overlay?.hit_area = .null
+
                 hide = Task {
                     try? await Task.sleep(for: .milliseconds(400))
                     guard !Task.isCancelled else { return }

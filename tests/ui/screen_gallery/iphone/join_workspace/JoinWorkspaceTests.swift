@@ -33,8 +33,7 @@ final class JoinWorkspaceTests: ScreenCapture {
         XCTAssertLessThan(toast_y, app.frame.height * 0.15)
         XCTAssertFalse(app.buttons["Retry"].exists)
         XCTAssertFalse(request.isEnabled)
-        lookup_failure.tap()
-        XCTAssertTrue(lookup_failure.disappears(within: 2))
+        lookup_failure.dismiss_toast()
         XCTAssertTrue(field.isEnabled)
 
         app.open(try XCTUnwrap(URL(string: prefix + "2")))
@@ -65,7 +64,7 @@ final class JoinWorkspaceTests: ScreenCapture {
         let failed = app.buttons["Failed to request access"]
         XCTAssertTrue(failed.appears(within: 5))
         XCTAssertEqual(toast_center_y(failed), toast_y, accuracy: 2)
-        failed.tap()
+        failed.dismiss_toast()
         request.tap()
         let cancel = app.buttons["Cancel request for Studio"]
         XCTAssertTrue(cancel.appears(within: 5))
@@ -97,8 +96,7 @@ final class JoinWorkspaceTests: ScreenCapture {
         let settled = XCTNSPredicateExpectation(predicate: sheet_settled, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 2), .completed)
 
-        lookup_failure.tap()
-        XCTAssertTrue(lookup_failure.disappears(within: 2))
+        lookup_failure.dismiss_toast()
         XCTAssertTrue(key.isEnabled)
 
         let end = key.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5))
@@ -138,7 +136,7 @@ final class JoinWorkspaceTests: ScreenCapture {
         XCTAssertTrue(link.isEnabled)
         XCTAssertEqual(toast_center_y(link_failure), toast_y, accuracy: 2)
 
-        link_failure.tap()
+        link_failure.dismiss_toast()
         link.tap()
         let approved = app.buttons["Studio"]
         XCTAssertTrue(approved.appears(within: 5))
