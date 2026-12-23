@@ -41,7 +41,7 @@ struct Workspaces: View {
                 ForEach(list.memberships) { membership in
                     choice(membership)
                 }
-                ForEach(list.waiting) { request in
+                ForEach(list.pending_requests) { request in
                     pending_row(request)
                 }
             }

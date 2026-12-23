@@ -136,7 +136,7 @@ struct AppNavigation: View {
         guard scene_phase == .active, !list.is_empty, !refreshing else { return nil }
 
         // Membership checks also tell other Admins that this device is online.
-        return list.waiting.isEmpty ? .seconds(20) : .seconds(5)
+        return list.pending_requests.isEmpty ? .seconds(20) : .seconds(5)
     }
 
     private func load() async {
@@ -240,7 +240,7 @@ struct AppNavigation: View {
     }
 
     private var picker_height: CGFloat {
-        let rows = list.memberships.count * 52 + list.waiting.count * 72
+        let rows = list.memberships.count * 52 + list.pending_requests.count * 72
         return CGFloat(min(480, 136 + rows))
     }
 

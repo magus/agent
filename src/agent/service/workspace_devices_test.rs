@@ -31,8 +31,10 @@ fn changes_require_an_admin_and_match_the_reviewed_device() {
     let list = fixture.devices();
     assert_eq!(list["viewer_id"], owner.id);
     assert_eq!(
-        list["request_by_id"][id]["expires_at"],
-        request["expires_at"]
+        list["request_by_id"][id],
+        json!({
+            "device":phone, "access":{"admin":false,"tool":false}, "expires_at":request["expires_at"]
+        })
     );
 
     fixture.call(

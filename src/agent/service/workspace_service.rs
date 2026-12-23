@@ -324,18 +324,6 @@ impl WorkspaceService {
                 })?;
                 Ok(json!({}))
             }
-            WorkspaceRequest::PendingLinks { workspace_id } => {
-                let registry = self.registry.read().unwrap();
-                if !registry
-                    .workspace_by_id
-                    .get(&workspace_id)
-                    .is_some_and(|w| w.is_admin(&sender.id))
-                {
-                    return Err(denied());
-                }
-                let requests = registry.pending_requests(&workspace_id);
-                Ok(json!({"request_by_id":requests}))
-            }
             WorkspaceRequest::DecideLink {
                 workspace_id,
                 request_id,
@@ -365,31 +353,6 @@ impl WorkspaceService {
                     Ok(())
                 })?;
                 Ok(json!({}))
-            }
-            WorkspaceRequest::RequestStatus {
-                workspace_id,
-                request_id,
-            } => {
-                let registry = self.registry.read().unwrap();
-                let state = match registry.link_by_id.get(&request_id) {
-                    Some(link)
-                        if link.workspace_id == workspace_id
-                            && link.requester.id == sender.id
-                            && link.valid() =>
-                    {
-                        match link.decision {
-                            Some(true) => "approved",
-                            Some(false) => "denied",
-                            None => {
-                                return Ok(
-                                    json!({"status":"pending", "expires_at":link.expiry_timestamp()}),
-                                );
-                            }
-                        }
-                    }
-                    _ => "expired",
-                };
-                Ok(json!({"status":state}))
             }
             WorkspaceRequest::UpdateDevice {
                 workspace_id,
@@ -695,17 +658,10 @@ enum WorkspaceRequest {
         workspace_id: String,
         request_id: String,
     },
-    PendingLinks {
-        workspace_id: String,
-    },
     DecideLink {
         workspace_id: String,
         request_id: String,
         approve: bool,
-    },
-    RequestStatus {
-        workspace_id: String,
-        request_id: String,
     },
     UpdateDevice {
         workspace_id: String,
@@ -1078,11 +1034,6 @@ mod link_tests {
             service.handle(bob.clone(), admin_request).unwrap(),
             json!({"status":"approved","workspace_id":workspace})
         );
-        let inbox = json!({"workspace_action":"pending_links","workspace_id":workspace});
-        assert_eq!(
-            service.handle(alice.clone(), inbox).unwrap()["request_by_id"],
-            json!({})
-        );
         let pending = service.handle(guest.clone(), begin.clone()).unwrap();
         let devices = service.devices.clone();
         drop(service);
@@ -1092,22 +1043,6 @@ mod link_tests {
             pending
         );
         let id = pending["request_id"].as_str().unwrap();
-        let deadline = &pending["expires_at"];
-        assert!(deadline.is_number());
-        let status =
-            json!({"workspace_action":"request_status","workspace_id":workspace,"request_id":id});
-        assert_eq!(
-            &service.handle(guest.clone(), status).unwrap()["expires_at"],
-            deadline
-        );
-        let inbox = json!({"workspace_action":"pending_links","workspace_id":workspace});
-        assert!(service.handle(guest.clone(), inbox.clone()).is_err());
-        for admin in [&alice, &bob] {
-            let list = service.handle(admin.clone(), inbox.clone()).unwrap();
-            assert_eq!(list["request_by_id"][id]["access"], access);
-            assert_eq!(&list["request_by_id"][id]["expires_at"], deadline);
-        }
-
         let decide = |approve| json!({"workspace_action":"decide_link","workspace_id":workspace,"request_id":id,"approve":approve});
         let barrier = std::sync::Barrier::new(2);
         let decide_at_once = |actor, approve| {
@@ -1120,19 +1055,12 @@ mod link_tests {
             (approval.join().unwrap(), denial.join().unwrap())
         });
         assert_ne!(approved, denied);
-        let status =
-            json!({"workspace_action":"request_status","workspace_id":workspace,"request_id":id});
         drop(service);
         let service = WorkspaceService::load(directory.clone(), devices).unwrap();
-        let result = service.handle(guest.clone(), status).unwrap();
-        assert_eq!(
-            result["status"],
-            if approved { "approved" } else { "denied" }
-        );
-        assert_eq!(
-            service.handle(alice.clone(), inbox).unwrap()["request_by_id"],
-            json!({})
-        );
+        let memberships = json!({"workspace_action":"memberships"});
+        let result = service.handle(guest.clone(), memberships).unwrap();
+        assert_eq!(result["memberships"] != json!([]), approved);
+        assert_eq!(result["pending_requests"], json!([]));
 
         let linked = service
             .handle(guest.clone(), key_link(&key, false, true))
@@ -1162,73 +1090,6 @@ mod link_tests {
     }
 
     #[test]
-    fn offline_requester_observes_saved_decisions_after_the_approval_window() {
-        let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
-        fs::create_dir(&directory).unwrap();
-        let devices = crate::devices::device_with_kind("review service", false);
-        let load = || WorkspaceService::load(directory.clone(), devices.clone()).unwrap();
-        let device = |id: &str| Target {
-            id: id.into(),
-            name: id.into(),
-        };
-        let admin = device("workspace admin");
-        let workspace = uuid::Uuid::new_v4().to_string();
-        let service = load();
-        service.handle(admin.clone(), json!({
-            "workspace_action":"create","workspace_id":workspace,"recovery_verifier":"a".repeat(64)
-        })).unwrap();
-
-        for (name, decision, expected) in [
-            ("approved device", Some(true), "approved"),
-            ("denied device", Some(false), "denied"),
-            ("waiting device", None, "expired"),
-        ] {
-            let requester = device(name);
-            let service = load();
-            let request = service
-                .handle(
-                    requester.clone(),
-                    begin_invite(
-                        &service,
-                        &admin,
-                        &workspace,
-                        json!({"admin":true,"tool":false}),
-                    ),
-                )
-                .unwrap();
-            let id = request["request_id"].as_str().unwrap();
-            drop(service);
-
-            let service = load();
-            if let Some(approve) = decision {
-                service.handle(admin.clone(), json!({
-                    "workspace_action":"decide_link","workspace_id":workspace,"request_id":id,"approve":approve
-                })).unwrap();
-            }
-            service
-                .update(|registry| {
-                    registry.link_by_id.get_mut(id).unwrap().created =
-                        std::time::SystemTime::UNIX_EPOCH;
-                    Ok(())
-                })
-                .unwrap();
-            drop(service);
-
-            let service = load();
-            let result = service
-                .handle(
-                    requester,
-                    json!({
-                        "workspace_action":"request_status","workspace_id":workspace,"request_id":id
-                    }),
-                )
-                .unwrap();
-            assert_eq!(result["status"], expected);
-        }
-        fs::remove_dir_all(directory).unwrap();
-    }
-
-    #[test]
     fn surviving_admin_links_a_replacement_and_can_remove_each_permission() {
         let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
         fs::create_dir(&directory).unwrap();
@@ -1254,12 +1115,6 @@ mod link_tests {
             let access = json!({"admin":true,"tool":tool});
             let begin = begin_invite(&service, approver, &id, access.clone());
             let pending = service.handle(requester.clone(), begin).unwrap();
-            let review = json!({"workspace_action":"pending_links","workspace_id":id});
-            let preview = service.handle(approver.clone(), review).unwrap();
-            assert_eq!(
-                preview["request_by_id"][pending["request_id"].as_str().unwrap()]["device"]["id"],
-                requester.id
-            );
             let approval = json!({"workspace_action":"decide_link","workspace_id":id,"request_id":pending["request_id"],
                 "approve":true});
             assert!(service.handle(requester.clone(), approval.clone()).is_err());

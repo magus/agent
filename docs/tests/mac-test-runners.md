@@ -114,6 +114,8 @@ estimate the failure rate of today’s build.**
   iPhone test now presses the open side of the switch itself for 300 ms. The
   editor test checks each value before saving and checks which permissions the
   confirmation names. It never retries a missed press.
+  Noah tried quick taps on an iPhone 18 Pro with iOS 27.0.1, using steps that
+  included changing rows, and saw no misses. We have only seen them in Simulator.
 - The Settings recording showed the iOS typing tutorial covering the keyboard.
   The test now dismisses it when it appears. We saw the tutorial again in the final
   batch and verified that the test passed. Settings also waits for the name field
