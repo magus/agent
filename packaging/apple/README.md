@@ -3,7 +3,7 @@
 [docs/setup](../../docs/setup/README.md)
 
 All targets build for development by default. On Mac, `--distribution` and `--notarize`
-write a separate app for distribution.
+write a separate, optimized app for distribution.
 
 | Target    | Build        | App                                             |
 | --------- | ------------ | ----------------------------------------------- |

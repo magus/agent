@@ -128,9 +128,11 @@ def build(
     cargo_command = ["cargo", "build", "--locked", "--lib", "--target", rust_target]
     if platform == "macos":
         cargo_command.extend(["--bin", "agent"])
+    if not development:
+        cargo_command.append("--release")
     subprocess.run(cargo_command, check=True, env=build_env)
 
-    native_dir = cargo_dir / rust_target / "debug"
+    native_dir = cargo_dir / rust_target / ("debug" if development else "release")
     library = native_dir / "libagent_client.a"
     source_list = swift_sources(platform=platform, debug=debug)
     header = pathlib.Path("src/clients/apple/shared/bridge/AgentBridge.h")
@@ -262,6 +264,7 @@ def build(
                 header=header,
                 entitlements=entitlements,
                 debug=debug,
+                optimize=not development,
             )
 
             assets.result()
@@ -370,12 +373,15 @@ def compile_app(
     header,
     entitlements,
     debug,
+    optimize,
 ):
     arguments = [
         "-swift-version", "5", "-parse-as-library", "-import-objc-header", header,
         *source_list, "-L", library.parent, "-lagent_client",
         "-framework", "Security", "-framework", "SystemConfiguration", "-framework", "CoreFoundation",
     ]
+    if optimize:
+        arguments.append("-O")
     if debug:
         arguments.extend(["-D", "AGENT_DEBUG"])
     if entitlements:
