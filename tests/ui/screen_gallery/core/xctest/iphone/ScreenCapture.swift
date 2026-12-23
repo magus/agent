@@ -32,7 +32,11 @@ class ScreenCapture: XCTestCase {
         return frame.midY
     }
 
-    func save(_ screen: String, _ state: String) throws {
+    func save(
+        _ screen: String,
+        _ state: String,
+        stable_for: TimeInterval = 0.25
+    ) throws {
         let start = ContinuousClock.now
         defer { print("Capture \(screen)/\(state): \(start.duration(to: .now))") }
 
@@ -44,7 +48,8 @@ class ScreenCapture: XCTestCase {
         // A sheet can enter the accessibility tree while it is still sliding into place.
         var screenshot = XCUIScreen.main.screenshot()
         var png = screenshot.pngRepresentation
-        let deadline = ProcessInfo.processInfo.systemUptime + 15
+        var unchanged_since = ProcessInfo.processInfo.systemUptime
+        let deadline = unchanged_since + 15
 
         while ProcessInfo.processInfo.systemUptime < deadline {
             // The banner check applies to both frames if they match byte for byte.
@@ -59,7 +64,10 @@ class ScreenCapture: XCTestCase {
             let next = XCUIScreen.main.screenshot()
             let next_png = next.pngRepresentation
 
-            if !banner && next_png == png {
+            let sampled_at = ProcessInfo.processInfo.systemUptime
+            if banner || next_png != png {
+                unchanged_since = sampled_at
+            } else if sampled_at - unchanged_since >= stable_for {
                 XCTAssertEqual(display.width, 1170, "Expected the full iPhone 17e display")
                 XCTAssertEqual(display.height, 2532, "Expected the full iPhone 17e display")
                 try next_png.write(to: path)

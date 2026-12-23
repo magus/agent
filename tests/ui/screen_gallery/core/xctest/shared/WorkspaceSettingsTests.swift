@@ -24,6 +24,16 @@ final class WorkspaceSettingsTests: ScreenCapture {
         // The keyboard lifts the sheet after the checkmark appears.
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.appears(within: 5))
+
+        // A fresh simulator can put the typing tutorial over the keyboard.
+        let tip = app.staticTexts[
+            "Speed up your typing by sliding your finger across the letters to compose a word."
+        ]
+        if tip.appears(within: 0.5) {
+            app.buttons["Continue"].tap()
+            XCTAssertTrue(tip.disappears(within: 5))
+        }
+        XCTAssertTrue(submit.wait(for: \.isHittable, toEqual: true, timeout: 5))
         #endif
         press(submit)
         XCTAssertTrue(edit.appears(within: 5))
@@ -41,6 +51,14 @@ final class WorkspaceSettingsTests: ScreenCapture {
         #else
         let original = try XCTUnwrap(field.value as? String)
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: original.count))
+
+        // XCTest can return while the keyboard is still deleting the last characters.
+        let name_cleared = NSPredicate { _, _ in
+            let value = field.value as? String ?? ""
+            return value.isEmpty || value == field.placeholderValue
+        }
+        let cleared = XCTNSPredicateExpectation(predicate: name_cleared, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [cleared], timeout: 2), .completed)
         #endif
         XCTAssertFalse(submit.isEnabled)
         field.typeText("Quiet Lake")

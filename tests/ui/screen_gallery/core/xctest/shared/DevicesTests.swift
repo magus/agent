@@ -45,7 +45,7 @@ final class DevicesTests: ScreenCapture {
         check_switch(app.switches["Tool"], on: false)
 
         replace_text(field, with: "Mac mini")
-        press(app.switches["Tool"])
+        toggle(app.switches["Tool"])
         press(submit)
         let duplicate = expect_error("Device name already in use")
         XCTAssertEqual(field.value as? String, "Mac mini")
@@ -57,7 +57,7 @@ final class DevicesTests: ScreenCapture {
         press(test)
         XCTAssertTrue(field.appears(within: 5))
         XCTAssertEqual(field.value as? String, "Office Mac")
-        press(app.switches["Tool"])
+        toggle(app.switches["Tool"])
         press(submit)
         let remove = app.buttons["Remove access"]
         XCTAssertTrue(remove.appears(within: 5))
@@ -66,7 +66,7 @@ final class DevicesTests: ScreenCapture {
         XCTAssertTrue(remove.disappears(within: 5))
 
         press(phone)
-        press(app.switches["Admin"])
+        toggle(app.switches["Admin"])
         press(submit)
         XCTAssertTrue(remove.appears(within: 5))
         try save(screen, "remove_admin")
@@ -75,8 +75,8 @@ final class DevicesTests: ScreenCapture {
 
         // Switching rows discards the previous draft.
         press(studio)
-        press(app.switches["Admin"])
-        press(app.switches["Tool"])
+        toggle(app.switches["Admin"])
+        toggle(app.switches["Tool"])
         press(submit)
         XCTAssertTrue(remove.appears(within: 5))
         try save(screen, "remove_both")
@@ -128,13 +128,14 @@ final class DevicesTests: ScreenCapture {
         XCTAssertTrue(key.exists)
         XCTAssertFalse(remove.isEnabled)
         XCTAssertLessThan(remove.frame.midY, replace.frame.midY)
-        try save(screen, "verify")
+
+        try save_verification("verify")
 
         press(key)
         key.typeText("wrong")
         press(remove)
         XCTAssertTrue(app.staticTexts["The key doesn’t match."].appears(within: 5))
-        try save(screen, "key_mismatch")
+        try save_verification("key_mismatch")
 
         press(replace)
         let confirmation = app.buttons["I saved my key"]
@@ -186,8 +187,16 @@ final class DevicesTests: ScreenCapture {
     }
 
     private func check_conflicting_edit() {
+        let admin = app.switches["Admin"]
+        #if os(iOS)
+        // The name field appears while the row is still expanding over the switches.
+        XCTAssertTrue(admin.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        #endif
+        check_switch(admin, on: false)
+        toggle(admin)
+        check_switch(admin, on: true)
+
         let submit = app.buttons["Save changes"]
-        press(app.switches["Admin"])
         press(submit)
         let failure = expect_error("Failed to save changes")
         XCTAssertTrue(submit.exists)
@@ -200,6 +209,15 @@ final class DevicesTests: ScreenCapture {
         XCTAssertTrue(app.buttons["edit-test"].appears(within: 5))
     }
 
+    private func save_verification(_ state: String) throws {
+        #if os(iOS)
+        // The button's upper edge can change after more than a second at rest.
+        try save(screen, state, stable_for: 2)
+        #else
+        try save(screen, state)
+        #endif
+    }
+
     private func remove_last_admin() throws {
         let edit = app.buttons["Edit device"]
         XCTAssertTrue(edit.appears(within: 5))
@@ -207,7 +225,7 @@ final class DevicesTests: ScreenCapture {
         let admin = app.switches["Admin"]
         XCTAssertTrue(admin.appears(within: 5))
         check_switch(admin, on: true)
-        press(admin)
+        toggle(admin)
         check_switch(admin, on: false)
         press(app.buttons["Save changes"])
         XCTAssertTrue(app.buttons["Remove Admin access"].appears(within: 5))
@@ -224,26 +242,35 @@ final class DevicesTests: ScreenCapture {
         let tool = try check_code()
 
         // A failed change must keep the original Tool link and QR code.
-        press(admin_role)
+        toggle(admin_role)
         let failure = expect_error("Failed to create invite")
         XCTAssertEqual(try check_code(), tool)
 
-        press(tool_role)
+        toggle(tool_role)
         let none = try check_code()
         XCTAssertTrue(failure.disappears(within: 2))
-        press(admin_role)
+        toggle(admin_role)
         let admin = try check_code()
         check_switch(admin_role, on: true)
         check_switch(tool_role, on: false)
         try save(screen, "invite_admin")
-        press(tool_role)
+        toggle(tool_role)
         let both = try check_code()
         XCTAssertEqual(Set([tool, none, admin, both]).count, 4)
-        press(tool_role)
+        toggle(tool_role)
         XCTAssertEqual(try check_code(), admin)
         press(app.buttons["Copy link"])
         XCTAssertTrue(app.buttons["Link copied"].appears(within: 3))
         dismiss_invite()
+    }
+
+    private func toggle(_ control: XCUIElement) {
+        #if os(iOS)
+        // A 50 ms tap can leave a switch unchanged even when it hits the center.
+        control.press(forDuration: 0.15)
+        #else
+        control.short_click()
+        #endif
     }
 
     private func check_switch(_ control: XCUIElement, on: Bool) {
