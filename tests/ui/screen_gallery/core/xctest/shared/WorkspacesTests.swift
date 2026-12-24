@@ -10,8 +10,6 @@ final class WorkspacesTests: ScreenCapture {
         XCTAssertFalse(add.exists)
         XCTAssertFalse(app.buttons["Amber Grove"].exists)
         XCTAssertTrue(add.appears(within: 15))
-        #else
-        start_after_welcome()
         #endif
 
         let approved = app.buttons["Amber Grove"]

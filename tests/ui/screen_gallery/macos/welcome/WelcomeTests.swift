@@ -4,9 +4,13 @@ import XCTest
 @MainActor
 final class WelcomeTests: ScreenCapture {
     func test_welcome() throws {
+        // Neither Escape nor a click should reveal the choices early.
+        app.typeKey(.escape, modifierFlags: [])
         let center = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         center.click()
         XCTAssertFalse(app.buttons["Create workspace"].appears(within: 1))
+        XCTAssertFalse(app.buttons["Join workspace"].exists)
+
         assert_welcome()
         let error = app.buttons["Service unavailable"]
         XCTAssertFalse(error.exists)
@@ -27,12 +31,11 @@ final class WelcomeTests: ScreenCapture {
 
         XCTAssertFalse(app.sheets.firstMatch.exists)
         XCTAssertFalse(app.buttons["Create workspace"].exists)
-        app.typeKey(.escape, modifierFlags: [])
-        assert_welcome(within: 2)
+        assert_welcome()
     }
 
-    private func assert_welcome(within timeout: TimeInterval = 10) {
-        XCTAssertTrue(app.buttons["Create workspace"].appears(within: timeout))
+    private func assert_welcome() {
+        XCTAssertTrue(app.buttons["Create workspace"].appears(within: 10))
         XCTAssertEqual(app.windows.count, 1)
         XCTAssertTrue(app.windows["Agent"].exists)
         XCTAssertFalse(app.buttons["Retry"].exists)

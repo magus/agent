@@ -222,7 +222,10 @@ final class DevicesTests: ScreenCapture {
     }
 
     private func open_devices() {
+        #if os(iOS)
         start_after_welcome()
+        #endif
+
         let devices = app.buttons["Devices"]
         XCTAssertTrue(devices.appears(within: 15))
         press(devices)

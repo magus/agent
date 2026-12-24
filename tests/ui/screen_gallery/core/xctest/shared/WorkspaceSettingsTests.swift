@@ -5,7 +5,9 @@ final class WorkspaceSettingsTests: ScreenCapture {
     private let screen = "agent/workspace_settings"
 
     func test_workspace_settings() throws {
+        #if os(iOS)
         start_after_welcome()
+        #endif
 
         let settings = app.buttons["Settings"]
         XCTAssertTrue(settings.appears(within: 15))

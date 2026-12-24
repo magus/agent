@@ -3,7 +3,6 @@ import XCTest
 @MainActor
 final class SettingsTests: ScreenCapture {
     func test_settings() throws {
-        start_after_welcome()
         let welcome = app.buttons["Create workspace"]
         XCTAssertTrue(welcome.appears(within: 10))
         app.menuBars.menuBarItems["Agent"].click()

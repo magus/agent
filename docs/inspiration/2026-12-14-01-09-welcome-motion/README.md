@@ -50,11 +50,11 @@ from their current positions. The rest of the animation keeps its original timin
 If the lookup fails, the pearls still form both buttons and touch effects stay active.
 Either button retries the lookup. A brief message appears only if that attempt fails.
 
-Taps, clicks, and drags leave the greeting playing. On Mac, press Escape to skip it.
+Taps, clicks, and drags leave the greeting playing. Pressing Escape on Mac does too.
 Resuming the app or returning from Create or Join keeps the current screen.
 Reduce Motion, VoiceOver, and incoming invitations skip the greeting.
-If the greeting is skipped during the lookup, a progress indicator replaces the choices until
-the result arrives.
+If the app skips the greeting while checking for workspaces, two placeholders hold the
+buttons’ positions until the check finishes.
 
 ## Touch
 

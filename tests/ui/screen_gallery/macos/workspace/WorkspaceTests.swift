@@ -12,7 +12,6 @@ final class WorkspaceTests: ScreenCapture {
     func test_workspace_role_none() throws {
         let row = app.staticTexts["Studio Mac, Connected"]
         XCTAssertFalse(row.exists)
-        start_after_welcome()
         check_member(row)
         try save("agent/workspace", "workspace_role_none")
     }

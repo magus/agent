@@ -14,9 +14,6 @@ struct Welcome: View {
     @Environment(\.scenePhase) private var scene_phase
     @Environment(\.displayScale) private var display_scale
     @Environment(\.colorScheme) private var color_scheme
-    #if os(macOS)
-    @FocusState private var greeting_focused: Bool
-    #endif
 
     @State private var layout = WelcomeLayout()
     @State private var renderer: WelcomeRenderer?
@@ -208,11 +205,6 @@ struct Welcome: View {
                 )
                 .accessibilityHidden(true)
                 #if os(macOS)
-                .focusable(greeting)
-                .focusEffectDisabled()
-                .focused($greeting_focused)
-                .onChange(of: greeting, initial: true) { greeting_focused = greeting }
-                .onExitCommand(perform: greeting ? finish_greeting : nil)
                 // Keep the title bar available for dragging the window.
                 .padding(.top, 32)
                 #endif
