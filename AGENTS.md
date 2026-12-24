@@ -52,6 +52,16 @@ the curve and duration, and the reason for any exception.
 
 ## Tests
 
+For everyday changes, run the smallest relevant check once. Share the result and any requested
+commit proposal promptly. Use `tests/run.sh 4` for changes that need repeatability checks,
+such as animation timing or test isolation.
+
+Count four successful rounds on the same inputs. The runner retries VM startup twice. Each
+time it stops, inspect the logs and any failed gallery. Fix the cause when possible. If the
+evidence points to a flake, use the printed `tests/run.sh resume <batch>` command to collect
+the remaining passes. Investigate recurring failures before resuming again. Report passes
+and attempts. Never restart just to get a clean streak. See the [test guide](docs/tests/tests.md).
+
 Keep a single-use fixture beside its test. If the test needs its own directory, use the same short
 name for the directory and test file. For a fixture that contains a model field, append the model
 and exact field name, as in `saved_conversation.conversation.entry_list.json`. Keep small examples

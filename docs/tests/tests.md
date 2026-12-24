@@ -11,16 +11,39 @@ which has its own Mac desktop and two iPhone simulators.
 tests/run.sh
 ```
 
-Use one run for everyday checks. Run `tests/run.sh 4` when reviewing a new or changed gallery
-state, or when a change could affect timing or test isolation. For an intentional visual change,
-review the diff first, then run the four checks against the approved reference. The runner stops
-at the first failure.
+For everyday changes, run the [smallest relevant check](#focused-tests) once. Use the full
+suite when the change spans several parts of the app.
 
 After all runs pass, the installer checks build inputs again and reuses current signed builds.
 It launches `.build/native/macos/development/Agent.app` on the MacBook and installs Agent on
 **Agent Manual**. It checks both signatures and running executables. The suite compares the
-SHA-256 of the MacBook executable with the copy in each VM. A failed install or verification
+SHA-256 of the MacBook executable with the copy in each passing VM. A failed install or verification
 fails the command. Updates preserve workspace data.
+
+## Repeatability
+
+Use `tests/run.sh 4` to check timing or test isolation. For an intentional visual change,
+review the diff and approve the reference before checking repeatability.
+
+The target is four passes on the same inputs. If Tart exits before the VM is ready or the
+input mount times out, the runner retries up to twice. This requires passing local tests
+and no sign that either UI platform started. A successful round resets the retry count.
+Three startup errors in a row stop the command so you can check the VM.
+
+An assertion, missing screenshot, image difference or other failure stops the command
+immediately. Inspect the logs and any `run-<number>/gallery/index.html`. Fix the cause when
+possible. If the evidence points to a flake, use the printed `tests/run.sh resume <batch>`
+command to collect the remaining passes. For example, after two passes and a failed
+assertion, you still need two passes. Investigate each new failure before resuming again.
+
+The dated `.scratch/` folder printed after `Suite logs` holds the batch. Each `run-N` folder
+records one attempt. A `pass-N` file marks a successful attempt. On resume the runner checks
+the fingerprint in `repeat.id` before reusing those passes. Changes to the app, tests or
+references require a new batch. A fresh `tests/run.sh 4` always starts at zero.
+
+Keep the actual counts when reporting reliability. For example, four passes in five attempts
+meet the repeatability target and still include one failed attempt. A successful focused run
+or gallery refresh does not count as a full round.
 
 ## Screen captures
 
@@ -33,6 +56,11 @@ MacBook. This runs the same non-UI group as the full suite. It skips both
 platform galleries and leaves the VM, simulator and review apps alone.
 
 ## Focused tests
+
+**Suite runner and gallery publication**
+
+Run `python3 tests/run/run.py` after changing the retry or publication rules. It simulates
+failed rounds in temporary repositories. It leaves the VM and review apps alone.
 
 **Rust library test**
 
@@ -133,6 +161,8 @@ and then `tests/run.sh 4` to verify the new image before removing the previous o
 | Command                | What runs                            | Output                                          |
 | ---------------------- | ------------------------------------ | ----------------------------------------------- |
 | `tests/run.sh`         | Both UI platforms and non-UI tests   | Publish the gallery and verify review apps      |
+| `tests/run.sh 4`       | Four successful full rounds          | Count all attempts and retain passing rounds   |
+| `tests/run.sh resume <batch>` | Remaining rounds after investigation | Reuse passing rounds and keep failed logs |
 | `tests/run.sh mac`     | Mac only                             | Keep `run-1/mac` in the dated run folder        |
 | `tests/run.sh iphone`  | iPhone only                          | Keep `run-1/iphone` in the dated run folder     |
 | `tests/run.sh gallery` | Both UI platforms                    | Publish the gallery and leave review apps alone |
@@ -186,7 +216,8 @@ deadline stops the suite's process group with status 75. The next UI command rec
 remaining registered VM before it starts.
 
 For a failure, inspect `mac.log`, `local.log`, `iphone.log` or the shared VM's `vm.log` under
-`.scratch/YYYY-MM-DD-HH-mm-tests/run-<number>/`. The runner prints the path.
+`.scratch/YYYY-MM-DD-HH-mm-tests/run-<number>/`. The runner prints the path. If the VM
+stopped before either platform wrote a report, only logs are available.
 
 The runner uses `tart stop` before deleting a clone. Killing Tart directly can leave
 [idle networks](../../logs/2026-12-16-02-18-tahoe-gallery.md#host-only-networking) behind.

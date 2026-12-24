@@ -23,29 +23,37 @@ fi
 shift
 
 mode=${1:-1}
-if (( $# > 1 )); then
-    if [[ $# != 2 || -z $2 || ( $mode != mac && $mode != iphone ) ]]; then
-        echo "Usage: tests/run.sh mac|iphone [scenario]" >&2
-        exit 2
-    fi
-fi
-export AGENT_GALLERY_SCENARIO=${2:-}
+usage() {
+    echo "Usage: tests/run.sh [1|4|resume <batch>|mac [scenario]|iphone [scenario]|gallery|prepare|mac-update|non-ui]" >&2
+    exit 2
+}
+
+export AGENT_GALLERY_SCENARIO=""
+count=1
 case "$mode" in
-    1|4) count=$mode ;;
-    mac|iphone|gallery|prepare|mac-update) count=1 ;;
-    *) echo "Usage: tests/run.sh [1|4|mac|iphone|gallery|prepare|mac-update|non-ui]" >&2; exit 2 ;;
+    resume)
+        [[ $# == 2 && -n $2 ]] || usage
+        count=4
+        ;;
+    mac|iphone)
+        [[ $# == 1 || ( $# == 2 && -n $2 ) ]] || usage
+        AGENT_GALLERY_SCENARIO=${2:-}
+        ;;
+    4) [[ $# == 1 ]] || usage; count=4 ;;
+    1|gallery|prepare|mac-update) (( $# <= 1 )) || usage ;;
+    *) usage ;;
 esac
 (umask 077 && mkdir -p "$queue")
 if ! /usr/bin/shlock -p $$ -f "$queue/suite.lock"; then
     echo "Another suite is running." >&2
     exit 1
 fi
-batch=""
+input=""
 
 cleanup() {
     local status=$?
-    if [[ -n "$batch" ]]; then
-        rm -rf "$batch/input"
+    if [[ -n "$input" ]]; then
+        rm -rf "$input"
     fi
     rm -f "$queue/suite.lock"
     exit "$status"
@@ -53,25 +61,59 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-mkdir -p "$repo/.scratch"
-base="$repo/.scratch/$(date +%Y-%m-%d-%H-%M)-tests"
-candidate=$base
-number=1
-while [[ -e "$candidate" || -L "$candidate" ]]; do
-    number=$((number + 1))
-    printf -v candidate '%s-%03d' "$base" "$number"
-done
-mkdir -m 700 "$candidate"
-batch=$candidate
+
+gallery=tests/ui/screen_gallery/gallery.py
+run=0
+passed=0
+if [[ $mode == resume ]]; then
+    batch=$(cd -P -- "$2" && pwd)
+    if [[ ${batch%/*} != "$repo/.scratch" || ! -s "$batch/repeat.id" ]]; then
+        echo "Expected a tests/run.sh 4 batch under .scratch/." >&2
+        exit 1
+    fi
+    while [[ -d "$batch/run-$((run+1))" ]]; do
+        run=$((run+1))
+        if [[ -f "$batch/pass-$run" ]]; then passed=$((passed+1)); fi
+    done
+    if (( run == 0 || passed >= count )); then
+        echo "Cannot resume this batch: $passed passes in $run attempts." >&2
+        exit 1
+    fi
+else
+    mkdir -p "$repo/.scratch"
+    base="$repo/.scratch/$(date +%Y-%m-%d-%H-%M)-tests"
+    batch=$base
+    number=1
+    while [[ -e "$batch" || -L "$batch" ]]; do
+        number=$((number + 1))
+        printf -v batch '%s-%03d' "$base" "$number"
+    done
+    mkdir -m 700 "$batch"
+fi
 echo "Suite logs: $batch"
-mkdir "$batch/input"
+input=$(mktemp -d "$batch/input.XXXXXX")
 if [[ $mode == prepare || $mode == mac-update ]]; then
     mkdir "$batch/output"
-    "$vm/host.sh" "$batch/input" "$batch/output" "$mode"
+    "$vm/host.sh" "$input" "$batch/output" "$mode"
     exit
 fi
 
-gallery_fingerprint=$(python3 tests/ui/screen_gallery/gallery.py source-id)
+check_repeat_inputs() {
+    local current
+    current=$(python3 "$gallery" source-id --suite) || return 1
+    if [[ "$current" != "$(<"$batch/repeat.id")" ]]; then
+        echo "Test inputs changed. Start a new batch with tests/run.sh 4." >&2
+        return 1
+    fi
+}
+
+if [[ $mode == 4 ]]; then
+    python3 "$gallery" source-id --suite > "$batch/repeat.id"
+elif [[ $mode == resume ]]; then
+    check_repeat_inputs
+    echo "Resuming with $passed/$count passes after $run attempts. $((count-passed)) more needed."
+fi
+gallery_fingerprint=$(python3 "$gallery" source-id)
 export AGENT_GALLERY_SOURCE_FINGERPRINT="$gallery_fingerprint"
 
 # Both platforms use the same Rust runner. Build it before the background workspace
@@ -81,7 +123,7 @@ build_start=$SECONDS
 test_binary=$(jq -er '
     select(.target.name == "agent_client" and .profile.test and .executable) | .executable
 ' "$batch/build.json")
-cp "$test_binary" "$batch/input/gallery-tests"
+cp "$test_binary" "$input/gallery-tests"
 echo "Gallery runner build: $((SECONDS-build_start))s"
 
 run_vm() {
@@ -92,7 +134,7 @@ run_vm() {
 
     # Only this folder is writable from the VM. Keep host logs outside it.
     mkdir "$capture" || return 1
-    "$vm/host.sh" "$batch/input" "$capture" "$platforms" || result=$?
+    "$vm/host.sh" "$input" "$capture" "$platforms" || result=$?
     for item in "$capture"/*; do
         [[ -e "$item" ]] || continue
         mv "$item" "$out/" || return 1
@@ -102,12 +144,26 @@ run_vm() {
 }
 
 time_group() (
-    SECONDS=0
-    trap 'echo "Group elapsed: ${SECONDS}s"' EXIT
-    "$@"
+    group_start=$SECONDS
+    result=0
+    "$@" || result=$?
+    echo "Group elapsed: $((SECONDS-group_start))s"
+    exit "$result"
 )
 
-for ((run=1; run<=count; run++)); do
+vm_startup_failed() {
+    # Only retry a failure before either platform started testing.
+    [[ $vm_status == 1 && $local_status == 0 && -s "$out/local.log" ]] || return 1
+    [[ ! -e "$out/mac.log" && ! -e "$out/iphone.log" ]] || return 1
+    [[ ! -e "$out/mac" && ! -e "$out/iphone" ]] || return 1
+    grep -Fxq -e "Tart exited before the VM was ready." \
+        -e "The VM did not mount the gallery inputs before the timeout." "$out/vm.log"
+}
+
+max_vm_retries=2
+vm_retries=0
+while (( passed < count )); do
+    run=$((run+1))
     start=$SECONDS
     out="$batch/run-$run"
     mkdir "$out"
@@ -124,18 +180,20 @@ for ((run=1; run<=count; run++)); do
 
     status=0
     time_group run_vm gallery > "$out/vm.log" 2>&1 &
-    worker_list=($!)
+    vm_pid=$!
+    vm_status=0
+    local_status=0
     group_list=(vm mac iphone)
     if [[ $mode != gallery ]]; then
-        echo "Run $run/$count. Local output: $out/local.log"
+        echo "Attempt $run. $passed/$count passed. Local output: $out/local.log"
         time_group /usr/sbin/taskpolicy -b "${non_ui_command[@]}" > "$out/local.log" 2>&1 &
-        worker_list+=($!)
+        local_pid=$!
         group_list+=(local)
     fi
 
-    for pid in "${worker_list[@]}"; do
-        wait "$pid" || status=1
-    done
+    wait "$vm_pid" || vm_status=$?
+    if [[ $mode != gallery ]]; then wait "$local_pid" || local_status=$?; fi
+    if (( vm_status || local_status )); then status=1; fi
 
     for group in "${group_list[@]}"; do
         if [[ ! -s "$out/$group.log" ]]; then
@@ -151,16 +209,47 @@ for ((run=1; run<=count; run++)); do
         echo "The suite is missing a platform gallery report." >&2
         status=1
     fi
-    if (( run == count || status )) && [[ -s "$out/mac/report.json" || -s "$out/iphone/report.json" ]]; then
+    if (( count == 4 )); then check_repeat_inputs; fi
+    if [[ -s "$out/mac/report.json" || -s "$out/iphone/report.json" ]]; then
         publish_start=$SECONDS
-        python3 tests/ui/screen_gallery/gallery.py publish "$out/mac" "$out/iphone"
-        echo "Gallery publication: $((SECONDS-publish_start))s"
+        publish=(python3 "$gallery" publish "$out/mac" "$out/iphone")
+        if (( status )); then
+            publish+=(--failed)
+        elif (( passed + 1 < count )); then
+            publish+=(--check-only)
+        fi
+        "${publish[@]}" || status=1
+        echo "Gallery check: $((SECONDS-publish_start))s"
     fi
+
+    echo "Attempt $run: $((SECONDS-start))s; elapsed including setup: ${SECONDS}s"
+    if (( status )); then
+        echo "Attempt $run failed. See $out" >&2
+        if (( count == 1 )); then exit 1; fi
+
+        echo "$passed/$count passes saved. $((count-passed)) more needed." >&2
+        if vm_startup_failed; then
+            if (( vm_retries < max_vm_retries )); then
+                vm_retries=$((vm_retries+1))
+                echo "VM startup failed. Retrying automatically ($vm_retries/$max_vm_retries)."
+                continue
+            fi
+            echo "VM startup failed $((vm_retries+1)) times in a row. Check the VM before resuming." >&2
+        else
+            echo "Investigate the failure and any gallery differences. Fix the cause when possible." >&2
+            echo "If the failure looks like a flake, resume to collect the remaining passes." >&2
+        fi
+        echo "Resume only with unchanged code, tests and references." >&2
+        printf '  tests/run.sh resume %q\n' "$batch" >&2
+        exit 1
+    fi
+    vm_retries=0
+    touch "$batch/pass-$run"
+    passed=$((passed+1))
     rm -rf "$out/mac" "$out/iphone"
-    echo "Run $run: $((SECONDS-start))s; elapsed including setup: ${SECONDS}s"
-    if (( status )); then exit "$status"; fi
 done
 
+if (( count == 4 )); then echo "$passed passed in $run attempts."; fi
 if [[ $mode == gallery ]]; then exit 0; fi
 
 install_start=$SECONDS
@@ -168,11 +257,12 @@ python3 packaging/apple/install_review_apps.py
 
 # Compare the copy launched in each VM with the verified MacBook executable.
 mac_hash=$(shasum -a 256 .build/native/macos/development/Agent.app/Contents/MacOS/AgentApp | cut -d ' ' -f 1)
-for ((run=1; run<=count; run++)); do
-    if [[ $(<"$batch/run-$run/mac.sha256") != "$mac_hash" ]]; then
-        echo "The Mac executable in run $run differs from the MacBook review app." >&2
+for ((attempt=1; attempt<=run; attempt++)); do
+    [[ -f "$batch/pass-$attempt" ]] || continue
+    if [[ $(<"$batch/run-$attempt/mac.sha256") != "$mac_hash" ]]; then
+        echo "The Mac executable in run $attempt differs from the MacBook review app." >&2
         exit 1
     fi
 done
-echo "Mac executable matched in all runs: $mac_hash"
+echo "Mac executable matched in every passing run: $mac_hash"
 echo "App verification: $((SECONDS-install_start))s; full suite: ${SECONDS}s"

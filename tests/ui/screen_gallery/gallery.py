@@ -24,7 +24,8 @@ def main():
 
     check = commands.add_parser("check", help="Check captures before sharing them")
     check.add_argument("directory", nargs="?", type=Path, default=current_gallery)
-    commands.add_parser("source-id", help="Print a value identifying the current app and capture files")
+    source = commands.add_parser("source-id", help="Identify the app and capture files")
+    source.add_argument("--suite", action="store_true", help="Also include the full test suite")
 
     publish = commands.add_parser("publish", help="Build the gallery from two platform reports")
     publish.add_argument("mac", type=Path)
@@ -38,7 +39,7 @@ def main():
             check_gallery(args.directory, repo=REPO)
             print(f"Gallery captures are current: {args.directory / 'index.html'}")
         case "source-id":
-            print(source_fingerprint(REPO))
+            print(source_fingerprint(REPO, suite=args.suite))
         case "publish":
             publish_gallery(
                 current_gallery,
@@ -203,16 +204,22 @@ def read_report(directory):
     return json.loads(script.removeprefix("window.gallery_report = ").removesuffix(";"))
 
 
-def source_fingerprint(repo):
+def source_fingerprint(repo, *, suite=False):
     # Git lists source paths, including new files. Hash their working contents.
-    path_list = [
-        "Cargo.toml", "Cargo.lock", "src", "assets", "packaging", "tests/apple", "tests/core",
-        "tests/ui/UITests.xcodeproj", "tests/ui/screen_gallery", "tests/ui/vm",
-        ":(exclude)tests/ui/screen_gallery/gallery.py",
-        ":(exclude)tests/ui/screen_gallery/gallery_test.rs",
-        ":(exclude)tests/ui/screen_gallery/viewer", ":(exclude)**/__pycache__/**",
-        ":(exclude)**/.DS_Store", ":(exclude,glob)**/README.md",
-    ]
+    path_list = ["Cargo.toml", "Cargo.lock", "src", "assets", "packaging"]
+    if suite:
+        path_list.append("tests")
+    else:
+        path_list.extend([
+            "tests/apple", "tests/core", "tests/ui/UITests.xcodeproj",
+            "tests/ui/screen_gallery", "tests/ui/vm",
+            ":(exclude)tests/ui/screen_gallery/gallery.py",
+            ":(exclude)tests/ui/screen_gallery/gallery_test.rs",
+            ":(exclude)tests/ui/screen_gallery/viewer",
+        ])
+    path_list.extend([
+        ":(exclude)**/__pycache__/**", ":(exclude)**/.DS_Store", ":(exclude,glob)**/README.md",
+    ])
     output = subprocess.check_output(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *path_list],
         cwd=repo,
