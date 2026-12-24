@@ -1,7 +1,10 @@
 type Column = &'static [(&'static str, &'static str, &'static str)];
 type Flow = (&'static str, &'static str, &'static [Column]);
 
-const WELCOME: Column = &[("agent/welcome/initial", "Welcome", "")];
+const WELCOME: Column = &[
+    ("agent/welcome/loading", "Loading workspaces", ""),
+    ("agent/welcome/initial", "Welcome", ""),
+];
 const SECRET_KEY: Column = &[
     ("agent/secret_key/initial", "Before saved key", ""),
     ("agent/secret_key/ready", "After saved key", ""),
@@ -62,16 +65,18 @@ const WORKSPACE_SETTINGS: &[Column] = &[
 
 const DEVICES: &[Column] = &[
     &[
-        ("agent/devices/initial", "Devices", ""),
-        ("agent/devices/editing", "Edit device", ""),
+        ("agent/devices/loading", "Loading devices", ""),
+        ("agent/devices/invite_loading", "Creating invite", ""),
         ("agent/devices/remove_admin", "Remove Admin", ""),
         ("agent/devices/last_admin", "Last Admin", ""),
+        ("agent/devices/incoming", "Incoming request", ""),
     ],
     &[
-        ("agent/devices/incoming", "Incoming request", ""),
+        ("agent/devices/initial", "Devices", ""),
         ("agent/devices/invite", "Invite with Tool", ""),
         ("agent/devices/remove_tool", "Remove Tool", ""),
         ("agent/devices/verify", "Verify secret key", ""),
+        ("agent/devices/editing", "Edit device", ""),
     ],
     &[
         ("agent/devices/empty", "No devices", ""),

@@ -9,6 +9,25 @@ pub(super) struct Mac {
 }
 
 impl Mac {
+    pub(super) fn set_reduce_motion(enabled: bool) -> io::Result<()> {
+        // Check the VM before changing its display settings, even on the first launch.
+        vm_app_paths::mac_app();
+        let value = if enabled { "YES" } else { "NO" };
+        let status = Command::new("/usr/bin/defaults")
+            .args([
+                "write",
+                "com.apple.universalaccess",
+                "reduceMotion",
+                "-bool",
+                value,
+            ])
+            .status()?;
+        if !status.success() {
+            return Err(io::Error::other(format!("Set Mac Reduce Motion: {status}")));
+        }
+        Ok(())
+    }
+
     fn launch(home: &Path) -> io::Result<Self> {
         let executable = vm_app_paths::mac_app().join("Contents/MacOS/AgentApp");
         let process = Command::new("/usr/bin/sandbox-exec")

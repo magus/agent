@@ -1,23 +1,28 @@
 use crate::protocol::Target;
-use crate::service::screen_gallery::{GALLERY_WORKSPACE_ID as WORKSPACE, isolated_service};
+use crate::service::screen_gallery::{
+    GALLERY_WORKSPACE_ID as WORKSPACE, device::Device, isolated_service,
+};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use std::{fs, io, path::Path, process::Output};
 
 pub(in super::super) fn start(
     directory: &Path,
     endpoint: &Path,
     case: &'static str,
-    device_name: &str,
+    device: &dyn Device,
 ) -> io::Result<()> {
+    let device_name = device.name();
     let viewer = if device_name == "iPhone" {
         "phone"
     } else {
         "studio"
     };
     seed_workspace(directory, device_name, viewer, case == "last_admin")?;
+
+    let runner_home = device.runner_home();
 
     let home = directory.to_owned();
     let first_load = AtomicBool::new(true);
@@ -30,6 +35,13 @@ pub(in super::super) fn start(
         sender.id = viewer.into();
         let action = request["workspace_action"].as_str().unwrap_or_default();
         let loading = action == "access";
+
+        let captures_loading =
+            case == "loading" && matches!(action, "memberships" | "access" | "create_invite");
+        if captures_loading {
+            let runner = runner_home()?;
+            wait_for_check(&runner, action)?;
+        }
 
         if loading && first_load.swap(false, Ordering::Relaxed) {
             match case {
@@ -52,6 +64,9 @@ pub(in super::super) fn start(
 
         let admin_invite = action == "create_invite" && request["access"]["admin"] == true;
         if admin_invite && first_admin_invite.swap(false, Ordering::Relaxed) {
+            // The old Tool invite must disappear before the new request fails.
+            let runner = runner_home()?;
+            wait_for_check(&runner, "change_invite")?;
             return Err(io::Error::other("Invite unavailable"));
         }
 
@@ -98,6 +113,19 @@ pub(in super::super) fn start(
         }
         Ok(reply)
     })
+}
+
+// Release each reply when XCTest finishes its checks, even on a slow VM.
+fn wait_for_check(runner: &Path, name: &str) -> io::Result<()> {
+    let marker = runner.join("Documents").join(format!("{name}.checked"));
+    let start = Instant::now();
+    while !marker.is_file() {
+        if start.elapsed() >= Duration::from_secs(20) {
+            return Err(io::Error::other(format!("Missing loading check: {name}")));
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    Ok(())
 }
 
 fn seed_workspace(

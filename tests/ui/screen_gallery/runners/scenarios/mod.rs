@@ -1,5 +1,6 @@
 pub(super) mod devices;
 pub(super) mod join_workspace;
+pub(super) mod loading;
 pub(super) mod secret_key;
 pub(super) mod settings;
 pub(super) mod toast;

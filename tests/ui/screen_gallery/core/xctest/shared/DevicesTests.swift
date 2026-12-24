@@ -7,6 +7,7 @@ final class DevicesTests: ScreenCapture {
 
     func test_devices() throws {
         open_devices()
+
         let phone = app.buttons["edit-phone"]
         let studio = app.buttons["edit-studio"]
         let test = app.buttons["edit-test"]
@@ -90,6 +91,46 @@ final class DevicesTests: ScreenCapture {
 
         press(app.buttons["Back"])
         XCTAssertTrue(app.buttons["Devices"].appears(within: 5))
+    }
+
+    func test_loading() throws {
+        #if os(macOS)
+        XCTAssertTrue(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        #else
+        XCTAssertTrue(UIAccessibility.isReduceMotionEnabled)
+        app.launch()
+        #endif
+
+        let workspaces = app.otherElements["Loading workspaces"]
+        XCTAssertTrue(workspaces.appears(within: 10))
+        XCTAssertFalse(app.buttons["Create workspace"].exists)
+        XCTAssertFalse(app.buttons["Join workspace"].exists)
+        try save("agent/welcome", "loading")
+        try release_reply("memberships")
+
+        let devices = app.buttons["Devices"]
+        XCTAssertTrue(devices.appears(within: 5))
+        XCTAssertFalse(workspaces.exists)
+        press(devices)
+
+        let loading = app.otherElements["Loading devices"]
+        let invite = app.buttons["Invite device"]
+        XCTAssertTrue(loading.appears(within: 5))
+        XCTAssertFalse(invite.isEnabled)
+        XCTAssertFalse(app.buttons["Edit device"].exists)
+        try save(screen, "loading")
+        try release_reply("access")
+
+        XCTAssertTrue(app.buttons["edit-phone"].appears(within: 5))
+        XCTAssertTrue(loading.disappears(within: 2))
+        press(invite)
+
+        let creating = try check_creating_invite()
+        try save(screen, "invite_loading")
+        try release_reply("create_invite")
+
+        _ = try check_code()
+        XCTAssertFalse(creating.exists)
     }
 
     func test_device_requests() throws {
@@ -248,9 +289,17 @@ final class DevicesTests: ScreenCapture {
         try save(screen, "invite")
         let tool = try check_code()
 
-        // A failed change must keep the original Tool link and QR code.
+        // Keep the switches in place and hide the old invite while access changes.
+        let admin_y = admin_role.frame.midY
         toggle(admin_role)
+
+        let creating = try check_creating_invite()
+        XCTAssertEqual(admin_role.frame.midY, admin_y, accuracy: 1)
+        try release_reply("change_invite")
+
+        // A failed change restores the original Tool link and QR code.
         let failure = expect_error("Failed to create invite")
+        XCTAssertFalse(creating.exists)
         XCTAssertEqual(try check_code(), tool)
 
         toggle(tool_role)
@@ -326,6 +375,22 @@ final class DevicesTests: ScreenCapture {
         XCTAssertTrue(app.staticTexts["invite-link"].disappears(within: 5))
     }
 
+    private func check_creating_invite() throws -> XCUIElement {
+        let creating = app.otherElements["Creating invite"]
+        XCTAssertTrue(creating.appears(within: 5))
+        XCTAssertFalse(app.staticTexts["invite-link"].exists)
+        XCTAssertFalse(app.buttons["Copy link"].exists)
+        XCTAssertNil(try visible_code())
+        return creating
+    }
+
+    // The isolated service waits for this file before it answers the request.
+    private func release_reply(_ name: String) throws {
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let marker = documents.appendingPathComponent("\(name).checked")
+        try Data().write(to: marker)
+    }
+
     private func check_code() throws -> String {
         let link = app.staticTexts["invite-link"]
         XCTAssertTrue(link.appears(within: 5))
@@ -334,11 +399,18 @@ final class DevicesTests: ScreenCapture {
         if !link.isHittable { app.swipeUp() }
         #endif
         let expected = try XCTUnwrap(link.value as? String)
-        let image = try XCTUnwrap(CIImage(data: XCUIScreen.main.screenshot().pngRepresentation))
-        let detector = try XCTUnwrap(CIDetector(ofType: CIDetectorTypeQRCode, context: nil))
-        let code = try XCTUnwrap(detector.features(in: image).first as? CIQRCodeFeature)
-        XCTAssertEqual(code.messageString, expected)
+        XCTAssertEqual(try visible_code(), expected)
+
         return expected
+    }
+
+    private func visible_code() throws -> String? {
+        let screenshot = XCUIScreen.main.screenshot().pngRepresentation
+        let image = try XCTUnwrap(CIImage(data: screenshot))
+        let detector = try XCTUnwrap(CIDetector(ofType: CIDetectorTypeQRCode, context: nil))
+        let code = detector.features(in: image).first as? CIQRCodeFeature
+
+        return code?.messageString
     }
 
     private func expect_error(_ label: String) -> XCUIElement {

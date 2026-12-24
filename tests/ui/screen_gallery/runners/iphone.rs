@@ -1,4 +1,4 @@
-use super::{Context, Device, TempDir, runner, scenario_list};
+use super::{Context, Device, RunnerHome, TempDir, runner, scenario_list};
 use crate::service::simulator::Simulator;
 use std::sync::Arc;
 use std::thread::{self, ScopedJoinHandle};
@@ -81,7 +81,7 @@ pub(super) fn schedule(
 }
 
 fn run_on_simulator(
-    simulator: &Simulator,
+    simulator: &Arc<Simulator>,
     path: &Path,
     scenario_list: Vec<&runner::Scenario>,
 ) -> io::Result<()> {
@@ -107,13 +107,23 @@ fn run_on_simulator(
 }
 
 struct Phone<'a> {
-    simulator: &'a Simulator,
+    simulator: &'a Arc<Simulator>,
     endpoint: &'a Path,
 }
 
 impl Device for Phone<'_> {
     fn check(&self, test: &str) -> io::Result<()> {
         self.simulator.check(test, self.endpoint)
+    }
+
+    fn set_reduce_motion(&self, enabled: bool) -> io::Result<()> {
+        self.simulator.set_reduce_motion(enabled)
+    }
+
+    fn runner_home(&self) -> RunnerHome {
+        // XCTest can move the runner's container at launch.
+        let simulator = Arc::clone(self.simulator);
+        Box::new(move || simulator.home(RUNNER_ID))
     }
 
     fn verify_retired_link(&self) -> io::Result<()> {

@@ -9,7 +9,7 @@ pub(in super::super) fn run(context: &Context<'_>) -> io::Result<()> {
     for case in ["devices", "device_requests", "last_admin", "devices_empty"] {
         let home = context.home.join(case);
         fs::create_dir(&home)?;
-        service::start(&home, context.endpoint, case, context.device.name())?;
+        service::start(&home, context.endpoint, case, context.device)?;
 
         let test = format!("DevicesTests/test_{case}");
         let outcome = context.device.check(&test).and_then(|()| {

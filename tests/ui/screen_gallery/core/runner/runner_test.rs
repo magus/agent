@@ -1,6 +1,7 @@
-use super::super::{device::Device, runners::scenario_named, temp_dir::TempDir};
+use super::super::device::{Device, RunnerHome};
+use super::super::{runners::scenario_named, temp_dir::TempDir};
 use super::{Context, run};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::io;
 use std::process::Output;
 
@@ -15,14 +16,19 @@ fn a_failed_role_still_runs_the_next_role_and_scenario() -> io::Result<()> {
         device: &device,
     };
 
-    let selected = [scenario_named("workspace")?, scenario_named("welcome")?];
+    let selected = [
+        scenario_named("workspace")?,
+        scenario_named("loading")?,
+        scenario_named("welcome")?,
+    ];
     let error = run(&context, selected).unwrap_err();
 
     let test_list = device.test_list.into_inner();
-    assert_eq!(test_list.len(), 3);
+    assert_eq!(test_list.len(), 4);
     assert_eq!(error.to_string(), test_list[0]);
     assert_ne!(test_list[0], test_list[1]);
-    assert!(test_list[2].starts_with("WelcomeTests/"));
+    assert_eq!(test_list[2], "DevicesTests/test_loading");
+    assert!(test_list[3].starts_with("WelcomeTests/"));
 
     for scenario in selected {
         assert!(directory.0.join(scenario.name).is_dir());
@@ -33,12 +39,27 @@ fn a_failed_role_still_runs_the_next_role_and_scenario() -> io::Result<()> {
 #[derive(Default)]
 struct FailingDevice {
     test_list: RefCell<Vec<String>>,
+    reduce_motion: Cell<bool>,
 }
 
 impl Device for FailingDevice {
     fn check(&self, test: &str) -> io::Result<()> {
+        // A failed loading capture must restore motion before Welcome runs.
+        assert_eq!(
+            self.reduce_motion.get(),
+            test == "DevicesTests/test_loading"
+        );
         self.test_list.borrow_mut().push(test.to_owned());
         Err(io::Error::other(test.to_owned()))
+    }
+
+    fn set_reduce_motion(&self, enabled: bool) -> io::Result<()> {
+        self.reduce_motion.set(enabled);
+        Ok(())
+    }
+
+    fn runner_home(&self) -> RunnerHome {
+        Box::new(|| unreachable!())
     }
 
     fn verify_retired_link(&self) -> io::Result<()> {

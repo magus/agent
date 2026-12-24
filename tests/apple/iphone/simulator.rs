@@ -90,6 +90,26 @@ impl Simulator {
         Ok(())
     }
 
+    pub(super) fn set_reduce_motion(&self, enabled: bool) -> io::Result<()> {
+        let value = if enabled { "YES" } else { "NO" };
+        let status = simctl()
+            .args([
+                "spawn",
+                &self.id,
+                "defaults",
+                "write",
+                "com.apple.Accessibility",
+            ])
+            .args(["ReduceMotionEnabled", "-bool", value])
+            .status()?;
+        if !status.success() {
+            return Err(io::Error::other(format!(
+                "Set iPhone Reduce Motion: {status}"
+            )));
+        }
+        Ok(())
+    }
+
     pub(super) fn check(&self, test: &str, endpoint: &Path) -> io::Result<()> {
         let directory = Path::new("diagnostics");
         fs::create_dir_all(directory)?;
