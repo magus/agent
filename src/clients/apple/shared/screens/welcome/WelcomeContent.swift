@@ -14,7 +14,7 @@ struct WelcomeContent: View {
     #endif
 
     var body: some View {
-        let hide_choices = checking || !timing.show_choices || timing.label < 0.5
+        let hide_choices = !timing.show_choices || timing.label < 0.5
 
         GeometryReader { viewport in
             let size = min(viewport.size.width * 0.516, viewport.size.height * 0.31, 256)
@@ -40,8 +40,11 @@ struct WelcomeContent: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .allowsHitTesting(false)
 
-                Group {
-                    if hide_choices {
+                ZStack {
+                    if checking {
+                        LoadingSkeleton(label: "Loading workspaces") { choices }
+                            .transition(.opacity)
+                    } else if hide_choices {
                         // Measure both landing points before the pearls arrive.
                         choices
                             .hidden()
@@ -51,10 +54,11 @@ struct WelcomeContent: View {
                     } else {
                         choices
                             .disabled(pending)
+                            .transition(.opacity)
                     }
                 }
                 .frame(maxWidth: 320, minHeight: 96)
-                .overlay { if checking { ProgressView() } }
+                .animation(.interaction, value: checking)
             }
             .padding(24)
         }
@@ -87,17 +91,24 @@ struct WelcomeContent: View {
         }
     }
 
-    private func choice(_ button: ActionButton, frame: Binding<CGRect>) -> some View {
-        // Keep the same button under the pointer while its pearl finishes expanding.
-        // Swapping the button here can drop a press that has already started.
-        button
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame.wrappedValue = $0 }
-            .mask {
+    @ViewBuilder private func choice(_ button: ActionButton, frame: Binding<CGRect>) -> some View {
+        let measured = button.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+            frame.wrappedValue = $0
+        }
+
+        if checking {
+            let opacity = button.prominent ? 0.19 : 0.13
+            measured.hidden().overlay { Capsule().fill(.primary.opacity(opacity)) }
+        } else {
+            // Keep the same button under the pointer while its pearl finishes expanding.
+            // Swapping the button here can drop a press that has already started.
+            measured.mask {
                 if timing.finish(primary: button.prominent) < 1 {
                     Capsule().frame(width: timing.width(of: frame.wrappedValue, primary: button.prominent))
                 } else {
                     Rectangle().padding(-48)
                 }
             }
+        }
     }
 }

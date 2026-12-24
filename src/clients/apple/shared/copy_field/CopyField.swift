@@ -39,6 +39,7 @@ struct CopyField: View {
 
             Button(action: copy) {
                 CopyFeedbackIcon(progress: copied ? 1 : 0, reduce_motion: reduce_motion)
+                    .unredacted()
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .frame(width: 44, height: 44)
                     .contentShape(.rect)
@@ -57,6 +58,15 @@ struct CopyField: View {
         .padding(.leading, 12)
         .padding(.trailing, 2)
         .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    static var invite_placeholder: some View {
+        let blank_link = String(repeating: "0", count: 64)
+        return CopyField(kind: .invite, value: blank_link, copied_at: .constant(nil))
+            .redacted(reason: .placeholder)
+            .disabled(true)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     private func copy() {

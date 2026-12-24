@@ -13,6 +13,7 @@ struct InviteDevice: View {
     private struct Invite {
         let access: DeviceAccess
         let url: URL
+        let image: CGImage?
     }
 
     var body: some View {
@@ -24,16 +25,16 @@ struct InviteDevice: View {
 
             DeviceAccessOptions(access: $access)
 
-            Group {
-                if let invite, invite.access == access {
-                    InviteCode(url: invite.url)
-                        .frame(width: 205, height: 205)
-                        .frame(maxWidth: .infinity)
-                    CopyField(kind: .invite, value: invite.url.absoluteString, copied_at: $copied_at)
-                } else {
-                    ProgressView()
-                        .frame(maxWidth: .infinity, minHeight: 269)
+            if let invite, invite.access == access {
+                // A valid link still works if Core Image cannot draw the code.
+                if let image = invite.image {
+                    InviteCode.ready(image)
                 }
+
+                CopyField(kind: .invite, value: invite.url.absoluteString, copied_at: $copied_at)
+            } else {
+                InviteCode.loading
+                CopyField.invite_placeholder
             }
         }
         .task(id: access) { await load_invite(for: access) }
@@ -41,10 +42,13 @@ struct InviteDevice: View {
 
     private func load_invite(for offered: DeviceAccess) async {
         guard offered != invite?.access else { return }
+
         toast.dismiss()
         copied_at = nil
+
         let url = await requests.invite(offered)
         guard !Task.isCancelled, offered == access else { return }
+
         guard let url else {
             if let invite {
                 access = invite.access
@@ -54,6 +58,10 @@ struct InviteDevice: View {
             toast.show("Failed to create invite", kind: .error)
             return
         }
-        invite = Invite(access: offered, url: url)
+
+        let image = await InviteCode.render(url)
+        guard !Task.isCancelled, offered == access else { return }
+
+        invite = Invite(access: offered, url: url, image: image)
     }
 }

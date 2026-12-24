@@ -115,9 +115,10 @@ struct Devices: View {
                     if let list {
                         rows(list)
                     } else {
-                        ProgressView().frame(maxWidth: .infinity)
+                        DeviceListSkeleton()
                     }
                 }
+                .animation(.interaction, value: list == nil)
                 .animation(reduce_motion ? nil : .interaction, value: editing_id)
                 .disabled(saving_in_list)
                 .frame(maxWidth: 540, alignment: .leading)
