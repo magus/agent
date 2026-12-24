@@ -1,11 +1,11 @@
 import SwiftUI
 
 struct AppNavigation: View {
+    let state: AppState
+
     @Environment(\.colorScheme) private var color_scheme
     @Environment(ToastPresenter.self) private var toast
     @Environment(\.scenePhase) private var scene_phase
-    @AppStorage("selected-workspace-id") private var selected_id = ""
-    @State private var list = WorkspaceList(memberships: [], pending_requests: [])
     @State private var choosing = false
     @State private var settings_id: String?
     @State private var devices_id: String?
@@ -24,7 +24,6 @@ struct AppNavigation: View {
     @State private var greeted = false
     @State private var refresh = 0
     @State private var refreshing = false
-    @State private var connection = Connection.checking
     @State private var draft: WorkspaceDraft?
 
     private struct JoinRequest: Identifiable {
@@ -32,12 +31,9 @@ struct AppNavigation: View {
         let invite: String
     }
 
-    private var workspace: WorkspaceMembership? {
-        guard !choosing else { return nil }
-        return list.memberships.first { $0.id == selected_id } ?? list.memberships.first
+    private var workspace: WorkspaceState? {
+        choosing ? nil : state.selected_workspace
     }
-
-    private enum Connection { case checking, online, offline }
 
     var body: some View {
         navigation
@@ -71,13 +67,8 @@ struct AppNavigation: View {
                 }
             }
             #endif
-            .sheet(item: settings_workspace) { membership in
-                WorkspaceSettings(workspace: membership) { name in
-                    if let index = list.memberships.firstIndex(where: { $0.id == membership.id }) {
-                        list.memberships[index].name = name
-                    }
-                    refresh += 1
-                }
+            .sheet(item: settings_workspace) { workspace in
+                WorkspaceSettings(workspace: workspace, renamed: { refresh += 1 })
             }
             .sheet(item: $direct_join) { request in
                 join_workspace(request, from_add: false)
@@ -96,8 +87,8 @@ struct AppNavigation: View {
             }
             .onChange(of: scene_phase) { previous, phase in
                 guard previous == .inactive, phase == .active else { return }
-                let retry = connection == .offline && greeted && pending == nil
-                if !list.is_empty || retry { refresh += 1 }
+                let retry = state.connection == .offline && greeted && pending == nil
+                if !state.is_empty || retry { refresh += 1 }
             }
             .onOpenURL { url in
                 guard JoinCredential.invite_id(url) != nil else { return }
@@ -124,7 +115,7 @@ struct AppNavigation: View {
     }
     #endif
 
-    private var settings_workspace: Binding<WorkspaceMembership?> {
+    private var settings_workspace: Binding<WorkspaceState?> {
         Binding(get: {
             guard let workspace, workspace.admin, workspace.id == settings_id else { return nil }
             return workspace
@@ -133,36 +124,35 @@ struct AppNavigation: View {
 
     private var polling_interval: Duration? {
         // Each refresh cancels the one before it. Wait for a slow reply before polling again.
-        guard scene_phase == .active, !list.is_empty, !refreshing else { return nil }
+        guard scene_phase == .active, !state.is_empty, !refreshing else { return nil }
 
         // Membership checks also tell other Admins that this device is online.
-        return list.pending_requests.isEmpty ? .seconds(20) : .seconds(5)
+        return state.pending_requests.isEmpty ? .seconds(20) : .seconds(5)
     }
 
     private func load() async {
         refreshing = true
+        let revision = refresh
         let reply = await WorkspaceList.load()
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, revision == refresh else { return }
         refreshing = false
+        state.update(reply)
 
         let action = pending
         pending = nil
-        guard let reply else {
-            connection = .offline
+        guard reply != nil else {
             if action != nil { toast.show("Service unavailable", kind: .error) }
             return
         }
 
-        connection = .online
-        list = reply
         if settings_workspace.wrappedValue == nil { settings_id = nil }
         if workspace?.id != devices_id || workspace?.admin != true { devices_id = nil }
-        if list.memberships.isEmpty {
-            choosing = !list.is_empty
+        if state.workspace_list.isEmpty {
+            choosing = !state.is_empty
             if !showing_add { showing_picker = false }
         }
-        selected_id = workspace?.id ?? ""
-        if let action, list.is_empty { select(action) }
+        state.selected_id = workspace?.id ?? ""
+        if let action, state.is_empty { select(action) }
     }
 
     private func open_add() {
@@ -240,13 +230,13 @@ struct AppNavigation: View {
     }
 
     private var picker_height: CGFloat {
-        let rows = list.memberships.count * 52 + list.pending_requests.count * 72
+        let rows = state.workspace_list.count * 52 + state.pending_requests.count * 72
         return CGFloat(min(480, 136 + rows))
     }
 
     private var workspaces: some View {
-        Workspaces(list: list, selected_id: selected_id, covered: !greeted, select: { membership in
-            selected_id = membership.id
+        Workspaces(state: state, covered: !greeted, select: { workspace in
+            state.selected_id = workspace.id
             choosing = false
             close_picker()
         }, add: open_add, refresh: { refresh += 1 })
@@ -281,7 +271,7 @@ struct AppNavigation: View {
                 if let workspace {
                     WorkspaceHome(
                         workspace: workspace,
-                        connected: connection == .online,
+                        connected: state.connection == .online,
                         switch_workspace: {
                             showing_picker = true
                             refresh += 1
@@ -291,7 +281,7 @@ struct AppNavigation: View {
                     )
                 }
 
-                if choosing && !list.is_empty {
+                if choosing && !state.is_empty {
                     workspaces
                         #if os(iOS)
                         .sheet(isPresented: $showing_add, onDismiss: picker_dismissed) { add_workspace }
@@ -305,7 +295,7 @@ struct AppNavigation: View {
             .accessibilityElement(children: greeted ? .contain : .ignore)
             .accessibilityHidden(!greeted)
 
-            if list.is_empty || !greeted {
+            if state.is_empty || !greeted {
                 Welcome(
                     select: select,
                     pending: pending,
@@ -318,8 +308,8 @@ struct AppNavigation: View {
     }
 
     private var destination: WelcomeDestination {
-        if connection == .checking { return .checking }
-        return list.is_empty ? .choices : .workspace
+        if state.connection == .checking { return .checking }
+        return state.is_empty ? .choices : .workspace
     }
 
     private func select(_ action: Welcome.Action) {
@@ -328,7 +318,7 @@ struct AppNavigation: View {
 
         // Retry the lookup before asking someone who may already belong to a
         // workspace to save a new key or enter an invite.
-        guard connection == .online else {
+        guard state.connection == .online else {
             pending = action
             refresh += 1
             return
@@ -340,18 +330,17 @@ struct AppNavigation: View {
         }
     }
 
-    private func devices(_ id: String) -> some View {
-        Devices(requests: DeviceRequests(workspace_id: id), showing_sheet: $devices_showing_sheet, back: {
-            guard devices_id == id else { return }
-            devices_id = nil
-            refresh += 1
-        }, membership_changed: { member in
-            if let index = list.memberships.firstIndex(where: { $0.id == id }) {
-                list.memberships[index] = member
-            }
-            if !member.admin { devices_id = nil }
-            refresh += 1
-        })
+    @ViewBuilder private func devices(_ id: String) -> some View {
+        if let workspace, workspace.id == id {
+            Devices(workspace: workspace, showing_sheet: $devices_showing_sheet, back: {
+                guard devices_id == id else { return }
+                devices_id = nil
+                refresh += 1
+            }, membership_changed: {
+                if !workspace.admin && devices_id == id { devices_id = nil }
+                refresh += 1
+            })
+        }
     }
 
     private func save_key(_ current: WorkspaceDraft) -> some View {
@@ -359,7 +348,7 @@ struct AppNavigation: View {
             guard draft == current else { return }
             draft = nil
             choosing = false
-            selected_id = current.workspace_id
+            state.selected_id = current.workspace_id
             refresh += 1
             toast.show("Workspace created", kind: .success)
         }

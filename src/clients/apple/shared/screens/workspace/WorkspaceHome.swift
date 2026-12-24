@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct WorkspaceHome: View {
-    let workspace: WorkspaceMembership
+    let workspace: WorkspaceState
     let connected: Bool
     let switch_workspace: () -> Void
     let devices: () -> Void

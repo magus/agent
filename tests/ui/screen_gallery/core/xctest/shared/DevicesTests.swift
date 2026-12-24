@@ -131,6 +131,20 @@ final class DevicesTests: ScreenCapture {
 
         _ = try check_code()
         XCTAssertFalse(creating.exists)
+        dismiss_invite()
+
+        press(app.buttons["Back"])
+        XCTAssertTrue(devices.appears(within: 5))
+        try release_reply("reopening")
+        press(devices)
+
+        // The service holds this refresh until we see the previous rows.
+        XCTAssertTrue(app.buttons["edit-phone"].appears(within: 5))
+        XCTAssertFalse(loading.exists)
+        let added = app.buttons["edit-new"]
+        XCTAssertFalse(added.exists)
+        try release_reply("reopened")
+        XCTAssertTrue(added.appears(within: 5))
     }
 
     func test_device_requests() throws {

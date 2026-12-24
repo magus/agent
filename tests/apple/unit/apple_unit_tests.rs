@@ -1,6 +1,20 @@
 use std::process::Command;
 
 #[test]
+fn app_state() {
+    check(&[
+        "src/clients/apple/shared/AppState.swift",
+        "src/clients/apple/shared/screens/workspace/WorkspaceState.swift",
+        "src/clients/apple/shared/screens/workspace/WorkspaceMembership.swift",
+        "src/clients/apple/shared/screens/workspaces/WorkspaceList.swift",
+        "src/clients/apple/shared/screens/devices/DeviceList.swift",
+        "src/clients/apple/shared/screens/devices/DeviceEdit.swift",
+        "src/clients/apple/shared/screens/devices/DeviceRequests.swift",
+        "tests/apple/unit/app_state.swift",
+    ]);
+}
+
+#[test]
 fn device_list() {
     check(&[
         "src/clients/apple/shared/screens/devices/DeviceList.swift",

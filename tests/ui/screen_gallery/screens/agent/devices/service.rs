@@ -99,6 +99,14 @@ pub(in super::super) fn start(
             service.handle(requester("Office Mac"), join())?;
         }
         if loading {
+            if case == "loading" {
+                let runner = runner_home()?;
+                if runner.join("Documents/reopening.checked").is_file() {
+                    wait_for_check(&runner, "reopened")?;
+                    reply["access_by_device"]["new"] = json!({"admin":false,"tool":true});
+                    reply["name_by_device"]["new"] = json!("New Mac");
+                }
+            }
             if case == "devices_empty" {
                 // The empty wireframe cannot occur with an enrolled Admin.
                 reply["access_by_device"] = json!({});

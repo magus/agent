@@ -1,23 +1,16 @@
 import SwiftUI
 
 struct WorkspaceSettings: View {
-    let workspace: WorkspaceMembership
-    let renamed: (String) -> Void
+    let workspace: WorkspaceState
+    let renamed: () -> Void
 
     @Environment(\.dismiss) private var dismiss
     @Environment(ToastPresenter.self) private var toast
-    @State private var name: String
     @State private var draft = ""
     @State private var editing = false
     @State private var saving = false
     @State private var proposed_key: SecretKey?
     @FocusState private var focused: Bool
-
-    init(workspace: WorkspaceMembership, renamed: @escaping (String) -> Void) {
-        self.workspace = workspace
-        self.renamed = renamed
-        _name = State(initialValue: workspace.name)
-    }
 
     var body: some View {
         WorkspaceSheet(saving: saving, cancel: cancel, dismiss_keyboard: { focused = false }) {
@@ -48,9 +41,6 @@ struct WorkspaceSettings: View {
                 .disabled(editing)
             }
         }
-        .onChange(of: workspace.name) {
-            if !editing { name = workspace.name }
-        }
     }
 
     private var trimmed: String {
@@ -76,7 +66,7 @@ struct WorkspaceSettings: View {
                     .submitLabel(.done)
                     .onSubmit(save)
             } else {
-                Text(verbatim: name)
+                Text(verbatim: workspace.name)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -85,7 +75,7 @@ struct WorkspaceSettings: View {
                 if editing {
                     save()
                 } else {
-                    draft = name
+                    draft = workspace.name
                     editing = true
                 }
             } label: {
@@ -116,7 +106,7 @@ struct WorkspaceSettings: View {
         guard editing, valid, !saving else { return }
         let new_name = trimmed
         toast.dismiss()
-        guard new_name != name else {
+        guard new_name != workspace.name else {
             editing = false
             return
         }
@@ -124,19 +114,12 @@ struct WorkspaceSettings: View {
         saving = true
         Task {
             defer { saving = false }
-            struct Reply: Decodable { let name: String }
-            let reply: Reply? = await workspace_request([
-                "action": "rename_workspace",
-                "workspace_id": workspace.id,
-                "workspace_name": new_name,
-            ])
-            guard let reply else {
+            guard await workspace.rename(to: new_name) else {
                 toast.show("Failed to rename workspace", kind: .error)
                 return
             }
-            name = reply.name
             editing = false
-            renamed(reply.name)
+            renamed()
         }
     }
 }

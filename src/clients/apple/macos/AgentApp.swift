@@ -3,11 +3,12 @@ import SwiftUI
 @main
 struct AgentApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @State private var state = AppState()
 
     var body: some Scene {
         Window("Agent", id: "agent") {
             ToastHost {
-                AppNavigation()
+                AppNavigation(state: state)
                     .frame(minWidth: 320, minHeight: 360)
                     .allowsWindowActivationEvents(true)
             }

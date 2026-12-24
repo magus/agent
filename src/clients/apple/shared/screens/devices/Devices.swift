@@ -1,42 +1,37 @@
 import SwiftUI
 
 struct Devices: View {
-    let requests: DeviceRequests
+    let workspace: WorkspaceState
     @Binding var showing_sheet: Bool
     let back: () -> Void
-    let membership_changed: (WorkspaceMembership) -> Void
+    let membership_changed: () -> Void
 
     @Environment(ToastPresenter.self) private var toast
     @Environment(\.scenePhase) private var scene_phase
     @Environment(\.accessibilityReduceMotion) private var reduce_motion
-    @State private var list: DeviceList?
     @State private var editing_id: String?
     @State private var removal: DeviceEdit?
     @State private var inviting = false
     @State private var saving = false
-    @State private var revision = 0
 
     var body: some View {
         page
             .background { AppBackground() }
             .sheet(isPresented: $inviting) {
-                if let list {
-                    InviteDevice(requests: requests, workspace_name: list.workspace_name)
-                }
+                InviteDevice(requests: DeviceRequests(workspace_id: workspace.id), workspace_name: workspace.name)
             }
             .sheet(item: $removal) { change in
                 RemoveDeviceAccess(
-                    workspace_id: requests.workspace_id,
+                    workspace_id: workspace.id,
                     change: change,
-                    last_admin: change.removes_admin && list?.only_admin == true,
+                    last_admin: change.removes_admin && workspace.only_admin,
                     saving: $saving,
                     save: save,
                     replaced: back
                 )
             }
             .onChange(of: inviting || removal != nil, initial: true) { _, showing in showing_sheet = showing }
-            .task(id: revision) { await refresh() }
-            .onChange(of: scene_phase) { revision += 1 }
+            .task(id: scene_phase == .active ? workspace.device_revision : nil) { await refresh() }
     }
 
     #if os(macOS)
@@ -87,7 +82,7 @@ struct Devices: View {
     #endif
 
     // A modal sheet already blocks the list. Toggling the editor behind it dims the name twice.
-    private var saving_in_list: Bool { saving && removal == nil }
+    private var saving_in_list: Bool { (saving || workspace.saving_device) && removal == nil }
 
     private var invite_button: some View {
         Button {
@@ -105,20 +100,20 @@ struct Devices: View {
         #endif
         .accessibilityLabel("Invite device")
         .help("Invite device")
-        .disabled(list == nil || saving_in_list)
+        .disabled(workspace.devices == nil || saving_in_list)
     }
 
     private var scroll: some View {
         GeometryReader { bounds in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if let list {
+                    if let list = workspace.devices {
                         rows(list)
                     } else {
                         DeviceListSkeleton()
                     }
                 }
-                .animation(.interaction, value: list == nil)
+                .animation(.interaction, value: workspace.devices == nil)
                 .animation(reduce_motion ? nil : .interaction, value: editing_id)
                 .disabled(saving_in_list)
                 .frame(maxWidth: 540, alignment: .leading)
@@ -162,15 +157,13 @@ struct Devices: View {
         guard scene_phase == .active else { return }
         var reported_failure = false
         while !Task.isCancelled {
-            let reply = await requests.load()
-            guard !Task.isCancelled else { return }
+            guard let success = await workspace.refresh_devices() else { return }
 
-            if let reply {
-                list = reply
+            if success {
                 reported_failure = false
             } else if !reported_failure {
                 toast.show("Failed to load devices", kind: .error)
-                guard list != nil else {
+                guard workspace.devices != nil else {
                     back()
                     return
                 }
@@ -184,17 +177,14 @@ struct Devices: View {
     }
 
     private func decide(request_id: String, approve: Bool) {
-        guard !saving else { return }
+        guard !saving, !workspace.saving_device else { return }
         toast.dismiss()
         editing_id = nil
-        saving = true
         Task {
-            let success = await requests.decide(request_id: request_id, approve: approve)
+            let success = await workspace.decide(request_id: request_id, approve: approve)
             if !success {
                 toast.show(approve ? "Failed to approve request" : "Failed to deny request", kind: .error)
             }
-            saving = false
-            revision += 1
         }
     }
 
@@ -215,34 +205,22 @@ struct Devices: View {
     }
 
     private func save(_ change: DeviceEdit) async -> DeviceEdit.Result? {
-        guard !saving, let list else { return nil }
+        guard !saving, !workspace.saving_device, let list = workspace.devices else { return nil }
         toast.dismiss()
         saving = true
         defer { saving = false }
-        let result = await requests.save(change)
+        let result = await workspace.save(change)
         switch result {
         case .saved:
-            self.list?.access_by_device[change.id] = change.updated.access
-            self.list?.name_by_device[change.id] = change.updated.name
             removal = nil
             editing_id = nil
-            revision += 1
-            if change.id == list.viewer_id {
-                membership_changed(WorkspaceMembership(
-                    id: requests.workspace_id,
-                    name: list.workspace_name,
-                    admin: change.updated.access.admin,
-                    tool: change.updated.access.tool,
-                    device_name: change.updated.name
-                ))
-            }
+            if change.id == list.viewer_id { membership_changed() }
         case .name_taken:
             removal = nil
             toast.show("Device name already in use", kind: .error)
         case .changed:
             removal = nil
             editing_id = nil
-            revision += 1
             toast.show("Device changed elsewhere", kind: .error)
         case .key_mismatch:
             break

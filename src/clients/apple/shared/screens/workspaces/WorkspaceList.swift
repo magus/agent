@@ -1,10 +1,8 @@
 import Foundation
 
 struct WorkspaceList: Decodable {
-    var memberships: [WorkspaceMembership]
+    let memberships: [WorkspaceMembership]
     let pending_requests: [Request]
-
-    var is_empty: Bool { memberships.isEmpty && pending_requests.isEmpty }
 
     @MainActor
     static func load() async -> Self? {

@@ -10,7 +10,6 @@ struct DeviceListTest {
         let first = DeviceList.Request(device: sender, access: member, expires_at: 10_060)
         let second = DeviceList.Request(device: sender, access: member, expires_at: 10_061)
         let list = DeviceList(
-            workspace_name: "Bay",
             viewer_id: "viewer",
             request_by_id: ["c": first, "b": second, "a": second],
             access_by_device: [

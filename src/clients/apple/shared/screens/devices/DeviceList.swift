@@ -1,12 +1,16 @@
 import Foundation
 
 struct DeviceList: Decodable {
-    let workspace_name: String
     let viewer_id: String
-    let request_by_id: [String: Request]
+    var request_by_id: [String: Request]
     var access_by_device: [String: DeviceAccess]
     var name_by_device: [String: String]
     let last_contact_by_device: [String: TimeInterval]
+
+    mutating func set_details(_ details: DeviceDetails, for id: String) {
+        name_by_device[id] = details.name
+        access_by_device[id] = details.access
+    }
 
     struct Request: Decodable {
         struct Sender: Decodable {

@@ -1,10 +1,9 @@
 import SwiftUI
 
 struct Workspaces: View {
-    let list: WorkspaceList
-    let selected_id: String
+    let state: AppState
     let covered: Bool
-    let select: (WorkspaceMembership) -> Void
+    let select: (WorkspaceState) -> Void
     let add: () -> Void
     let refresh: () -> Void
 
@@ -46,10 +45,10 @@ struct Workspaces: View {
     private var rows: some View {
         ScrollView {
             VStack(spacing: 0) {
-                ForEach(list.memberships) { membership in
-                    choice(membership)
+                ForEach(state.workspace_list) { workspace in
+                    choice(workspace)
                 }
-                ForEach(list.pending_requests) { request in
+                ForEach(state.pending_requests) { request in
                     pending_row(request)
                 }
             }
@@ -64,8 +63,8 @@ struct Workspaces: View {
         #endif
     }
 
-    private func choice(_ membership: WorkspaceMembership) -> some View {
-        let selected = membership.id == selected_id
+    private func choice(_ membership: WorkspaceState) -> some View {
+        let selected = membership.id == state.selected_id
         let row = HStack {
             Text(membership.name)
             Spacer()
