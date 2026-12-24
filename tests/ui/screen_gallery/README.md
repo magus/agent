@@ -37,11 +37,12 @@
    Both modes reject unregistered screenshots. Correct the path in the Swift test or add the
    new state to `core/capture/sections.rs`.
 
-2. **Open the [current gallery](../../../.scratch/gallery/index.html).** A completed capture
-   run replaces this page, including when the screenshots differ from their references.
+2. **Open the [current gallery](../../../.scratch/gallery/index.html)** after a successful run.
+   Only a complete, matching run replaces it.
 
-   When a UI flow fails, the gallery shows the screenshots the tests obtained and marks missing
-   states as failed. The suite still reports the test failure.
+   If a test fails or an image differs, open the failed run's `run-<number>/gallery/index.html`
+   from the terminal output. It shows the captured screens, differences and missing states.
+   A failure before either platform writes a report leaves only logs.
 
 3. **Review the change.** Click the changed Mac or iPhone capture. **Before** is the saved
    reference. **After** is the image from this run. Drag the divider to compare them, or
@@ -54,7 +55,7 @@
    capture’s path inside it, ending in `macos.png` or `iphone.png`.
 
    ```sh
-   gallery='/path/to/run/gallery'
+   gallery='/path/to/batch/run-1/gallery'
    image='section/flow/state/macos.png'
    mkdir -p "tests/ui/screen_gallery/screens/$(dirname "$image")"
    cp "$gallery/$image" "tests/ui/screen_gallery/screens/$image"
@@ -104,8 +105,10 @@ Saving an edit to the Copy icon changes that value immediately, even before a Gi
 The Mac tests write screenshots and a report listing the Mac images. The iPhone tests do the
 same for their images. Each platform writes `report.json` with the value from before the build.
 Only the combined gallery wraps the data in `report.js` so a local file can load it directly.
-The runner calls `gallery.py publish` with those two directories. It combines the images into
-one gallery and checks that both reports match the files on disk before replacing the gallery.
+The runner calls `gallery.py publish` with those two directories. It checks each expected
+capture on both platforms and verifies that both reports match the files on disk. In a
+[repeatability check](../../../docs/tests/tests.md#repeatability), it builds the viewer for
+failed attempts and the final pass. A failed attempt keeps its own gallery.
 
 The Python commands live in `gallery.py` beside the Cargo test `gallery_test.rs`. The Rust tests write the
 reports through `core/capture/gallery_index.rs`. The web page and its build script live in `viewer/`.

@@ -29,6 +29,8 @@ def main():
     publish = commands.add_parser("publish", help="Build the gallery from two platform reports")
     publish.add_argument("mac", type=Path)
     publish.add_argument("iphone", type=Path)
+    publish.add_argument("--failed", action="store_true", help="Keep the failed gallery with its run")
+    publish.add_argument("--check-only", action="store_true", help="Skip publication on intermediate passes")
 
     args = parser.parse_args()
     match args.command:
@@ -38,7 +40,13 @@ def main():
         case "source-id":
             print(source_fingerprint(REPO))
         case "publish":
-            publish_gallery(current_gallery, platform_dirs=[args.mac, args.iphone], repo=REPO)
+            publish_gallery(
+                current_gallery,
+                platform_dirs=[args.mac, args.iphone],
+                repo=REPO,
+                failed=args.failed,
+                check_only=args.check_only,
+            )
         case _:
             parser.error(f"Unknown command: {args.command}")
 
@@ -52,27 +60,35 @@ def check_gallery(directory, *, repo):
         raise ValueError("Gallery captures are stale. Run tests/run.sh to capture them again.")
 
 
-def publish_gallery(destination, platform_dirs, *, repo):
+def publish_gallery(destination, platform_dirs, *, repo, failed=False, check_only=False):
     available_dirs = []
-    missing_platforms = []
-    for platform, directory in zip(("macos", "iphone"), platform_dirs, strict=True):
+    for directory in platform_dirs:
         report = directory / "report.json"
         if report.is_file() and report.stat().st_size:
             available_dirs.append(directory)
-        else:
-            missing_platforms.append(platform)
     if not available_dirs:
         raise ValueError("Neither platform produced a gallery report.")
 
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=available_dirs[0].parent) as temporary:
+    run_dir = available_dirs[0].parent
+    with tempfile.TemporaryDirectory(dir=run_dir) as temporary:
         prepared = Path(temporary) / "gallery"
-        merge_gallery(prepared, platform_dirs=available_dirs, missing_platforms=missing_platforms)
+        matched = merge_gallery(prepared, platform_dirs=available_dirs)
+        failed = failed or not matched or len(available_dirs) != 2
+        if failed:
+            failed_gallery = run_dir / "gallery"
+            if failed_gallery.resolve() == destination.resolve():
+                failed_gallery = run_dir / "failed-gallery"
+            destination = failed_gallery
+        elif check_only:
+            check_gallery(prepared, repo=repo)
+            return
+
         build = Path(__file__).parent / "viewer/build.sh"
         subprocess.run(["bash", build, prepared], check=True)
 
         check_gallery(prepared, repo=repo)
 
+        destination.parent.mkdir(parents=True, exist_ok=True)
         try:
             prepared.rename(destination)
         except OSError as error:
@@ -87,12 +103,12 @@ def publish_gallery(destination, platform_dirs, *, repo):
                 code = ctypes.get_errno()
                 raise OSError(code, os.strerror(code), destination)
 
+    if failed:
+        raise ValueError(f"Current gallery unchanged. Failed run: {destination / 'index.html'}")
     print(f"Gallery: {destination / 'index.html'}")
-    if missing_platforms:
-        raise ValueError(f"Published with a missing {missing_platforms[0]} report.")
 
 
-def merge_gallery(output, *, platform_dirs, missing_platforms):
+def merge_gallery(output, *, platform_dirs):
     output.mkdir()
     sections = None
     captures = {}
@@ -123,6 +139,13 @@ def merge_gallery(output, *, platform_dirs, missing_platforms):
                 source = platform_dir / relative
                 if not source.resolve().is_relative_to(platform_dir.resolve()):
                     raise ValueError(f"Image outside platform directory: {relative}")
+                if not source.is_file():
+                    capture[field] = None
+                    if field == "current":
+                        capture["status"] = "missing_capture"
+                    elif capture["status"] == "matched":
+                        capture["status"] = "difference"
+                    continue
                 destination = output / relative
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(source, destination)
@@ -138,24 +161,41 @@ def merge_gallery(output, *, platform_dirs, missing_platforms):
                         raise ValueError(f"Unexpected metadata link: {metadata}")
                     shutil.copyfile(metadata, destination.with_suffix(".json"))
 
-    for platform in missing_platforms:
-        for _, flow_list in sections:
-            for name, _, column_list in flow_list:
-                if platform == "iphone" and name in mac_only:
-                    continue
-                for column in column_list:
-                    for key, _, _ in column:
-                        if platform == "macos" and key in iphone_only:
-                            continue
-                        captures[f"{platform}/{key}"] = {
-                            "platform": platform, "key": key, "status": "missing_capture",
-                            "current": None, "reference": None, "diff": None, "summary": None,
-                        }
+    # A process can stop between captures, leaving a readable but incomplete report.
+    expected = set()
+    for platform, key in expected_captures(sections, mac_only=mac_only, iphone_only=iphone_only):
+        capture_id = f"{platform}/{key}"
+        expected.add(capture_id)
+        if capture_id not in captures:
+            captures[capture_id] = {
+                "platform": platform,
+                "key": key,
+                "status": "missing_capture",
+                "current": None,
+                "reference": None,
+                "diff": None,
+                "summary": None,
+            }
 
     report = {"sections": sections, "captures": captures, "source_fingerprint": source_fingerprint}
     data = json.dumps(report, separators=(",", ":"))
     (output / "report.js").write_text(f"window.gallery_report = {data};")
     print(f"Gallery contains {len(captures)} captures")
+    return bool(expected) and captures.keys() == expected and all(
+        capture["status"] == "matched" and capture["current"] and capture["reference"]
+        for capture in captures.values()
+    )
+
+
+def expected_captures(sections, *, mac_only, iphone_only):
+    for _, flow_list in sections:
+        for name, _, column_list in flow_list:
+            for column in column_list:
+                for key, _, _ in column:
+                    if key not in iphone_only:
+                        yield "macos", key
+                    if name not in mac_only:
+                        yield "iphone", key
 
 
 def read_report(directory):
