@@ -37,11 +37,12 @@
    Both modes reject unregistered screenshots. Correct the path in the Swift test or add the
    new state to `core/capture/sections.rs`.
 
-2. **Open the [current gallery](../../../.scratch/gallery/index.html)** after a successful run.
-   Only a complete, matching run replaces it.
+2. **Open the [current gallery](../../../.scratch/gallery/index.html).** Every run that passes its
+   tests and captures every screen replaces it. New and changed screens are marked for review.
+   The command still exits 1 until they have approved references.
 
-   If a test fails or an image differs, open the failed run's `run-<number>/gallery/index.html`
-   from the terminal output. It shows the captured screens, differences and missing states.
+   If a test fails or a screen is missing, the current gallery stays as it was. Open the failed
+   run's `run-<number>/gallery/index.html` from the terminal output to see what it captured.
    A failure before either platform writes a report leaves only logs.
 
 3. **Review the change.** Click the changed Mac or iPhone capture. **Before** is the saved
@@ -55,7 +56,7 @@
    capture’s path inside it, ending in `macos.png` or `iphone.png`.
 
    ```sh
-   gallery='/path/to/batch/run-1/gallery'
+   gallery='.scratch/gallery'
    image='section/flow/state/macos.png'
    mkdir -p "tests/ui/screen_gallery/screens/$(dirname "$image")"
    cp "$gallery/$image" "tests/ui/screen_gallery/screens/$image"
@@ -108,7 +109,10 @@ Only the combined gallery wraps the data in `report.js` so a local file can load
 The runner calls `gallery.py publish` with those two directories. It checks each expected
 capture on both platforms and verifies that both reports match the files on disk. In a
 [repeatability check](../../../docs/tests/tests.md#repeatability), it builds the viewer for
-failed attempts and the final pass. A failed attempt keeps its own gallery.
+failed attempts, screens to review and the final pass. A failed attempt keeps its own gallery.
+
+A new or changed screen fails its platform's Rust test, just as a failed assertion does. Each
+platform writes an empty `passed` file once its UI tests pass, so the runner can tell them apart.
 
 The Python commands live in `gallery.py` beside the Cargo test `gallery_test.rs`. The Rust tests write the
 reports through `core/capture/gallery_index.rs`. The web page and its build script live in `viewer/`.

@@ -38,7 +38,7 @@ class SuiteTests(unittest.TestCase):
         result = self.run_suite("resume", self.batch, failures="4:difference", success=False)
         self.assertIn("2/4 passes saved. 2 more needed.", result)
         self.assertIn("tests/run.sh resume", result)
-        self.assert_failed_gallery(4)
+        self.assert_review_gallery("difference")
         self.assertFalse((self.batch / "run-5").exists())
 
         result = self.run_suite("resume", self.batch, failures="5:startup")
@@ -84,19 +84,29 @@ class SuiteTests(unittest.TestCase):
         self.assertFalse((self.batch / "pass-2").exists())
         self.assertFalse((self.batch / "run-3").exists())
 
-    def test_incomplete_and_changed_screens_go_to_the_failed_run(self):
-        for failure in ["missing", "partial", "missing_file", "difference"]:
+    def test_new_and_changed_screens_show_in_the_main_gallery(self):
+        for failure in ["new", "difference"]:
+            for mode in [[], ["gallery"], ["4"]]:
+                with self.subTest(failure=failure, mode=mode):
+                    self.index.write_text("previous gallery")
+                    result = self.run_suite(*mode, failures=f"1:{failure}", success=False)
+                    self.assertIn("New or changed captures to review: 1", result)
+                    self.assert_review_gallery(failure)
+
+    def test_new_screens_stay_out_when_another_test_fails(self):
+        self.run_suite(failures="1:new local:fail", success=False)
+        self.assert_failed_gallery(1)
+
+    def test_incomplete_screens_go_to_the_failed_run(self):
+        for failure in ["missing", "partial", "missing_file"]:
             with self.subTest(failure=failure):
                 result = self.run_suite("4", failures=f"1:{failure}", success=False)
                 self.assertIn("0/4 passes saved. 4 more needed.", result)
                 self.assertIn("Investigate the failure", result)
                 self.assertIn("tests/run.sh resume", result)
                 self.assert_failed_gallery(1)
-                report = (self.batch / "run-1/gallery/report.js").read_text()
-                data = json.loads(report.removeprefix("window.gallery_report = ").removesuffix(";"))
-                capture = data["captures"]["iphone/agent/welcome/initial"]
-                expected = "difference" if failure == "difference" else "missing_capture"
-                self.assertEqual(capture["status"], expected)
+                capture = self.iphone_capture(self.batch / "run-1/gallery")
+                self.assertEqual(capture["status"], "missing_capture")
                 self.assertFalse((self.batch / "run-2").exists())
 
     def test_everyday_checks_run_once(self):
@@ -164,6 +174,18 @@ class SuiteTests(unittest.TestCase):
         self.assertEqual(self.index.read_text(), "previous gallery")
         self.assertTrue((self.batch / f"run-{attempt}/gallery/index.html").exists())
         self.assertEqual(self.installs(), 0)
+
+    def assert_review_gallery(self, failure):
+        self.assertEqual(self.index.read_text().strip(), "new gallery")
+        capture = self.iphone_capture(self.index.parent)
+        self.assertEqual(capture["status"], "difference")
+        self.assertEqual(capture["reference"] is None, failure == "new")
+        self.assertEqual(self.installs(), 0)
+
+    def iphone_capture(self, gallery):
+        report = (gallery / "report.js").read_text()
+        data = json.loads(report.removeprefix("window.gallery_report = ").removesuffix(";"))
+        return data["captures"]["iphone/agent/welcome/initial"]
 
     def installs(self):
         record = self.root / "installs"

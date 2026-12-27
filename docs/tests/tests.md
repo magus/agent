@@ -31,10 +31,12 @@ and no sign that either UI platform started. A successful round resets the retry
 Three startup errors in a row stop the command so you can check the VM.
 
 An assertion, missing screenshot, image difference or other failure stops the command
-immediately. Inspect the logs and any `run-<number>/gallery/index.html`. Fix the cause when
-possible. If the evidence points to a flake, use the printed `tests/run.sh resume <batch>`
-command to collect the remaining passes. For example, after two passes and a failed
-assertion, you still need two passes. Investigate each new failure before resuming again.
+immediately. Inspect the logs. Image differences appear in the
+[current gallery](../../.scratch/gallery/index.html). Other failures with captures keep a gallery
+in `run-<number>/gallery/index.html`. Fix the cause when possible. If the evidence points to a
+flake, use the printed `tests/run.sh resume <batch>` command to collect the remaining passes.
+For example, after two passes and a failed assertion, you still need two passes. Investigate
+each new failure before resuming again.
 
 The dated `.scratch/` folder printed after `Suite logs` holds the batch. Each `run-N` folder
 records one attempt. A `pass-N` file marks a successful attempt. On resume the runner checks

@@ -10,6 +10,10 @@ pub(super) fn verify_captures(
 
     // Report completed captures even if a later UI assertion failed.
     let result = std::panic::catch_unwind(|| capture(&directory));
+    if matches!(result, Ok(Ok(()))) {
+        // Tells tests/run.sh that a later failure is only a screen to review.
+        fs::write(directory.join("passed"), [])?;
+    }
     let focused = runner::focused_scenario().is_some();
     let comparison = compare_captures(&directory, platform, focused);
 

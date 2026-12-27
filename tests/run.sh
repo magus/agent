@@ -213,7 +213,8 @@ while (( passed < count )); do
     if [[ -s "$out/mac/report.json" || -s "$out/iphone/report.json" ]]; then
         publish_start=$SECONDS
         publish=(python3 "$gallery" publish "$out/mac" "$out/iphone")
-        if (( status )); then
+        # A new or changed screen also fails the VM. Only a failed test keeps it out of the gallery.
+        if [[ $local_status != 0 || ! -e "$out/mac/passed" || ! -e "$out/iphone/passed" ]]; then
             publish+=(--failed)
         elif (( passed + 1 < count )); then
             publish+=(--check-only)

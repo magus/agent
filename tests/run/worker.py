@@ -53,9 +53,13 @@ def run_vm(directory):
         output = directory / name
         output.mkdir()
         write_report(output, platform=platform, failure=failure)
+        if failure not in ["assertion", "partial"]:
+            (output / "passed").touch()
 
     if failure == "assertion":
         sys.exit("XCTAssertTrue failed")
+    if failure in ["new", "difference"]:
+        sys.exit("Snapshot comparison failed")
 
 
 def write_report(output, *, platform, failure):
@@ -74,8 +78,10 @@ def write_report(output, *, platform, failure):
         (output / capture[field]["path"]).write_bytes(b"screen")
     if failure == "missing_file" and platform == "iphone":
         (output / capture["current"]["path"]).unlink()
-    if failure == "difference" and platform == "iphone":
+    if failure in ["new", "difference"] and platform == "iphone":
         capture["status"] = "difference"
+        if failure == "new":
+            capture["reference"] = None
 
     report = {
         "sections": [["Agent", [["welcome", "Welcome", [column]]]]],

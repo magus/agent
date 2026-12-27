@@ -30,7 +30,7 @@ def main():
     publish = commands.add_parser("publish", help="Build the gallery from two platform reports")
     publish.add_argument("mac", type=Path)
     publish.add_argument("iphone", type=Path)
-    publish.add_argument("--failed", action="store_true", help="Keep the failed gallery with its run")
+    publish.add_argument("--failed", action="store_true", help="A test failed. Keep the gallery with its run")
     publish.add_argument("--check-only", action="store_true", help="Skip publication on intermediate passes")
 
     args = parser.parse_args()
@@ -73,14 +73,14 @@ def publish_gallery(destination, platform_dirs, *, repo, failed=False, check_onl
     run_dir = available_dirs[0].parent
     with tempfile.TemporaryDirectory(dir=run_dir) as temporary:
         prepared = Path(temporary) / "gallery"
-        matched = merge_gallery(prepared, platform_dirs=available_dirs)
-        failed = failed or not matched or len(available_dirs) != 2
+        complete, review_count = merge_gallery(prepared, platform_dirs=available_dirs)
+        failed = failed or not complete or len(available_dirs) != 2
         if failed:
             failed_gallery = run_dir / "gallery"
             if failed_gallery.resolve() == destination.resolve():
                 failed_gallery = run_dir / "failed-gallery"
             destination = failed_gallery
-        elif check_only:
+        elif check_only and not review_count:
             check_gallery(prepared, repo=repo)
             return
 
@@ -107,6 +107,9 @@ def publish_gallery(destination, platform_dirs, *, repo, failed=False, check_onl
     if failed:
         raise ValueError(f"Current gallery unchanged. Failed run: {destination / 'index.html'}")
     print(f"Gallery: {destination / 'index.html'}")
+    if review_count:
+        # The suite passes once these have approved references.
+        raise ValueError(f"New or changed captures to review: {review_count}")
 
 
 def merge_gallery(output, *, platform_dirs):
@@ -182,10 +185,14 @@ def merge_gallery(output, *, platform_dirs):
     data = json.dumps(report, separators=(",", ":"))
     (output / "report.js").write_text(f"window.gallery_report = {data};")
     print(f"Gallery contains {len(captures)} captures")
-    return bool(expected) and captures.keys() == expected and all(
-        capture["status"] == "matched" and capture["current"] and capture["reference"]
+    complete = bool(expected) and captures.keys() == expected and all(
+        capture["current"] for capture in captures.values()
+    )
+    review_count = sum(
+        capture["status"] != "matched" or not capture["reference"]
         for capture in captures.values()
     )
+    return complete, review_count
 
 
 def expected_captures(sections, *, mac_only, iphone_only):
