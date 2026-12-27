@@ -85,8 +85,8 @@ struct DeviceRow: View {
             }
         } label: {
             ZStack {
-                DeviceIcon("pencil").opacity(editing ? 0 : 1)
-                DeviceIcon("checkmark").opacity(editing ? 1 : 0)
+                ListIcon("pencil").opacity(editing ? 0 : 1)
+                ListIcon("checkmark").opacity(editing ? 1 : 0)
             }
             .foregroundStyle(highlight ? contrasting_color : Color.primary)
             .background {

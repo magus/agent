@@ -401,13 +401,6 @@ final class DevicesTests: ScreenCapture {
         return creating
     }
 
-    // The isolated service waits for this file before it answers the request.
-    private func release_reply(_ name: String) throws {
-        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let marker = documents.appendingPathComponent("\(name).checked")
-        try Data().write(to: marker)
-    }
-
     private func check_code() throws -> String {
         let link = app.staticTexts["invite-link"]
         XCTAssertTrue(link.appears(within: 5))

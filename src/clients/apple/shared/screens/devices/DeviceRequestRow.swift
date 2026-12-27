@@ -27,7 +27,7 @@ struct DeviceRequestRow: View {
             }
 
             Button { decide(false) } label: {
-                DeviceIcon("xmark")
+                ListIcon("xmark")
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Deny request")

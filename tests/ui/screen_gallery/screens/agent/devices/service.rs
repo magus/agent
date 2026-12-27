@@ -4,12 +4,13 @@ use crate::service::screen_gallery::{
     GALLERY_WORKSPACE_ID as WORKSPACE,
     device::Device,
     isolated_service,
+    wait_for_check::wait_for_check,
     workspace_file::{save_workspace, saved_workspace},
 };
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use std::{io, path::Path, process::Output};
 
 pub(in super::super) fn start(
@@ -125,19 +126,6 @@ pub(in super::super) fn start(
         }
         Ok(reply)
     })
-}
-
-// Release each reply when XCTest finishes its checks, even on a slow VM.
-fn wait_for_check(runner: &Path, name: &str) -> io::Result<()> {
-    let marker = runner.join("Documents").join(format!("{name}.checked"));
-    let start = Instant::now();
-    while !marker.is_file() {
-        if start.elapsed() >= Duration::from_secs(20) {
-            return Err(io::Error::other(format!("Missing loading check: {name}")));
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    Ok(())
 }
 
 fn seed_workspace(

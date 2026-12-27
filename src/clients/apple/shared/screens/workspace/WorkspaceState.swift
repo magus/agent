@@ -7,6 +7,7 @@ final class WorkspaceState: Identifiable {
     let id: String
     private var membership: WorkspaceMembership
     private var saved_devices: DeviceList?
+    private(set) var clients: ClientList?
     private var pending_name: String?
     private var pending_device: (id: String, details: DeviceDetails)?
     private var pending_decision: String?
@@ -45,7 +46,7 @@ final class WorkspaceState: Identifiable {
         let device_changed = membership.device != self.membership.device
         self.membership = membership
         guard membership.admin else {
-            discard_devices()
+            discard_admin_data()
             return
         }
         if device_changed, let viewer = saved_devices?.viewer_id, saved_devices?.access_by_device[viewer] != nil {
@@ -54,9 +55,10 @@ final class WorkspaceState: Identifiable {
         }
     }
 
-    func discard_devices() {
+    func discard_admin_data() {
         membership.admin = false
         saved_devices = nil
+        clients = nil
         pending_device = nil
         pending_decision = nil
         pending_name = nil
@@ -91,6 +93,16 @@ final class WorkspaceState: Identifiable {
         return true
     }
 
+    func refresh_clients() async -> Bool? {
+        guard admin else { return nil }
+        let reply = await ClientList.load(workspace_id: id)
+        // Losing Admin access ends this session's use of the list, even if access returns.
+        guard !Task.isCancelled, admin else { return nil }
+        guard let reply else { return false }
+        clients = reply
+        return true
+    }
+
     func save(_ change: DeviceEdit) async -> DeviceEdit.Result? {
         guard admin, !saving_device, let viewer = saved_devices?.viewer_id else { return nil }
         // Only the draft sent to the service may contain a recovery key.
@@ -102,7 +114,7 @@ final class WorkspaceState: Identifiable {
             saved_devices?.set_details(change.updated, for: change.id)
             if change.id == viewer {
                 membership.device = change.updated
-                if !admin { discard_devices() }
+                if !admin { discard_admin_data() }
             }
         }
         if admin && (result == .saved || result == .changed) { device_revision += 1 }

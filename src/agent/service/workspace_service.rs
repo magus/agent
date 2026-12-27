@@ -454,6 +454,15 @@ impl WorkspaceService {
                     "last_contact_by_device":last_contact_by_device
                 }))
             }
+            WorkspaceRequest::Clients { workspace_id } => {
+                let registry = self.registry.read().unwrap();
+                let workspace = registry
+                    .workspace_by_id
+                    .get(&workspace_id)
+                    .filter(|workspace| workspace.is_admin(&sender.id))
+                    .ok_or_else(denied)?;
+                Ok(json!({"client_by_id":workspace.clients(now)}))
+            }
             WorkspaceRequest::Request {
                 workspace_id,
                 request,
@@ -673,6 +682,9 @@ enum WorkspaceRequest {
         recovery_verifier: String,
     },
     Access {
+        workspace_id: String,
+    },
+    Clients {
         workspace_id: String,
     },
     Request {

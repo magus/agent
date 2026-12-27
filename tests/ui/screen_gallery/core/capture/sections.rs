@@ -48,6 +48,12 @@ const WORKSPACES: &[Column] = &[
     ],
 ];
 
+const CLIENTS: &[Column] = &[
+    &[("agent/clients/loading", "Loading clients", "")],
+    &[("agent/clients/initial", "Clients", "")],
+    &[("agent/clients/empty", "No clients", "")],
+];
+
 const WORKSPACE_SETTINGS: &[Column] = &[
     &[
         ("agent/workspace_settings/initial", "Settings", ""),
@@ -116,6 +122,7 @@ pub(super) const SECTIONS: &[(&str, &[Flow])] = &[
             ("workspace", "Workspace", &[WORKSPACE]),
             ("workspaces", "Workspaces", WORKSPACES),
             ("devices", "Devices", DEVICES),
+            ("clients", "Clients", CLIENTS),
             ("workspace_settings", "Settings", WORKSPACE_SETTINGS),
         ],
     ),

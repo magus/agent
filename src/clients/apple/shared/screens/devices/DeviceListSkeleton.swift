@@ -24,7 +24,7 @@ struct DeviceListSkeleton: View {
             }
             .lineLimit(1)
 
-            DeviceIcon("pencil")
+            ListIcon("pencil")
                 .unredacted()
                 .foregroundStyle(.tertiary)
         }

@@ -40,6 +40,7 @@ struct AppStateTest {
         precondition(refreshed == false && state.connection == .offline)
         precondition(bay.devices?.name_by_device["viewer"] == "Mac")
 
+        await check_clients(bay, park)
         await check_edits(bay)
 
         // A new grant must start empty even if an old read returns after access is restored.
@@ -51,11 +52,32 @@ struct AppStateTest {
             state.update(WorkspaceList(memberships: [a, b], pending_requests: []))
             return devices("Old Mac")
         }
-        _ = await bay.refresh_devices()
+        read_clients = {
+            _ = await bay.refresh_devices()
+            return clients("Old")
+        }
+        _ = await bay.refresh_clients()
         precondition(bay.devices == nil && state.selected_workspace?.devices == nil)
+        precondition(bay.clients == nil && state.selected_workspace?.clients == nil)
         precondition(state.workspace_list.last === park)
         state.update(WorkspaceList(memberships: [a], pending_requests: []))
         precondition(park.devices == nil)
+    }
+
+    private static func check_clients(_ workspace: WorkspaceState, _ other: WorkspaceState) async {
+        precondition(workspace.clients == nil)
+        let failed = await workspace.refresh_clients()
+        precondition(failed == false && workspace.clients == nil)
+
+        read_clients = { clients("Build") }
+        _ = await workspace.refresh_clients()
+        precondition(workspace.clients?.client_by_id["client"]?.name == "Build")
+        precondition(other.clients == nil)
+
+        // Keep the list through an outage.
+        read_clients = { nil }
+        let refreshed = await workspace.refresh_clients()
+        precondition(refreshed == false && workspace.clients != nil)
     }
 
     private static func check_edits(_ workspace: WorkspaceState) async {
@@ -103,6 +125,10 @@ struct AppStateTest {
         precondition(workspace.devices?.pending_list.isEmpty == true)
     }
 
+    private static func clients(_ name: String) -> ClientList {
+        ClientList(client_by_id: ["client": .init(name: name, pairing: nil, last_seen: nil)])
+    }
+
     private static func devices(_ name: String) -> DeviceList {
         let access = DeviceAccess(admin: true, tool: false)
         let request = DeviceList.Request(device: .init(name: "Other"), access: access, expires_at: 100)
@@ -118,12 +144,14 @@ struct AppStateTest {
 
 // Resolve service calls at the exact point where a navigation or save races a reply.
 @MainActor private var read_devices: () async -> DeviceList? = { nil }
+@MainActor private var read_clients: () async -> ClientList? = { nil }
 @MainActor private var send_change: () -> [String: String]? = { nil }
 let workspace_device_name = "Mac"
 
 @MainActor
 func workspace_request<Result: Decodable>(_ fields: [String: String]) async -> Result? {
     if fields["action"] == "workspace_devices" { return await read_devices() as? Result }
+    if fields["action"] == "workspace_clients" { return await read_clients() as? Result }
     return await send_workspace_request(fields)
 }
 

@@ -153,6 +153,7 @@ The service keeps its files apart from the Mac app, which uses
   certificate a Tool device reports when it turns on its tools
 - `device_request_by_id`, the join requests an Admin can approve or deny for ten minutes
 - `invite_by_id`, with the access each invite offers
+- `client_by_id`
 
 Conversations add `conversations.json`, `conversations/` and `transfers/` to the same folder.
 

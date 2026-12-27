@@ -8,7 +8,7 @@ struct AppNavigation: View {
     @Environment(\.scenePhase) private var scene_phase
     @State private var choosing = false
     @State private var settings_id: String?
-    @State private var devices_id: String?
+    @State private var page: Page?
     @State private var devices_showing_sheet = false
     @State private var showing_picker = false
     @State private var showing_add = false
@@ -25,6 +25,13 @@ struct AppNavigation: View {
     @State private var refresh = 0
     @State private var refreshing = false
     @State private var draft: WorkspaceDraft?
+
+    private struct Page: Hashable {
+        enum Screen { case devices, clients }
+
+        let screen: Screen
+        let workspace_id: String
+    }
 
     private struct JoinRequest: Identifiable {
         let id = UUID()
@@ -97,7 +104,7 @@ struct AppNavigation: View {
                 create_after_dismissal = false
                 draft = nil
                 settings_id = nil
-                devices_id = nil
+                page = nil
                 #if os(macOS)
                 showing_mac_settings = false
                 #endif
@@ -110,7 +117,7 @@ struct AppNavigation: View {
     private var mac_settings: Binding<Bool>? {
         // AppKit would queue Settings behind an open sheet and show it later.
         guard !showing_picker, settings_id == nil, direct_join == nil else { return nil }
-        guard devices_id == nil || !devices_showing_sheet else { return nil }
+        guard page?.screen != .devices || !devices_showing_sheet else { return nil }
         return $showing_mac_settings
     }
     #endif
@@ -146,7 +153,7 @@ struct AppNavigation: View {
         }
 
         if settings_workspace.wrappedValue == nil { settings_id = nil }
-        if workspace?.id != devices_id || workspace?.admin != true { devices_id = nil }
+        if workspace?.id != page?.workspace_id || workspace?.admin != true { page = nil }
         if state.workspace_list.isEmpty {
             choosing = !state.is_empty
             if !showing_add { showing_picker = false }
@@ -246,20 +253,20 @@ struct AppNavigation: View {
     @ViewBuilder private var navigation: some View {
         #if os(macOS)
         ZStack {
-            let covered = draft != nil || devices_id != nil
+            let covered = draft != nil || page != nil
             landing
                 .opacity(covered ? 0 : 1)
                 .accessibilityHidden(covered)
                 .disabled(covered)
 
             if let draft { save_key(draft) }
-            if let devices_id { devices(devices_id) }
+            if let page { page_view(page) }
         }
         #else
         NavigationStack {
             landing
                 .navigationDestination(item: $draft, destination: save_key)
-                .navigationDestination(item: $devices_id, destination: devices)
+                .navigationDestination(item: $page, destination: page_view)
         }
         #endif
     }
@@ -276,7 +283,8 @@ struct AppNavigation: View {
                             showing_picker = true
                             refresh += 1
                         },
-                        devices: { devices_id = workspace.id },
+                        devices: { page = Page(screen: .devices, workspace_id: workspace.id) },
+                        clients: { page = Page(screen: .clients, workspace_id: workspace.id) },
                         settings: { settings_id = workspace.id }
                     )
                 }
@@ -330,16 +338,23 @@ struct AppNavigation: View {
         }
     }
 
-    @ViewBuilder private func devices(_ id: String) -> some View {
-        if let workspace, workspace.id == id {
-            Devices(workspace: workspace, showing_sheet: $devices_showing_sheet, back: {
-                guard devices_id == id else { return }
-                devices_id = nil
+    @ViewBuilder private func page_view(_ current: Page) -> some View {
+        if let workspace, workspace.id == current.workspace_id {
+            let back = {
+                guard page == current else { return }
+                page = nil
                 refresh += 1
-            }, membership_changed: {
-                if !workspace.admin && devices_id == id { devices_id = nil }
-                refresh += 1
-            })
+            }
+
+            switch current.screen {
+            case .devices:
+                Devices(workspace: workspace, showing_sheet: $devices_showing_sheet, back: back, membership_changed: {
+                    if !workspace.admin && page == current { page = nil }
+                    refresh += 1
+                })
+            case .clients:
+                Clients(workspace: workspace, back: back)
+            }
         }
     }
 

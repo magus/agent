@@ -16,6 +16,8 @@ mod verify_captures;
 mod copied_key_verifier;
 #[path = "core/service/isolated_service.rs"]
 mod isolated_service;
+#[path = "core/service/wait_for_check.rs"]
+mod wait_for_check;
 #[path = "core/service/workspace_file.rs"]
 mod workspace_file;
 #[path = "core/service/workspace_id.rs"]
@@ -28,6 +30,8 @@ mod device;
 #[path = "core/runner/runner.rs"]
 mod runner;
 
+#[path = "screens/agent/clients/mod.rs"]
+mod clients;
 #[path = "screens/agent/devices/mod.rs"]
 mod devices;
 #[path = "screens/agent/join_workspace/mod.rs"]

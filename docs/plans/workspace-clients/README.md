@@ -32,7 +32,7 @@ are described in its row. The names are working titles.
 | 6   | Workspace settings | Approved | Edit the name inline. Replace the secret key → 4. Close → 4.                                                                                                                                                                          |
 | 7   | Devices            | Approved | Review incoming requests first. Below, edit device names and access in place. Invite → 3 on the recipient.                                                                                                                            |
 | 8   | Settings           | Approved | Open from the Mac menu bar via Agent → Settings. Close to return to the previous view. Includes Open at login and Computer Use permissions.                                                                                           |
-| 9   | Clients            | TODO     | List clients and their pairing status or last seen time. New → 10. Select → 11.                                                                                                                                                       |
+| 9   | Clients            | Approved | List clients and their pairing status or last seen time. New → 10. Select → 11.                                                                                                                                                       |
 | 10  | New client         | TODO     | Name the client. Select any devices it can use, or leave the selection empty. Create → 11.                                                                                                                                            |
 | 11  | Client details     | TODO     | Sheet over Clients. Copy the command or review pairing. Confirm deletion only for a paired CLI. Close or delete → 9.                                                                                                                  |
 
@@ -174,7 +174,7 @@ the caller as a device.
 
 “Unpaired” means the entry has no active request or paired CLI. “Pairing” means a CLI is
 waiting for approval. Denial or expiry returns it to Unpaired. “Last seen” starts when pairing succeeds and updates on each accepted CLI call.
-Show live pairing requests first. Open a request to compare the terminal code, Client ID, and
+Show clients that are pairing first. Open one to compare the terminal code, Client ID, and
 allowed devices before approving. Use the same Client ID label after approval. List one allowed device
 per row, in the same order as the creation form. Show the pairing command with its copy control inline.
 The client list shows the name and last seen time for paired clients. Sort them by most recent contact.
@@ -182,7 +182,7 @@ The client list shows the name and last seen time for paired clients. Sort them 
 The workspace service stores the entry GUID, name, and selected device GUIDs. Approval binds
 the entry to one caller public key. Record the time of successful pairing, then update it on each accepted operation, including
 calls to state. These records survive restarts. Deleting an entry ends its
-pending requests and approval. An Admin can immediately reuse the name for a new entry, which
+pending request and approval. An Admin can immediately reuse the name for a new entry, which
 gets its own GUID and requires pairing.
 
 ## Pair the CLI
@@ -199,11 +199,15 @@ is the SHA-256 fingerprint of the public key. Reuse that key across pairings. Di
 eight hexadecimal characters and extend the prefix when distinct keys in the workspace collide.
 The CLI and workspace can both show the full fingerprint.
 
+Each entry pairs with one CLI. The first CLI to ask holds the entry until an Admin approves or
+denies its request, or the request expires. If that CLI runs the command again, show the same
+code. Turn away any other CLI with an error that the client is already pairing. Once the entry
+is paired, the error says so. To use another CLI, create another client.
+
 The service assigns a random four-digit code, preserving leading zeros. Bind it to the request,
-entry GUID, and public key. Keep it unique among active requests for that entry. Display the
-code in the CLI and on the pending request. The Admin compares the codes and approves one key.
-Consume the code on approval. Discard the request on denial, deletion, or expiry after ten
-minutes. A service restart preserves the original deadline.
+entry GUID, and public key. Display the code in the CLI and on the pending request. The Admin
+compares the codes before approving. Consume the code on approval. Discard the request on denial,
+deletion, or expiry after ten minutes. A service restart preserves the original deadline.
 
 The CLI learns the name from the workspace on approval. Use client-certificate TLS and check
 the full key and entry GUID on each call, including on open connections. Keep the private key
@@ -244,7 +248,7 @@ form, allow an empty selection in both places. Keep the Tool access check for ev
 
 1. Test in disposable workspaces. Verify the first flow on Mac and iPhone without a model account.
 2. Check the empty client list, create the first entry, and verify the populated list. Pair from a machine with only the CLI. Test expiry, single use,
-   competing approvals, and deletion during pairing.
+   a second CLI during and after pairing, and deletion during pairing.
 3. With no model running, read state, run shell, capture a desktop, and copy a file. Check state
    with an offline device and an excluded device. Try the excluded device as each copy endpoint.
    Check the separate device selection for built-in conversations.

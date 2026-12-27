@@ -1,3 +1,4 @@
+use super::workspace_clients::WorkspaceClient;
 use crate::protocol::{Endpoint, Target};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
@@ -22,6 +23,8 @@ pub(super) struct Workspace {
     pub device_request_by_id: BTreeMap<String, DeviceRequest>,
     #[serde(default)]
     pub invite_by_id: BTreeMap<String, DeviceAccess>,
+    #[serde(default)]
+    pub client_by_id: BTreeMap<String, WorkspaceClient>,
 }
 
 #[derive(Clone, Deserialize, Serialize, PartialEq)]

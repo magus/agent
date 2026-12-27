@@ -21,6 +21,7 @@ pub(super) const ALL: &[Scenario] = &[
     scenario!(workspaces),
     scenario!(workspace_settings),
     scenario!(devices),
+    scenario!(clients),
     scenario!(loading),
     scenario!(toast),
     scenario!(settings),

@@ -48,6 +48,6 @@ final class AppState {
             workspace.update(membership)
             return workspace
         }
-        for removed in previous_by_id.values { removed.discard_devices() }
+        for removed in previous_by_id.values { removed.discard_admin_data() }
     }
 }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct DeviceIcon: View {
+struct ListIcon: View {
     let symbol: String
 
     init(_ symbol: String) {

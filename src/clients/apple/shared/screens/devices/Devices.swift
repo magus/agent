@@ -7,7 +7,6 @@ struct Devices: View {
     let membership_changed: () -> Void
 
     @Environment(ToastPresenter.self) private var toast
-    @Environment(\.scenePhase) private var scene_phase
     @Environment(\.accessibilityReduceMotion) private var reduce_motion
     @State private var editing_id: String?
     @State private var removal: DeviceEdit?
@@ -16,7 +15,6 @@ struct Devices: View {
 
     var body: some View {
         page
-            .background { AppBackground() }
             .sheet(isPresented: $inviting) {
                 InviteDevice(requests: DeviceRequests(workspace_id: workspace.id), workspace_name: workspace.name)
             }
@@ -31,77 +29,40 @@ struct Devices: View {
                 )
             }
             .onChange(of: inviting || removal != nil, initial: true) { _, showing in showing_sheet = showing }
-            .task(id: scene_phase == .active ? workspace.device_revision : nil) { await refresh() }
+            .refreshes(
+                revision: workspace.device_revision,
+                failure: "Failed to load devices",
+                loaded: { workspace.devices != nil },
+                load: workspace.refresh_devices,
+                back: back
+            )
     }
 
-    #if os(macOS)
     private var page: some View {
-        scroll
-            .safeAreaInset(edge: .top, spacing: 0) {
-                HStack {
-                    Text("Devices")
-                        .font(.largeTitle.weight(.semibold))
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    invite_button
-                }
-                .frame(maxWidth: 540)
-                .padding(.horizontal, 24)
-                .padding(.top, 24)
-                .padding(.bottom, 12)
-            }
-            .overlay(alignment: .topLeading) {
-                MacBackButton(action: back)
-                    .padding(.leading, 80)
-                    .padding(.top, 2)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                    .ignoresSafeArea(.container, edges: .top)
-            }
-            .onExitCommand {
-                if editing_id == nil { back() } else { editing_id = nil }
-            }
+        WorkspacePage(
+            title: "Devices",
+            add_label: "Invite device",
+            can_add: workspace.devices != nil && !saving_in_list,
+            add: {
+                editing_id = nil
+                inviting = true
+            },
+            back: back
+        ) {
+            scroll
+                #if os(iOS)
+                .scrollDismissesKeyboard(.interactively)
+                #endif
+        }
+        #if os(macOS)
+        .onExitCommand {
+            if editing_id == nil { back() } else { editing_id = nil }
+        }
+        #endif
     }
-    #else
-    private var page: some View {
-        scroll
-            .navigationTitle("Devices")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Text("Devices")
-                        .font(.headline)
-                        .accessibilityAddTraits(.isHeader)
-                        .opacity(toast.current == nil ? 1 : 0)
-                        .accessibilityHidden(toast.current != nil)
-                        .animation(.interaction, value: toast.current == nil)
-                }
-                ToolbarItem(placement: .topBarTrailing) { invite_button }
-            }
-            .scrollDismissesKeyboard(.interactively)
-    }
-    #endif
 
     // A modal sheet already blocks the list. Toggling the editor behind it dims the name twice.
     private var saving_in_list: Bool { (saving || workspace.saving_device) && removal == nil }
-
-    private var invite_button: some View {
-        Button {
-            editing_id = nil
-            inviting = true
-        } label: {
-            #if os(macOS)
-            DeviceIcon("plus")
-            #else
-            Image(systemName: "plus")
-            #endif
-        }
-        #if os(macOS)
-        .buttonStyle(.plain)
-        #endif
-        .accessibilityLabel("Invite device")
-        .help("Invite device")
-        .disabled(workspace.devices == nil || saving_in_list)
-    }
 
     private var scroll: some View {
         GeometryReader { bounds in
@@ -150,29 +111,6 @@ struct Devices: View {
         ForEach(list.members(at: .now)) { member in
             DeviceRow(member: member, editing_id: $editing_id, save: review)
             Divider()
-        }
-    }
-
-    private func refresh() async {
-        guard scene_phase == .active else { return }
-        var reported_failure = false
-        while !Task.isCancelled {
-            guard let success = await workspace.refresh_devices() else { return }
-
-            if success {
-                reported_failure = false
-            } else if !reported_failure {
-                toast.show("Failed to load devices", kind: .error)
-                guard workspace.devices != nil else {
-                    back()
-                    return
-                }
-                // Keep an open edit through a connection loss. AppNavigation checks membership.
-                reported_failure = true
-            }
-
-            do { try await Task.sleep(for: .seconds(5)) }
-            catch { return }
         }
     }
 

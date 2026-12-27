@@ -56,6 +56,10 @@ fn dispatch(request: Request) -> io::Result<Value> {
             let list = json!({"workspace_action": "access", "workspace_id": workspace_id});
             return workspace_service_request(name, list);
         }
+        Request::WorkspaceClients { name, workspace_id } => {
+            let list = json!({"workspace_action": "clients", "workspace_id": workspace_id});
+            return workspace_service_request(name, list);
+        }
         Request::CreateInvite {
             name,
             workspace_id,
@@ -380,6 +384,7 @@ fn dispatch(request: Request) -> io::Result<Value> {
         Request::Initialize { .. }
         | Request::WorkspaceMemberships { .. }
         | Request::WorkspaceDevices { .. }
+        | Request::WorkspaceClients { .. }
         | Request::CreateInvite { .. }
         | Request::DecideLink { .. }
         | Request::UpdateDevice { .. }
@@ -437,6 +442,10 @@ enum Request {
         name: String,
     },
     WorkspaceDevices {
+        name: String,
+        workspace_id: String,
+    },
+    WorkspaceClients {
         name: String,
         workspace_id: String,
     },
