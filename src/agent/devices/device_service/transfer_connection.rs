@@ -37,7 +37,7 @@ impl DeviceService {
             check()?;
             match request {
                 StreamRequest::Read { path } => {
-                    let _reader = (!self.execution_device).then(|| self.transfers.read().unwrap());
+                    let _reader = (!self.runs_tools()).then(|| self.transfers.read().unwrap());
                     let path = self.transfer_path(&path, transfer_directory)?;
                     let manifest = Manifest::scan(&path)?;
                     let header = json!({"ok":true,"result":manifest});
@@ -61,13 +61,16 @@ impl DeviceService {
                         ));
                     }
                     // Confined peers cannot address a partial transfer or an old, swapped-out tree.
-                    let staging_parent = if self.execution_device {
-                        destination
-                            .parent()
-                            .ok_or_else(|| io::Error::other("Missing destination parent"))?
+                    let transfers;
+                    let staged_beside = if self.runs_tools() {
+                        &destination
                     } else {
-                        self.store_path.parent().unwrap()
+                        transfers = self.transfers_folder(transfer_directory)?;
+                        &transfers
                     };
+                    let staging_parent = staged_beside
+                        .parent()
+                        .ok_or_else(|| io::Error::other("Missing destination parent"))?;
                     let reserve = match std::env::var("AGENT_TRANSFER_RESERVE_BYTES") {
                         Ok(value) => value
                             .parse()
@@ -83,7 +86,7 @@ impl DeviceService {
                         &check,
                         |stage| {
                             let _writer =
-                                (!self.execution_device).then(|| self.transfers.write().unwrap());
+                                (!self.runs_tools()).then(|| self.transfers.write().unwrap());
                             check()?;
                             if self.transfer_path(&path, transfer_directory)? != destination {
                                 return Err(io::Error::other(
@@ -108,7 +111,7 @@ impl DeviceService {
         if path.file_name().is_none() {
             return Err(io::Error::other("Choose a file or directory path"));
         }
-        if self.execution_device {
+        if self.runs_tools() {
             if !path.is_absolute() {
                 return Err(io::Error::other(
                     "An execution device needs an absolute path",
@@ -117,9 +120,7 @@ impl DeviceService {
             return Ok(path.into());
         }
 
-        let directory = transfer_directory
-            .map(Path::to_path_buf)
-            .unwrap_or_else(|| self.store_path.parent().unwrap().join("transfers"));
+        let directory = self.transfers_folder(transfer_directory)?;
         fs::create_dir_all(&directory)?;
         let directory = directory.canonicalize()?;
         let mut resolved = directory.clone();
@@ -139,5 +140,16 @@ impl DeviceService {
             return Err(io::Error::other("Path leaves the transfers folder"));
         }
         Ok(parent.join(resolved.file_name().unwrap()))
+    }
+
+    fn transfers_folder(&self, workspace_transfers: Option<&Path>) -> io::Result<PathBuf> {
+        if let Some(folder) = workspace_transfers {
+            return Ok(folder.into());
+        }
+        // The service keeps files only inside a workspace.
+        self.store_path
+            .as_ref()
+            .map(|path| path.with_file_name("transfers"))
+            .ok_or_else(|| io::Error::other("Choose a workspace for this transfer"))
     }
 }

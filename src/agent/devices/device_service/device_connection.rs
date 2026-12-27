@@ -298,23 +298,17 @@ impl DeviceService {
                 info["name"] = json!(store.name);
                 Ok(info)
             }
-            RemoteRequest::Submit { .. }
-            | RemoteRequest::Status { .. }
-            | RemoteRequest::Cancel { .. }
-                if !self.execution_device =>
-            {
-                Err(io::Error::other(
-                    "The central service is not an execution target.",
-                ))
+            RemoteRequest::Submit { id, tool } => {
+                let job = self.tool_store()?.submit(peer_id, &id, tool)?;
+                Ok(serde_json::to_value(job)?)
             }
-            RemoteRequest::Submit { id, tool } => Ok(serde_json::to_value(
-                self.tools.submit(peer_id, &id, tool)?,
-            )?),
             RemoteRequest::Status { id } => {
-                Ok(serde_json::to_value(self.tools.get(peer_id, &id)?)?)
+                let job = self.tool_store()?.get(peer_id, &id)?;
+                Ok(serde_json::to_value(job)?)
             }
             RemoteRequest::Cancel { id } => {
-                Ok(serde_json::to_value(self.tools.cancel(peer_id, &id)?)?)
+                let job = self.tool_store()?.cancel(peer_id, &id)?;
+                Ok(serde_json::to_value(job)?)
             }
             RemoteRequest::Pair { .. }
             | RemoteRequest::Describe

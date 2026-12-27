@@ -4,11 +4,10 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt};
 use std::path::{Path, PathBuf};
 
-pub(super) fn admin_socket_path(runtime_dir: &Path) -> io::Result<PathBuf> {
-    let path = runtime_dir.join("devices.sock");
+pub(super) fn admin_socket_path(path: &Path) -> io::Result<PathBuf> {
     let address: libc::sockaddr_un = unsafe { std::mem::zeroed() };
     if path.as_os_str().as_bytes().len() < address.sun_path.len() {
-        return Ok(path);
+        return Ok(path.into());
     }
 
     // Darwin limits the socket address length independently of the data directory.
@@ -23,6 +22,6 @@ pub(super) fn admin_socket_path(runtime_dir: &Path) -> io::Result<PathBuf> {
         return Err(io::Error::other("Invalid local socket directory"));
     }
 
-    let runtime = fs::metadata(runtime_dir)?;
+    let runtime = fs::metadata(path.parent().unwrap_or(path))?;
     Ok(short_directory.join(format!("{:x}-{:x}.sock", runtime.dev(), runtime.ino())))
 }

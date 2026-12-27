@@ -255,6 +255,11 @@ fn unique_targets(mut target_list: Vec<String>) -> Vec<String> {
 }
 
 pub(super) fn save_json(path: &Path, value: &impl Serialize) -> io::Result<()> {
+    save_bytes(path, &serde_json::to_vec(value)?)
+}
+
+/// Replaces the file in one step, so a crash leaves the old or new version.
+pub(super) fn save_bytes(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let temporary = path.with_extension("tmp");
     let mut file = OpenOptions::new()
         .write(true)
@@ -262,7 +267,7 @@ pub(super) fn save_json(path: &Path, value: &impl Serialize) -> io::Result<()> {
         .truncate(true)
         .mode(0o600)
         .open(&temporary)?;
-    file.write_all(&serde_json::to_vec(value)?)?;
+    file.write_all(bytes)?;
     file.sync_all()?;
     fs::rename(temporary, path)?;
     fs::File::open(path.parent().unwrap())?.sync_all()

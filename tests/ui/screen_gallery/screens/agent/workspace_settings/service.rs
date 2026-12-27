@@ -1,8 +1,10 @@
 use crate::service::screen_gallery::copied_key_verifier::copied_key_verifier;
-use crate::service::screen_gallery::{GALLERY_WORKSPACE_ID, isolated_service};
-use serde_json::{Value, json};
+use crate::service::screen_gallery::{
+    GALLERY_WORKSPACE_ID, isolated_service, workspace_file::saved_workspace,
+};
+use serde_json::json;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::{fs, io, path::Path};
+use std::{io, path::Path};
 
 pub(in super::super) fn start(directory: &Path, endpoint: &Path) -> io::Result<()> {
     let enrolled = AtomicBool::new(false);
@@ -32,10 +34,8 @@ pub(in super::super) fn start(directory: &Path, endpoint: &Path) -> io::Result<(
 
 pub(in super::super) fn check(directory: &Path, clipboard: std::process::Output) -> io::Result<()> {
     let verifier = copied_key_verifier(clipboard)?;
-    let file = fs::read(directory.join("workspaces.json"))?;
-    let registry: Value = serde_json::from_slice(&file)?;
-    let workspace = &registry["workspace_by_id"][GALLERY_WORKSPACE_ID];
-    if workspace["recovery_verifier"] != verifier {
+    let workspace = saved_workspace(directory, GALLERY_WORKSPACE_ID)?;
+    if workspace["secret_key_hash"] != verifier {
         return Err(io::Error::other(
             "The copied key must match the replacement on disk",
         ));

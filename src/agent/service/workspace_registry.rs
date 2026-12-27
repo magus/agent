@@ -1,75 +1,62 @@
-use crate::devices::DeviceStore;
+use crate::protocol::{Endpoint, Target};
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::io;
-use std::path::Path;
+use std::net::SocketAddr;
 
-#[derive(Clone, Default, Deserialize, Serialize, PartialEq)]
+/// Every workspace the service hosts, as saved in their folders.
+#[derive(Clone, Default)]
 pub(super) struct WorkspaceRegistry {
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub link_by_id: BTreeMap<String, super::workspace_service::PendingLink>,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub invite_by_id: BTreeMap<String, WorkspaceInvite>,
-    pub migrated_workspace_id: Option<String>,
     pub workspace_by_id: BTreeMap<String, Workspace>,
 }
 
 #[derive(Clone, Default, Deserialize, Serialize, PartialEq)]
-pub(super) struct WorkspaceInvite {
-    pub workspace_id: String,
-    pub access: DeviceAccess,
-}
-
-#[derive(Clone, Default, Deserialize, Serialize, PartialEq)]
 pub(super) struct Workspace {
-    #[serde(default)]
     pub name: String,
-    pub recovery_verifier: String,
-    pub access_by_device: BTreeMap<String, DeviceAccess>,
+    pub secret_key_hash: String,
+    /// Identifies this workspace to ChatGPT when an Admin signs in.
+    pub chatgpt_host_id: String,
+    pub device_by_id: BTreeMap<String, WorkspaceDevice>,
     #[serde(default)]
-    pub name_by_device: BTreeMap<String, String>,
+    pub device_request_by_id: BTreeMap<String, DeviceRequest>,
     #[serde(default)]
-    pub access_history: Vec<AccessChange>,
+    pub invite_by_id: BTreeMap<String, DeviceAccess>,
 }
 
 #[derive(Clone, Deserialize, Serialize, PartialEq)]
-pub(super) struct AccessChange {
-    pub at: u64,
-    pub action: String,
-    pub actor: String,
-    pub device: String,
+pub(super) struct WorkspaceDevice {
+    pub name: String,
+    #[serde(flatten)]
     pub access: DeviceAccess,
+    /// Saved when the device turns on its tools, so the service can reach it.
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub endpoint: Option<SavedEndpoint>,
 }
 
-impl Workspace {
-    pub fn record_access(&mut self, action: &str, actor: &str, device: &str) {
-        let at = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
-        self.access_history.push(AccessChange {
-            at,
-            action: action.into(),
-            actor: actor.into(),
-            device: device.into(),
-            access: self
-                .access_by_device
-                .get(device)
-                .cloned()
-                .unwrap_or_default(),
-        });
+#[derive(Clone, Deserialize, Serialize, PartialEq)]
+pub(super) struct SavedEndpoint {
+    address: SocketAddr,
+    /// Base64 keeps the certificate on one line of the file.
+    certificate: String,
+}
+
+impl SavedEndpoint {
+    pub fn new(device: &Endpoint) -> Self {
+        Self {
+            address: device.address,
+            certificate: STANDARD.encode(&device.certificate),
+        }
     }
 
-    pub fn load_migrated_names(&mut self, directory: &Path) -> io::Result<()> {
-        for peer in DeviceStore::load(&directory.join("devices.json"))?.peer_list {
-            let id = peer.device.id();
-            if self.access_by_device.contains_key(&id) {
-                self.name_by_device
-                    .entry(id)
-                    .or_insert_with(|| peer.display_name().into());
-            }
-        }
-        Ok(())
+    pub fn load(&self, name: &str) -> io::Result<Endpoint> {
+        Ok(Endpoint {
+            name: name.into(),
+            address: self.address,
+            certificate: STANDARD
+                .decode(&self.certificate)
+                .map_err(io::Error::other)?,
+        })
     }
 }
 
@@ -77,4 +64,20 @@ impl Workspace {
 pub(super) struct DeviceAccess {
     pub admin: bool,
     pub tool: bool,
+}
+
+/// A device that followed an invite and waits for an Admin.
+#[derive(Clone, Deserialize, Serialize, PartialEq)]
+pub(super) struct DeviceRequest {
+    pub device: Target,
+    #[serde(flatten)]
+    pub access: DeviceAccess,
+    pub approved: Option<bool>,
+    pub expires_at: u64,
+}
+
+impl DeviceRequest {
+    pub fn pending(&self, now: u64) -> bool {
+        self.approved.is_none() && now < self.expires_at
+    }
 }

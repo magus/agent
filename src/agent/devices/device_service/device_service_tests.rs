@@ -11,7 +11,7 @@ use base64::Engine;
 use serde_json::json;
 use std::collections::HashMap;
 use std::net::TcpListener;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -51,7 +51,7 @@ fn device_with_identity(
 fn device_files_are_removed_when_the_test_thread_ends() {
     let directory = std::thread::spawn(|| {
         let device = device("temporary");
-        let directory = device.store_path.parent().unwrap().to_owned();
+        let directory = device.directory().to_owned();
         assert!(directory.is_dir());
         directory
     })
@@ -68,21 +68,27 @@ fn test_device_in(
     identity: Identity,
 ) -> Arc<DeviceService> {
     std::fs::create_dir_all(&directory).unwrap();
+    let id = certificate_fingerprint(&identity.certificate);
+    let tools = execution_device.then(|| ToolStore::load(directory.clone(), id).unwrap());
+    let store_path = Some(directory.join("devices.json"));
+    start_test_device(name, identity, store_path, tools)
+}
+
+fn start_test_device(
+    name: &str,
+    identity: Identity,
+    store_path: Option<PathBuf>,
+    tools: Option<Arc<ToolStore>>,
+) -> Arc<DeviceService> {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
-    let tools = ToolStore::load(
-        directory.clone(),
-        certificate_fingerprint(&identity.certificate),
-    )
-    .unwrap();
     let service = Arc::new(DeviceService {
-        execution_device,
         port: address.port(),
         identity,
         store: Mutex::new(DeviceStore::default()),
         #[cfg(not(target_os = "ios"))]
         transfers: Default::default(),
-        store_path: directory.join("devices.json"),
+        store_path,
         invitation_by_secret: Mutex::new(HashMap::new()),
         pending_by_id: Mutex::new(HashMap::new()),
         listening: Mutex::new(Some(address)),
@@ -98,8 +104,17 @@ fn test_device_in(
 }
 
 impl DeviceService {
-    pub(crate) fn test_service_in(directory: PathBuf, name: &str) -> Arc<Self> {
-        test_device_in(directory, name, false, Identity::generate().unwrap())
+    /// Like the installed service, this keeps no device file or tool requests.
+    pub(crate) fn test_service(name: &str) -> Arc<Self> {
+        start_test_device(name, Identity::generate().unwrap(), None, None)
+    }
+
+    fn directory(&self) -> &Path {
+        self.store_path.as_ref().unwrap().parent().unwrap()
+    }
+
+    fn saved_store(&self) -> DeviceStore {
+        DeviceStore::load(self.store_path.as_ref().unwrap()).unwrap()
     }
 
     // Route this disposable target to a closed loopback port until it announces its address again.
@@ -243,7 +258,7 @@ fn removing_one_direction_preserves_the_other() {
     assert_eq!(target_list[0].id, first_id);
     assert!(first.call("second", RemoteRequest::Info).is_err());
     assert!(second.call("first", RemoteRequest::Info).is_ok());
-    let saved = DeviceStore::load(&first.store_path).unwrap();
+    let saved = first.saved_store();
     assert!(saved.peer_list[0].may_control_us);
     assert!(!saved.peer_list[0].target);
     assert!(second.store.lock().unwrap().peer(&first_id).is_ok());
@@ -261,7 +276,7 @@ fn declined_requests_stay_declined_after_retry_and_reload() {
     assert_eq!(second.pending_by_id.lock().unwrap().len(), 1);
 
     second.decline(&id).unwrap();
-    *second.store.lock().unwrap() = DeviceStore::load(&second.store_path).unwrap();
+    *second.store.lock().unwrap() = second.saved_store();
     assert_eq!(first.pair(invitation).unwrap()["status"], "Declined");
     assert!(second.pending_by_id.lock().unwrap().is_empty());
     assert!(first.call("second", RemoteRequest::Info).is_err());
@@ -302,8 +317,8 @@ fn pairing_is_directional_persistent_and_revocable() {
         json!(["shell", "copy"])
     );
     assert!(target.call("controller", RemoteRequest::Info).is_err());
-    *target.store.lock().unwrap() = DeviceStore::load(&target.store_path).unwrap();
-    *controller.store.lock().unwrap() = DeviceStore::load(&controller.store_path).unwrap();
+    *target.store.lock().unwrap() = target.saved_store();
+    *controller.store.lock().unwrap() = controller.saved_store();
     assert!(controller.call("target", RemoteRequest::Info).is_ok());
     target.revoke_access(&controller_id).unwrap();
     assert!(controller.call("target", RemoteRequest::Info).is_err());
@@ -388,7 +403,7 @@ fn remote_shell_survives_disconnect_and_duplicate_submission() {
     let target = device("target");
     pair(&controller, &target);
     let id = uuid::Uuid::new_v4().to_string();
-    let directory = target.store_path.parent().unwrap().to_path_buf();
+    let directory = target.directory().to_path_buf();
     let tool = Tool::Shell {
         command: "sleep 0.2; printf x >> count; printf done".into(),
         cwd: directory.clone(),
@@ -507,9 +522,9 @@ fn paired_copy_upload_download_and_relay_large_executable_tree() {
     pair(&controller, &first);
     pair(&controller, &second);
 
-    let root = controller.store_path.parent().unwrap();
+    let root = controller.directory();
     let source = root.join("original");
-    let remote_path = first.store_path.parent().unwrap().join("uploaded");
+    let remote_path = first.directory().join("uploaded");
     let download = root.join("downloaded");
     std::fs::create_dir(&source).unwrap();
     let executable = source.join("run");
@@ -545,11 +560,7 @@ fn paired_copy_upload_download_and_relay_large_executable_tree() {
     let expected = hash.finalize();
     for path in [
         remote_path.clone(),
-        second
-            .store_path
-            .parent()
-            .unwrap()
-            .join("transfers/received"),
+        second.directory().join("transfers/received"),
         download,
     ] {
         let mut file = std::fs::File::open(path.join("run")).unwrap();
@@ -583,7 +594,7 @@ fn paired_copy_upload_download_and_relay_large_executable_tree() {
     assert!(copy(second_endpoint, json!({"path":root.join("denied")})).is_err());
 
     for service in [controller, first, second] {
-        std::fs::remove_dir_all(service.store_path.parent().unwrap()).unwrap();
+        std::fs::remove_dir_all(service.directory()).unwrap();
     }
 }
 
@@ -607,7 +618,7 @@ fn registered_names_survive_pairing_refresh_and_restore_the_reported_name() {
     controller
         .pair(invitation["invitation"].as_str().unwrap())
         .unwrap();
-    *controller.store.lock().unwrap() = DeviceStore::load(&controller.store_path).unwrap();
+    *controller.store.lock().unwrap() = controller.saved_store();
     assert_eq!(display()["name"], "Studio Mac");
     assert_eq!(display()["reported_name"], "New reported name");
     let chat_targets = controller.display_targets(vec![target.local_target()]);
@@ -632,7 +643,7 @@ fn capture_reference_streams_only_one_file_from_the_selected_device() {
     pair(&controller, &target);
 
     let host = target.local_target().id;
-    let directory = target.store_path.parent().unwrap();
+    let directory = target.directory();
     let path = directory.join("capture.jpg");
     let bytes = vec![0xa5; 540_000];
     std::fs::write(&path, &bytes).unwrap();

@@ -1,0 +1,21 @@
+{
+  "name": "Studio",
+  "secret_key_hash": "b6c1708833d8bee7976bafb21673f965cdba620fb3c82505ed38fce6b984ffbf",
+  "device_by_id": {
+    "owner": {
+      "name": "Owner",
+      "admin": true,
+      "tool": false
+    }
+  },
+  "invite_by_id": {
+    "00000000-0000-4000-8000-000000000001": {
+      "admin": false,
+      "tool": false
+    },
+    "00000000-0000-4000-8000-000000000002": {
+      "admin": false,
+      "tool": true
+    }
+  }
+}

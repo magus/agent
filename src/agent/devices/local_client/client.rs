@@ -6,9 +6,9 @@ use std::path::Path;
 use std::time::Duration;
 use std::{fs, io};
 
-pub(crate) fn run_client_at(path: &Path, runtime_dir: &Path) -> io::Result<()> {
+pub(crate) fn run_client_at(path: &Path, socket: &Path) -> io::Result<()> {
     let request: LocalRequest = serde_json::from_slice(&fs::read(path)?)?;
-    let response = send(&request, runtime_dir)?;
+    let response = send(&request, socket)?;
     println!("{}", serde_json::to_string_pretty(&response)?);
     if response["ok"] != true {
         return Err(io::Error::other(
@@ -20,9 +20,8 @@ pub(crate) fn run_client_at(path: &Path, runtime_dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn send(request: &LocalRequest, runtime_dir: &Path) -> io::Result<Value> {
-    let mut stream =
-        UnixStream::connect(super::admin_socket_path::admin_socket_path(runtime_dir)?)?;
+fn send(request: &LocalRequest, socket: &Path) -> io::Result<Value> {
+    let mut stream = UnixStream::connect(super::admin_socket_path::admin_socket_path(socket)?)?;
     if !matches!(request, LocalRequest::Copy(_)) {
         stream.set_read_timeout(Some(Duration::from_secs(40)))?;
     }
@@ -46,12 +45,13 @@ mod tests {
         let path = root.join("copy.json");
         fs::write(&path, serde_json::to_vec(&request).unwrap()).unwrap();
         let service = crate::devices::device_with_kind("Mac", true);
-        super::super::start_admin(service, &root).unwrap();
+        let socket = root.join("devices.sock");
+        super::super::start_admin(service, &socket).unwrap();
 
-        run_client_at(&path, &root).unwrap();
+        run_client_at(&path, &socket).unwrap();
         assert_eq!(fs::read(destination).unwrap(), b"CLI test");
-        assert!(run_client_at(&path, &root).is_err());
-        fs::remove_file(super::super::admin_socket_path::admin_socket_path(&root).unwrap())
+        assert!(run_client_at(&path, &socket).is_err());
+        fs::remove_file(super::super::admin_socket_path::admin_socket_path(&socket).unwrap())
             .unwrap();
         fs::remove_dir_all(directory).unwrap();
     }

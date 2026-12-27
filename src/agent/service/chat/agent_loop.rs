@@ -918,7 +918,7 @@ mod tests {
 
         let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
         let store = Arc::new(ServiceStore::load(directory.clone()).unwrap());
-        let client = Arc::new(ChatGptClient::new_central(&directory).unwrap());
+        let client = Arc::new(ChatGptClient::new("test", "urn:uuid:test".into()));
         let devices = ToolConnection::new(crate::devices::device_with_kind("service", false));
 
         for (case, notice, marker) in [
@@ -975,7 +975,7 @@ mod tests {
     fn a_saved_button_question_resumes_once_with_the_clicked_tool_output() {
         let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
         let store = Arc::new(ServiceStore::load(directory.clone()).unwrap());
-        let client = Arc::new(ChatGptClient::new_central(&directory).unwrap());
+        let client = Arc::new(ChatGptClient::new("test", "urn:uuid:test".into()));
         let devices = ToolConnection::new(crate::devices::device_with_kind("service", false));
         let id = uuid::Uuid::new_v4().to_string();
         store.create("sender", &id, "Buttons").unwrap();
@@ -1062,7 +1062,7 @@ mod tests {
     fn shell_validation_and_process_results_share_a_shape() {
         let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
         let store = Arc::new(ServiceStore::load(directory.clone()).unwrap());
-        let client = Arc::new(ChatGptClient::new_central(&directory).unwrap());
+        let client = Arc::new(ChatGptClient::new("test", "urn:uuid:test".into()));
         let devices = ToolConnection::new(crate::devices::device_with_kind("Mac", true));
         let host = devices.local_device().id;
         let id = uuid::Uuid::new_v4().to_string();
@@ -1122,7 +1122,7 @@ mod tests {
     fn model_copy_saves_the_receipt_and_denied_attempt_to_chat_history() {
         let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
         let store = Arc::new(ServiceStore::load(directory.clone()).unwrap());
-        let client = Arc::new(ChatGptClient::new_central(&directory).unwrap());
+        let client = Arc::new(ChatGptClient::new("test", "urn:uuid:test".into()));
         let devices = ToolConnection::new(crate::devices::device_with_kind("Mac", true));
         let host = devices.local_device().id;
         let id = uuid::Uuid::new_v4().to_string();
@@ -1168,7 +1168,7 @@ mod tests {
     fn permission_setup_is_offered_only_on_the_enabled_host() {
         let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
         let store = Arc::new(ServiceStore::load(directory.clone()).unwrap());
-        let client = Arc::new(ChatGptClient::new_central(&directory).unwrap());
+        let client = Arc::new(ChatGptClient::new("test", "urn:uuid:test".into()));
         let devices = ToolConnection::new(crate::devices::device_with_kind("Mac", true));
         let host = devices.local_device().id;
         let id = uuid::Uuid::new_v4().to_string();

@@ -1,4 +1,4 @@
-use super::workspace_registry::{DeviceAccess, Workspace};
+use super::workspace_registry::{DeviceAccess, Workspace, WorkspaceDevice};
 use crate::protocol::Target;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -22,13 +22,16 @@ struct DeviceDetails {
 }
 
 impl Workspace {
-    pub(super) fn update_device(&mut self, actor: &str, change: DeviceChange) -> io::Result<Value> {
+    pub(super) fn update_device(&mut self, change: DeviceChange) -> io::Result<Value> {
         let id = &change.device_id;
-        let current = self.access_by_device.get(id);
-        let current_name = self.device_name(id);
+        let previous = &change.previous;
 
         // Another Admin may have edited this device while the form was open.
-        if current != Some(&change.previous.access) || current_name != change.previous.name {
+        let unchanged = self
+            .device_by_id
+            .get(id)
+            .is_some_and(|device| device.name == previous.name && device.access == previous.access);
+        if !unchanged {
             return Ok(json!({"status": "changed"}));
         }
 
@@ -36,7 +39,7 @@ impl Workspace {
         if name.is_empty() || name.chars().count() > 64 || name.contains(char::is_control) {
             return Err(io::Error::other("Invalid device name"));
         }
-        if name != current_name && self.name_taken(name, id) {
+        if name != previous.name && self.name_taken(name, id) {
             return Ok(json!({"status": "name_taken"}));
         }
 
@@ -50,60 +53,54 @@ impl Workspace {
             }
         }
 
-        if name != current_name {
-            self.name_by_device.insert(id.clone(), name.to_owned());
-        }
-        if change.previous.access != access {
+        if let Some(device) = self.device_by_id.get_mut(id) {
+            device.name = name.to_owned();
             // Removing both roles keeps this device in the workspace.
-            self.access_by_device.insert(id.clone(), access);
-            self.record_access("update", actor, id);
+            device.access = access;
         }
         Ok(json!({"status": "saved"}))
     }
 
     pub(super) fn grant_access(&mut self, device: &Target, access: &DeviceAccess) {
         // A later invite or key recovery must preserve the name an Admin chose.
-        if !self.name_by_device.contains_key(&device.id) {
-            let name = self.enrollment_name(device);
-            self.name_by_device.insert(device.id.clone(), name);
-        }
-        let grant = self.access_by_device.entry(device.id.clone()).or_default();
-        grant.admin |= access.admin;
-        grant.tool |= access.tool;
+        let name = self.enrollment_name(device);
+        let member = self
+            .device_by_id
+            .entry(device.id.clone())
+            .or_insert_with(|| WorkspaceDevice {
+                name,
+                access: DeviceAccess::default(),
+                endpoint: None,
+            });
+        member.access.admin |= access.admin;
+        member.access.tool |= access.tool;
     }
 
     pub(super) fn is_admin(&self, device: &str) -> bool {
-        self.access_by_device
+        self.device_by_id
             .get(device)
-            .is_some_and(|grant| grant.admin)
+            .is_some_and(|device| device.access.admin)
     }
 
     pub(super) fn last_admin(&self, id: &str) -> bool {
         self.is_admin(id)
             && self
-                .access_by_device
+                .device_by_id
                 .values()
-                .filter(|grant| grant.admin)
+                .filter(|device| device.access.admin)
                 .count()
                 == 1
     }
 
     pub(super) fn key_matches(&self, key: &str) -> bool {
-        format!("{:x}", Sha256::digest(key.as_bytes())) == self.recovery_verifier
-    }
-
-    fn device_name(&self, id: &str) -> &str {
-        self.name_by_device
-            .get(id)
-            .map(String::as_str)
-            .unwrap_or("Device")
+        format!("{:x}", Sha256::digest(key.as_bytes())) == self.secret_key_hash
     }
 
     fn name_taken(&self, name: &str, id: &str) -> bool {
         let folded = name.to_lowercase();
-        self.access_by_device
-            .keys()
-            .any(|other| other != id && self.device_name(other).to_lowercase() == folded)
+        self.device_by_id
+            .iter()
+            .any(|(other, device)| other != id && device.name.to_lowercase() == folded)
     }
 
     fn enrollment_name(&self, device: &Target) -> String {

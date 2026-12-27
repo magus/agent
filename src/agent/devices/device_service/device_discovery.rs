@@ -1,8 +1,6 @@
 use super::device_service::DeviceService;
 use super::remote_request::{RemoteRequest, read_result};
 #[cfg(not(target_os = "ios"))]
-use crate::devices::device_store::save_json;
-#[cfg(not(target_os = "ios"))]
 use crate::devices::system_name::system_name;
 use crate::devices::{discovery, tailscale, transport};
 use crate::protocol::certificate_fingerprint;
@@ -93,7 +91,7 @@ impl DeviceService {
             if store.name_override.is_none() && store.name != system_name {
                 let mut updated = store.clone();
                 updated.name = system_name;
-                save_json(&self.store_path, &updated)?;
+                self.save_store(&updated)?;
                 *store = updated;
             }
         }
@@ -108,7 +106,7 @@ impl DeviceService {
                 if store.name.is_empty() {
                     store.name = status.this_device.name;
                 }
-                save_json(&self.store_path, &*store)?;
+                self.save_store(&store)?;
             }
         }
         *self.connection_status.lock().unwrap() = "Connected through Tailscale".into();
@@ -144,7 +142,7 @@ impl DeviceService {
                 }
             }
             if changed {
-                save_json(&self.store_path, &updated)?;
+                self.save_store(&updated)?;
                 *store = updated;
             }
         }

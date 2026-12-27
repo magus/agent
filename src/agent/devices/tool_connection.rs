@@ -15,8 +15,12 @@ pub(crate) struct ToolConnection {
 type AuthorizedDispatch =
     dyn Fn(&str, &mut dyn FnMut() -> io::Result<()>) -> io::Result<()> + Send + Sync;
 
+type ToolDeviceName = dyn Fn(&str) -> Option<String> + Send + Sync;
+
 struct WorkspaceTools {
     transfer_directory: std::path::PathBuf,
+    /// Each workspace names its own devices. None means the device has no Tool access.
+    device_name: Box<ToolDeviceName>,
     dispatch: Box<AuthorizedDispatch>,
 }
 
@@ -32,6 +36,7 @@ impl ToolConnection {
     pub(crate) fn for_workspace(
         service: Arc<DeviceService>,
         transfer_directory: std::path::PathBuf,
+        device_name: impl Fn(&str) -> Option<String> + Send + Sync + 'static,
         dispatch: impl Fn(&str, &mut dyn FnMut() -> io::Result<()>) -> io::Result<()>
         + Send
         + Sync
@@ -39,6 +44,7 @@ impl ToolConnection {
     ) -> Arc<Self> {
         let tools = WorkspaceTools {
             transfer_directory,
+            device_name: Box::new(device_name),
             dispatch: Box::new(dispatch),
         };
         Arc::new(Self {
@@ -88,16 +94,22 @@ impl ToolConnection {
     }
 
     pub(crate) fn target_list(&self) -> Vec<Target> {
-        self.service
-            .target_list()
-            .into_iter()
-            .filter(|target| self.check_target(&target.id).is_ok())
-            .collect()
+        let mut target_list = self.service.target_list();
+        if let Some(tools) = &self.workspace_tools {
+            target_list.retain_mut(|target| {
+                let Some(name) = (tools.device_name)(&target.id) else {
+                    return false;
+                };
+                target.name = name;
+                true
+            });
+        }
+        target_list
     }
 
     #[cfg(not(target_os = "ios"))]
     pub(crate) fn has_confined_local_files(&self) -> bool {
-        !self.service.execution_device
+        !self.service.runs_tools()
     }
 
     #[cfg(not(target_os = "ios"))]
@@ -176,7 +188,7 @@ impl ToolConnection {
         let local = self.local_device();
         if host == local.id && !owner.is_empty() {
             // Preserve access to a saved local request without submitting it again.
-            return serde_json::to_value(self.service.tools.get(owner, id)?)
+            return serde_json::to_value(self.service.tool_store()?.get(owner, id)?)
                 .map_err(io::Error::other);
         }
         if !owner.is_empty() && owner != local.id {
@@ -203,11 +215,7 @@ impl ToolConnection {
                 }
             });
         }
-        if !self.service.execution_device {
-            return Err(io::Error::other(
-                "The central service has no local execution tools.",
-            ));
-        }
+        let tools = self.service.tool_store()?;
         match request {
             RemoteRequest::Info => {
                 let mut info = serde_json::to_value(self.service.device_tools())?;
@@ -215,15 +223,13 @@ impl ToolConnection {
                 Ok(info)
             }
             RemoteRequest::Submit { id, tool } => {
-                serde_json::to_value(self.service.tools.submit(host, &id, tool)?)
-                    .map_err(io::Error::other)
+                serde_json::to_value(tools.submit(host, &id, tool)?).map_err(io::Error::other)
             }
             RemoteRequest::Status { id } => {
-                serde_json::to_value(self.service.tools.get(host, &id)?).map_err(io::Error::other)
+                serde_json::to_value(tools.get(host, &id)?).map_err(io::Error::other)
             }
             RemoteRequest::Cancel { id } => {
-                serde_json::to_value(self.service.tools.cancel(host, &id)?)
-                    .map_err(io::Error::other)
+                serde_json::to_value(tools.cancel(host, &id)?).map_err(io::Error::other)
             }
             _ => Err(io::Error::other("Unsupported tool request")),
         }

@@ -182,8 +182,8 @@ impl Fixture {
     fn new() -> Self {
         let directory = TempDir::new().unwrap();
         let workspace_id = uuid::Uuid::new_v4().to_string();
-        let server = DeviceService::test_service_in(directory.0.join("host"), "Test service");
-        let service = WorkspaceService::load(directory.0.clone(), server).unwrap();
+        let server = DeviceService::test_service("Test service");
+        let service = WorkspaceService::load(&directory.0, server).unwrap();
         let fixture = Self {
             directory,
             workspace_id,
@@ -217,7 +217,7 @@ impl Fixture {
     }
 
     fn reload(&self) -> WorkspaceService {
-        let host = DeviceService::test_service_in(self.directory.0.join("next"), "Test service");
-        WorkspaceService::load(self.directory.0.clone(), host).unwrap()
+        let host = DeviceService::test_service("Test service");
+        WorkspaceService::load(&self.directory.0, host).unwrap()
     }
 }

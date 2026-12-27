@@ -13,7 +13,7 @@ fn enrolled_devices_retain_only_their_workspace_access_after_reload() {
     let server = device_with_kind("shared service", false);
     let host = server.workspace_device().unwrap();
     let load = || {
-        let service = Arc::new(WorkspaceService::load(directory.clone(), server.clone()).unwrap());
+        let service = Arc::new(WorkspaceService::load(&directory, server.clone()).unwrap());
         let handler = service.clone();
         *server.service_handler.lock().unwrap() = Some(Arc::new(move |sender, request| {
             handler.handle(sender, request)
@@ -399,8 +399,7 @@ fn enrolled_devices_retain_only_their_workspace_access_after_reload() {
     let restored_address = restored_host.workspace_device().unwrap();
     assert_eq!(host.id(), restored_address.id());
     assert_ne!(host.address, restored_address.address);
-    let restored =
-        WorkspaceService::load(restored_directory.clone(), restored_host.clone()).unwrap();
+    let restored = WorkspaceService::load(&restored_directory, restored_host.clone()).unwrap();
     *restored_host.service_handler.lock().unwrap() = Some(Arc::new(move |sender, request| {
         restored.handle(sender, request)
     }));

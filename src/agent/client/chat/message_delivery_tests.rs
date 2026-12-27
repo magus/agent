@@ -63,29 +63,6 @@ fn another_message_cannot_replace_unconfirmed_delivery() {
     fs::remove_dir_all(directory).unwrap();
 }
 
-#[test]
-fn migrated_pending_message_survives_delivery_in_another_workspace() {
-    let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
-    fs::create_dir_all(&directory).unwrap();
-    let path = directory.join("pending_message.json");
-    fs::write(&path, serde_json::to_vec(&message()).unwrap()).unwrap();
-    let delivery = MessageDelivery::load(path.clone()).unwrap();
-    delivery
-        .migrate_connection("service", "service/first")
-        .unwrap();
-
-    let mut other = message();
-    other.service_host = "service/second".into();
-    delivery.begin(other).unwrap();
-    let reopened = MessageDelivery::load(path).unwrap();
-    reopened.discard_for("service/second").unwrap();
-    assert!(reopened.pending("service").is_none());
-    let original = reopened.pending("service/first").unwrap();
-    assert_eq!(original.request.message_id, "receipt");
-    assert_eq!(original.service_host, "service/first");
-    fs::remove_dir_all(directory).unwrap();
-}
-
 fn message() -> Delivery {
     Delivery {
         service_host: "service".into(),

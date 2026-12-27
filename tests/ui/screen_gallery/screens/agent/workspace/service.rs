@@ -1,5 +1,8 @@
 use crate::protocol::Target;
-use crate::service::screen_gallery::{GALLERY_WORKSPACE_ID, isolated_service};
+use crate::service::default_workspace_name::default_workspace_name;
+use crate::service::screen_gallery::{
+    GALLERY_WORKSPACE_ID, isolated_service, workspace_file::save_workspace,
+};
 use serde_json::json;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -33,13 +36,12 @@ pub(in super::super) fn start(
     let invite = uuid::Uuid::new_v4().to_string();
     let tool = matches!(access, MemberAccess::Tool);
     let stored = json!({
-        "workspace_by_id": { workspace: {
-            "recovery_verifier":"a".repeat(64),
-            "access_by_device":{"owner":{"admin":true,"tool":false}}
-        }},
-        "invite_by_id": { &invite: {"workspace_id":workspace,"access":{"admin":false,"tool":tool}} }
+        "name":default_workspace_name(workspace),
+        "secret_key_hash":"a".repeat(64),
+        "device_by_id":{"owner":{"name":"Owner","admin":true,"tool":false}},
+        "invite_by_id":{&invite:{"admin":false,"tool":tool}}
     });
-    fs::write(home.join("workspaces.json"), serde_json::to_vec(&stored)?)?;
+    save_workspace(&home, workspace, stored)?;
 
     // The Mac gallery uses a fresh device identity per launch. Enroll the actual caller.
     isolated_service::serve(&home, endpoint, move |service, mut sender, request| {
@@ -83,7 +85,6 @@ pub(in super::super) fn start_outage(directory: &Path, endpoint: &Path) -> io::R
             .as_secs();
         Ok(json!({
             "workspace_list":[GALLERY_WORKSPACE_ID],
-            "migrated_workspace_id":null,
             "memberships":[{
                 "id":GALLERY_WORKSPACE_ID, "name":"Studio", "device_name":"iPhone",
                 "admin":false, "tool":false

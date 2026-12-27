@@ -9,8 +9,7 @@ pub fn install() -> io::Result<()> {
     let directory = std::path::PathBuf::from(home).join("Library/LaunchAgents");
     fs::create_dir_all(&directory)?;
     let path = directory.join("com.iamnoah.agent.service.plist");
-    let runtime = crate::platform::runtime_dir()?.join("service");
-    fs::create_dir_all(&runtime)?;
+    let log = super::service_paths::service_log()?;
 
     let configuration = json!({
         "Label":"com.iamnoah.agent.service",
@@ -18,8 +17,8 @@ pub fn install() -> io::Result<()> {
         "RunAtLoad":true,
         "KeepAlive":true,
         "ThrottleInterval":10,
-        "StandardOutPath":runtime.join("service.log"),
-        "StandardErrorPath":runtime.join("service.log")
+        "StandardOutPath":log,
+        "StandardErrorPath":log
     });
     let mut converter = Command::new("/usr/bin/plutil")
         .args(["-convert", "xml1", "-o"])

@@ -130,9 +130,41 @@ that user logs in after a reboot. It runs separately from the desktop UI and Swi
 The service listens on tailnet port 47322. Execution devices use 47321. The configured service
 hosts workspaces. Each client installation can link to several workspaces on that service.
 
-Service state lives in `~/Library/Application Support/Agent/service`. The migrated workspace
-keeps its original provider Keychain entry. New workspaces have separate provider credentials.
-Client selection and screenshot caches live under `~/Library/Application Support/Agent/client`.
+## Files
+
+The service keeps its files apart from the Mac app, which uses
+`~/Library/Application Support/Agent/`. Each workspace is one folder with one file.
+
+```text
+~/Library/Application Support/AgentService/
+├── service.sock              reached by `agent service device`
+└── workspaces/<workspace_id>/
+    └── workspace.json
+
+~/Library/Logs/AgentService/service.log
+```
+
+`workspace.json` holds:
+
+- `name`
+- `secret_key_hash`
+- `chatgpt_host_id`, which identifies the workspace to ChatGPT at sign-in
+- `device_by_id`, with each device's name, `admin` and `tool` access, and the address and
+  certificate a Tool device reports when it turns on its tools
+- `device_request_by_id`, the join requests an Admin can approve or deny for ten minutes
+- `invite_by_id`, with the access each invite offers
+
+Conversations add `conversations.json`, `conversations/` and `transfers/` to the same folder.
+
+Keychain holds the secrets. The service's identity is `com.iamnoah.agent.service`. Every app
+build trusts its certificate, so keep that entry. Each workspace's ChatGPT login is
+`com.iamnoah.agent.workspace.<workspace_id>.chatgpt`.
+
+To delete a workspace, delete its folder. The service then forgets the workspace and removes
+its ChatGPT login. Deleting the whole `AgentService` folder makes the service restart empty.
+Stop the service before editing `workspace.json`, since it reads the file only when it starts.
+
+## Running service
 
 The service runs on the mini separately from Agent's desktop process. Closing either client leaves
 central tasks running. Restarting the service interrupts its loops; use Retrieve results for saved
@@ -152,15 +184,14 @@ device or **×** to deny the request.
 Use the pencil in **Devices** to edit a name or change [access](workspaces/README.md#access).
 The device also needs local approval for the tools it provides.
 
-For manual service-to-target pairing, run `agent service device request.json` on the service
-host. Use `{"operation":"find_device","host":"DEVICE_HOSTNAME"}`, then
-`{"operation":"request_access","id":"DEVICE_ID"}`. Approve the service in Devices on the target.
+A device with Tool access sends its address when it turns on its tools. The service saves it
+in each workspace where the device has Tool access.
 
 ## Recovery
 
-The migrated workspace keeps its conversation catalog and data under `service/`. New workspaces
-store theirs under `service/workspaces/<workspace_id>/`. Keep the service Keychain identity and account when changing builds.
-Back up the service directory while it is stopped. Client caches are disposable.
+Keep the service's Keychain identity when changing builds. Back up the `AgentService` folder
+while the service is stopped. Client selection and screenshot caches live under
+`~/Library/Application Support/Agent/client` and are disposable.
 
 After a restart, interrupted work is marked explicitly. Saved tool IDs remain attached to their
 original target. Retrieve results does not submit another action. If a target also stopped before
@@ -179,7 +210,8 @@ Device names stay visible in chat, with disabled devices shown in gray. Defaults
 conversation persistence; `chatgpt/` owns credentials, refresh, and inference. The app keeps the
 browser callback listener and sends the login result to the service. Shared views and service
 messages live in `src/agent/protocol/`. Pairing and execution endpoints live in `src/agent/devices/`.
-The shared runtime-directory lookup lives in `src/agent/platform/`.
+`service_paths.rs` names the service's folder, socket and log. `workspace_files.rs` reads and
+writes the workspace folders.
 
 ## Deferred account work
 

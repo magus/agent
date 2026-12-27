@@ -174,7 +174,7 @@ fn dispatch(request: Request) -> io::Result<Value> {
         #[cfg(target_os = "ios")]
         let devices = DeviceService::load_client(directory.clone(), name)?;
         #[cfg(not(target_os = "ios"))]
-        crate::devices::start_admin(devices.clone(), &directory)?;
+        crate::devices::start_admin(devices.clone(), &directory.join("devices.sock"))?;
         let connection = ToolConnection::new(devices.clone());
         let chat = ChatClient::load(
             connection,

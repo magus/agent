@@ -1,12 +1,16 @@
 use crate::protocol::Target;
+use crate::service::default_workspace_name::default_workspace_name;
 use crate::service::screen_gallery::{
-    GALLERY_WORKSPACE_ID as WORKSPACE, device::Device, isolated_service,
+    GALLERY_WORKSPACE_ID as WORKSPACE,
+    device::Device,
+    isolated_service,
+    workspace_file::{save_workspace, saved_workspace},
 };
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-use std::{fs, io, path::Path, process::Output};
+use std::{io, path::Path, process::Output};
 
 pub(in super::super) fn start(
     directory: &Path,
@@ -143,18 +147,17 @@ fn seed_workspace(
     last_admin: bool,
 ) -> io::Result<()> {
     let mut workspace = json!({
-        "recovery_verifier":format!("{:x}", Sha256::digest("first-test-key")),
-        "name_by_device":{"studio":"Studio Mac","phone":"iPhone","test":"Test Mac","mini":"Mac mini"},
-        "access_by_device":{
-            "phone":{"admin":true,"tool":false},
-            "studio":{"admin":true,"tool":true},
-            "test":{"admin":false,"tool":false},
-            "mini":{"admin":false,"tool":true}
+        "name":default_workspace_name(WORKSPACE),
+        "secret_key_hash":format!("{:x}", Sha256::digest("first-test-key")),
+        "device_by_id":{
+            "phone":{"name":"iPhone","admin":true,"tool":false},
+            "studio":{"name":"Studio Mac","admin":true,"tool":true},
+            "test":{"name":"Test Mac","admin":false,"tool":false},
+            "mini":{"name":"Mac mini","admin":false,"tool":true}
         }
     });
     if last_admin {
-        workspace["access_by_device"] = json!({viewer:{"admin":true,"tool":false}});
-        workspace["name_by_device"] = json!({viewer:device_name});
+        workspace["device_by_id"] = json!({viewer:{"name":device_name,"admin":true,"tool":false}});
     }
 
     // Seed all four links so the actual URLs and QR codes are stable across runs.
@@ -165,16 +168,11 @@ fn seed_workspace(
         ("3e5446a3-34cd-4258-afca-60d391da9e89", true, false),
         ("85b16af2-71bf-4600-b191-7c7de92a4437", true, true),
     ] {
-        let access = json!({"admin":admin, "tool":tool});
-        invite_by_id.insert(id.into(), json!({"workspace_id":WORKSPACE,"access":access}));
+        invite_by_id.insert(id.into(), json!({"admin":admin, "tool":tool}));
     }
+    workspace["invite_by_id"] = invite_by_id.into();
 
-    let stored = json!({
-        "workspace_by_id":{WORKSPACE:workspace},
-        "invite_by_id":invite_by_id
-    });
-    let data = serde_json::to_vec(&stored)?;
-    fs::write(directory.join("workspaces.json"), data)
+    save_workspace(directory, WORKSPACE, workspace)
 }
 
 fn requester(name: &str) -> Target {
@@ -191,42 +189,37 @@ fn join() -> Value {
 }
 
 pub(in super::super) fn check_invite(directory: &Path, clipboard: Output) -> io::Result<()> {
-    let data = fs::read(directory.join("workspaces.json"))?;
-    let registry: Value = serde_json::from_slice(&data)?;
+    let workspace = saved_workspace(directory, WORKSPACE)?;
     let text = std::str::from_utf8(&clipboard.stdout).map_err(io::Error::other)?;
     let id = text
         .trim_end()
         .strip_prefix("agent://workspace/invite/")
         .unwrap_or_default();
-    let invite = &registry["invite_by_id"][id];
     let offered = json!({"admin":true,"tool":false});
-    if !clipboard.status.success()
-        || invite["workspace_id"] != WORKSPACE
-        || invite["access"] != offered
-    {
+    if !clipboard.status.success() || workspace["invite_by_id"][id] != offered {
         return Err(io::Error::other("Expected the copied Admin-only invite"));
     }
     Ok(())
 }
 
 pub(in super::super) fn check(directory: &Path, case: &str) -> io::Result<()> {
-    let data = fs::read(directory.join("workspaces.json"))?;
-    let registry: Value = serde_json::from_slice(&data)?;
-    let workspace = &registry["workspace_by_id"][WORKSPACE];
-    let access = &workspace["access_by_device"];
-    let none = json!({"admin":false,"tool":false});
+    let workspace = saved_workspace(directory, WORKSPACE)?;
+    let devices = &workspace["device_by_id"];
+    let test_device = |name: &str| json!({"name":name,"admin":false,"tool":false});
     let valid = match case {
         "devices" => {
-            workspace["name_by_device"]["test"] == "Office Mac"
-                && access["test"] == none
-                && access["studio"]["admin"] == true
-                && access["studio"]["tool"] == true
+            devices["test"] == test_device("Office Mac")
+                && devices["studio"]["admin"] == true
+                && devices["studio"]["tool"] == true
         }
-        "device_requests" => access["MacBook"]["tool"] == true && access["Office Mac"].is_null(),
-        "conflict" => workspace["name_by_device"]["test"] == "Design Mac" && access["test"] == none,
-        "last_admin" => access
-            .as_object()
-            .is_some_and(|map| map.len() == 1 && map.values().all(|grant| grant == &none)),
+        "device_requests" => devices["MacBook"]["tool"] == true && devices["Office Mac"].is_null(),
+        "conflict" => devices["test"] == test_device("Design Mac"),
+        "last_admin" => devices.as_object().is_some_and(|map| {
+            map.len() == 1
+                && map
+                    .values()
+                    .all(|device| device["admin"] == false && device["tool"] == false)
+        }),
         "devices_empty" => true,
         _ => unreachable!(),
     };

@@ -1,7 +1,7 @@
 use super::device_connection::validate_address;
 use super::device_service::DeviceService;
 use super::remote_request::{RemoteRequest, read_result};
-use crate::devices::device_store::{Peer, save_json};
+use crate::devices::device_store::Peer;
 use crate::devices::{discovery, tailscale, transport};
 use crate::protocol::Endpoint;
 use base64::Engine;
@@ -39,9 +39,10 @@ impl DeviceService {
     }
 
     #[cfg(not(target_os = "ios"))]
-    pub(crate) fn register_workspace_target(&self, device: Endpoint) -> io::Result<()> {
+    pub(crate) fn register_workspace_target(&self, device: Endpoint) -> io::Result<Endpoint> {
         let verified = self.verify_device(device)?;
-        self.save_target(verified)
+        self.save_target(verified.clone())?;
+        Ok(verified)
     }
 
     #[cfg(not(target_os = "ios"))]
@@ -66,7 +67,7 @@ impl DeviceService {
         Ok(())
     }
 
-    fn save_target(&self, device: Endpoint) -> io::Result<()> {
+    pub(crate) fn save_target(&self, device: Endpoint) -> io::Result<()> {
         let mut store = self.store.lock().unwrap();
         if let Some(peer) = store
             .peer_list
@@ -83,7 +84,7 @@ impl DeviceService {
                 target: true,
             });
         }
-        save_json(&self.store_path, &*store)
+        self.save_store(&store)
     }
 
     pub fn invite(&self) -> io::Result<Value> {
@@ -179,7 +180,7 @@ impl DeviceService {
             });
         }
         store.declined_id_list.retain(|declined| declined != id);
-        save_json(&self.store_path, &*store)?;
+        self.save_store(&store)?;
         self.pending_by_id.lock().unwrap().remove(id);
         Ok(json!({"approved": id}))
     }
@@ -201,7 +202,7 @@ impl DeviceService {
         {
             updated.declined_id_list.push(id.into());
         }
-        save_json(&self.store_path, &updated)?;
+        self.save_store(&updated)?;
         *store = updated;
         self.pending_by_id.lock().unwrap().remove(id);
         Ok(json!({"revoked_access": id}))
@@ -217,7 +218,7 @@ impl DeviceService {
         {
             peer.target = false;
         }
-        save_json(&self.store_path, &updated)?;
+        self.save_store(&updated)?;
         *store = updated;
         self.status_by_id.lock().unwrap().remove(id);
         Ok(json!({"removed_target": id}))
@@ -227,7 +228,7 @@ impl DeviceService {
         let mut store = self.store.lock().unwrap();
         let mut updated = store.clone();
         updated.declined_id_list.retain(|declined| declined != id);
-        save_json(&self.store_path, &updated)?;
+        self.save_store(&updated)?;
         *store = updated;
         Ok(json!({"status": "New requests allowed. Control still requires approval."}))
     }

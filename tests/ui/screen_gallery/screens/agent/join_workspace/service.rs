@@ -1,14 +1,12 @@
-use crate::service::screen_gallery::isolated_service;
+use crate::service::screen_gallery::{isolated_service, workspace_file::save_workspace};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{fs, io, path::Path};
 
 pub(in super::super) fn start(directory: &Path, endpoint: &Path) -> io::Result<()> {
     let home = directory.join("join");
     fs::create_dir(&home)?;
-    fs::write(
-        home.join("workspaces.json"),
-        include_bytes!("workspaces.json"),
-    )?;
+    let workspace = serde_json::from_slice(include_bytes!("workspace.json"))?;
+    save_workspace(&home, "00000000-0000-4000-8000-000000000010", workspace)?;
     let first_tool_preview = AtomicBool::new(true);
     let first_key_preview = AtomicBool::new(true);
     let first_request = AtomicBool::new(true);

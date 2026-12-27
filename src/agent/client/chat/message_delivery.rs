@@ -64,23 +64,6 @@ impl MessageDelivery {
         Ok(delivery)
     }
 
-    pub fn migrate_connection(&self, old: &str, connection: &str) -> io::Result<()> {
-        let mut pending = self.pending.lock().unwrap();
-        let Some(mut delivery) = pending.get(old).cloned() else {
-            return Ok(());
-        };
-        if pending.contains_key(connection) {
-            return Err(io::Error::other("Workspace already has a pending message"));
-        }
-        let mut next = pending.clone();
-        next.remove(old);
-        delivery.service_host = connection.into();
-        next.insert(connection.into(), delivery);
-        super::chat_client::save_json(&self.path, &next)?;
-        *pending = next;
-        Ok(())
-    }
-
     pub fn discard_for(&self, connection: &str) -> io::Result<()> {
         let mut pending = self.pending.lock().unwrap();
         if !pending.contains_key(connection) {

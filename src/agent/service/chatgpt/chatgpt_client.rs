@@ -1,3 +1,4 @@
+use super::saved_logins::login_name;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode, decode_header, jwk::JwkSet};
 use security_framework::passwords;
@@ -5,7 +6,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::io;
-use std::path::Path;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -19,40 +19,19 @@ pub(crate) struct ChatGptClient {
 }
 
 impl ChatGptClient {
-    pub(crate) fn new_central(runtime_dir: &Path) -> io::Result<Self> {
-        Self::with_storage(runtime_dir, "com.iamnoah.agent.service.chatgpt")
-    }
-
-    pub(crate) fn new_workspace(directory: &Path, id: &str) -> io::Result<Self> {
-        Self::with_storage(
-            directory,
-            &format!("com.iamnoah.agent.workspace.{id}.chatgpt"),
-        )
-    }
-
-    fn with_storage(runtime_dir: &Path, credential_service: &str) -> io::Result<Self> {
-        let host_path = runtime_dir.join("chatgpt-host-id");
-        let host_id = match std::fs::read_to_string(&host_path) {
-            Ok(value) => value,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                let value = format!("urn:uuid:{}", uuid::Uuid::new_v4());
-                std::fs::write(&host_path, &value)?;
-                value
-            }
-            Err(error) => return Err(error),
-        };
+    pub(crate) fn new(workspace_id: &str, host_id: String) -> Self {
         let http = ureq::Agent::config_builder()
             .timeout_global(Some(Duration::from_secs(90)))
             .max_redirects(0)
             .build()
             .into();
 
-        Ok(Self {
+        Self {
             http,
-            credential_service: credential_service.into(),
+            credential_service: login_name(workspace_id),
             host_id,
             session: Mutex::new(()),
-        })
+        }
     }
 
     pub(crate) fn account(&self) -> io::Result<Option<String>> {

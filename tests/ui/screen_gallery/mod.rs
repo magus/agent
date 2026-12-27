@@ -16,6 +16,8 @@ mod verify_captures;
 mod copied_key_verifier;
 #[path = "core/service/isolated_service.rs"]
 mod isolated_service;
+#[path = "core/service/workspace_file.rs"]
+mod workspace_file;
 #[path = "core/service/workspace_id.rs"]
 mod workspace_id;
 

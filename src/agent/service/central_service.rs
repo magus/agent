@@ -270,7 +270,7 @@ mod tests {
         drop(store);
 
         let store = Arc::new(ServiceStore::load(directory.clone()).unwrap());
-        let client = Arc::new(ChatGptClient::new_central(&directory).unwrap());
+        let client = Arc::new(ChatGptClient::new("test", "urn:uuid:test".into()));
         let devices = ToolConnection::new(crate::devices::device_with_kind("service", false));
         let service = CentralService::new(store.clone(), client, devices);
         let send = json!({"action":"send", "id":first, "message_id":receipt, "model":"model", "prompt":"Saved question"});

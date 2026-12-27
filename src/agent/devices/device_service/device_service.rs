@@ -19,54 +19,62 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 pub(crate) struct DeviceService {
-    pub execution_device: bool,
     pub(super) port: u16,
     pub(super) identity: Identity,
     pub(super) store: Mutex<DeviceStore>,
     #[cfg(not(target_os = "ios"))]
     pub(super) transfers: std::sync::RwLock<()>,
-    pub(super) store_path: PathBuf,
+    /// The workspace service has no file here. Each workspace saves its own devices.
+    pub(super) store_path: Option<PathBuf>,
     pub(super) invitation_by_secret: Mutex<HashMap<String, InvitationState>>,
     pub(super) pending_by_id: Mutex<HashMap<String, Endpoint>>,
     pub(super) listening: Mutex<Option<SocketAddr>>,
     pub(super) candidate_by_id: Mutex<HashMap<String, discovery::Candidate>>,
     pub(super) status_by_id: Mutex<HashMap<String, String>>,
     pub(super) connection_status: Mutex<String>,
-    pub(in crate::devices) tools: Arc<ToolStore>,
+    /// Only a Mac that runs tools keeps a record of their requests.
+    pub(in crate::devices) tools: Option<Arc<ToolStore>>,
     pub service_handler: Mutex<Option<Arc<ServiceHandler>>>,
 }
 
 impl DeviceService {
     #[cfg(not(target_os = "ios"))]
     pub fn load(runtime_dir: PathBuf) -> io::Result<Arc<Self>> {
-        Self::load_with(runtime_dir, Identity::load()?, 47321, true, None)
+        let identity = Identity::load()?;
+        let id = certificate_fingerprint(&identity.certificate);
+        let tools = ToolStore::load(runtime_dir.clone(), id)?;
+        Self::load_with(Some(runtime_dir), identity, 47321, Some(tools), None)
     }
 
     #[cfg(not(target_os = "ios"))]
-    pub fn load_central(runtime_dir: PathBuf) -> io::Result<Arc<Self>> {
-        Self::load_with(
-            runtime_dir,
-            Identity::load_named("com.iamnoah.agent.service")?,
-            47322,
-            false,
-            None,
-        )
+    pub fn load_central() -> io::Result<Arc<Self>> {
+        let identity = Identity::load_named("com.iamnoah.agent.service")?;
+        Self::load_with(None, identity, 47322, None, None)
     }
 
     #[cfg(target_os = "ios")]
     pub fn load_client(runtime_dir: PathBuf, name: String) -> io::Result<Arc<Self>> {
-        Self::load_with(runtime_dir, Identity::load()?, 47321, false, Some(name))
+        Self::load_with(
+            Some(runtime_dir),
+            Identity::load()?,
+            47321,
+            None,
+            Some(name),
+        )
     }
 
     fn load_with(
-        runtime_dir: PathBuf,
+        directory: Option<PathBuf>,
         identity: Identity,
         port: u16,
-        execution_device: bool,
+        tools: Option<Arc<ToolStore>>,
         client_name: Option<String>,
     ) -> io::Result<Arc<Self>> {
-        let store_path = runtime_dir.join("devices.json");
-        let mut store = DeviceStore::load(&store_path)?;
+        let store_path = directory.map(|directory| directory.join("devices.json"));
+        let mut store = match &store_path {
+            Some(path) => DeviceStore::load(path)?,
+            None => DeviceStore::default(),
+        };
         if !store.name_migrated {
             if !store.name.is_empty() {
                 store.name_override = Some(store.name.clone());
@@ -79,10 +87,7 @@ impl DeviceService {
                 None => system_name()?,
             };
         }
-        save_json(&store_path, &store)?;
-        let tools = ToolStore::load(runtime_dir, certificate_fingerprint(&identity.certificate))?;
         let service = Arc::new(Self {
-            execution_device,
             port,
             identity,
             store: Mutex::new(store),
@@ -98,10 +103,11 @@ impl DeviceService {
             tools,
             service_handler: Mutex::new(None),
         });
+        service.save_store(&service.store.lock().unwrap())?;
         #[cfg(not(target_os = "ios"))]
         if let Some(path) = crate::devices::local_service_file() {
             // A local session never participates in tailnet discovery. The client only dials out.
-            if !execution_device {
+            if !service.runs_tools() {
                 service.listen_at((std::net::Ipv4Addr::LOCALHOST, 0).into())?;
                 save_json(&path, &service.local_device()?)?;
             }
@@ -126,6 +132,23 @@ impl DeviceService {
         Ok(service)
     }
 
+    pub(crate) fn runs_tools(&self) -> bool {
+        self.tools.is_some()
+    }
+
+    pub(in crate::devices) fn tool_store(&self) -> io::Result<&Arc<ToolStore>> {
+        self.tools
+            .as_ref()
+            .ok_or_else(|| io::Error::other("This device does not run tools."))
+    }
+
+    pub(super) fn save_store(&self, store: &DeviceStore) -> io::Result<()> {
+        match &self.store_path {
+            Some(path) => save_json(path, store),
+            None => Ok(()),
+        }
+    }
+
     pub(crate) fn local_target(&self) -> Target {
         Target {
             id: certificate_fingerprint(&self.identity.certificate),
@@ -135,7 +158,7 @@ impl DeviceService {
 
     pub(crate) fn target_list(&self) -> Vec<Target> {
         let mut target_list = Vec::new();
-        if self.execution_device {
+        if self.runs_tools() {
             target_list.push(self.local_target());
         }
 
@@ -207,7 +230,7 @@ impl DeviceService {
             .ok_or_else(|| io::Error::other("Device is no longer registered"))?;
         peer.name_override = name.map(str::to_owned);
         let result = json!({"name":peer.display_name()});
-        save_json(&self.store_path, &updated)?;
+        self.save_store(&updated)?;
         *store = updated;
         Ok(result)
     }
@@ -235,7 +258,7 @@ impl DeviceService {
         updated.name = name.into();
         updated.name_override = Some(name.into());
         updated.name_migrated = true;
-        save_json(&self.store_path, &updated)?;
+        self.save_store(&updated)?;
         *store = updated;
         Ok(json!({"renamed": name}))
     }
@@ -248,7 +271,7 @@ impl DeviceService {
         updated.name = name.clone();
         updated.name_override = None;
         updated.name_migrated = true;
-        save_json(&self.store_path, &updated)?;
+        self.save_store(&updated)?;
         *store = updated;
         Ok(json!({"name": name}))
     }
@@ -266,7 +289,7 @@ impl DeviceService {
         store.name_migrated = true;
         store.name = name;
         store.address = Some(address);
-        save_json(&self.store_path, &*store)?;
+        self.save_store(&store)?;
         drop(store);
         Ok(self.snapshot())
     }
@@ -291,8 +314,8 @@ impl DeviceService {
     }
 
     pub(in crate::devices) fn device_tools(&self) -> DeviceTools {
-        if self.execution_device {
-            return DeviceTools::execution_device(self.tools.computer_status());
+        if let Some(tools) = &self.tools {
+            return DeviceTools::execution_device(tools.computer_status());
         }
 
         #[cfg(not(target_os = "ios"))]

@@ -1,18 +1,19 @@
 use super::central_service::CentralService;
-use super::chatgpt::ChatGptClient;
-use super::service_store::{ServiceStore, save_json};
+use super::chatgpt::{ChatGptClient, remove_login};
+use super::service_store::ServiceStore;
 use super::workspace_devices::DeviceChange;
-use super::workspace_registry::{DeviceAccess, Workspace, WorkspaceInvite, WorkspaceRegistry};
+use super::workspace_files::WorkspaceFiles;
+use super::workspace_registry::{
+    DeviceAccess, DeviceRequest, SavedEndpoint, Workspace, WorkspaceRegistry,
+};
 use crate::devices::{DeviceService, ToolConnection};
 use crate::protocol::Endpoint;
 use crate::protocol::Target;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap};
-use std::fs;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
 
 pub(super) struct WorkspaceService {
@@ -20,44 +21,62 @@ pub(super) struct WorkspaceService {
     last_contact: Mutex<HashMap<(String, String), u64>>,
     service_by_id: Mutex<HashMap<String, Arc<CentralService>>>,
     devices: Arc<DeviceService>,
-    directory: PathBuf,
+    files: WorkspaceFiles,
 }
 
 impl WorkspaceService {
-    pub fn load(directory: PathBuf, devices: Arc<DeviceService>) -> io::Result<Self> {
-        let path = directory.join("workspaces.json");
-        let mut registry = match fs::read(path) {
-            Ok(bytes) => serde_json::from_slice(&bytes)?,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                if directory.join("conversations.json").exists() {
-                    return Err(io::Error::other(
-                        "Migrate the existing conversations before starting the workspace service.",
-                    ));
+    pub fn load(directory: &Path, devices: Arc<DeviceService>) -> io::Result<Self> {
+        let files = WorkspaceFiles::new(directory);
+        let registry = files.load()?;
+        for workspace in registry.workspace_by_id.values() {
+            for device in workspace.device_by_id.values() {
+                if let Some(endpoint) = &device.endpoint {
+                    devices.save_target(endpoint.load(&device.name)?)?;
                 }
-                WorkspaceRegistry::default()
             }
-            Err(error) => return Err(error),
-        };
-        for (id, workspace) in &mut registry.workspace_by_id {
-            if workspace.name.trim().is_empty() {
-                workspace.name = super::default_workspace_name::default_workspace_name(id);
-            }
-        }
-        if let Some(id) = &registry.migrated_workspace_id
-            && let Some(workspace) = registry.workspace_by_id.get_mut(id)
-        {
-            workspace.load_migrated_names(&directory)?;
         }
         Ok(Self {
             registry: Arc::new(RwLock::new(registry)),
             last_contact: Mutex::default(),
             service_by_id: Mutex::default(),
-            directory,
+            files,
             devices,
         })
     }
 
+    /// Removes the ChatGPT logins of workspaces that no longer exist.
+    pub fn remove_leftover_logins(&self, saved_logins: Vec<String>) -> io::Result<()> {
+        for id in saved_logins {
+            // Hold the registry so a new workspace cannot sign in during the check.
+            let registry = self.registry.read().unwrap();
+            if !registry.workspace_by_id.contains_key(&id) {
+                remove_login(&id)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Someone can delete a workspace folder while the service runs. Treat that as deleting
+    /// the workspace instead of serving it from memory.
+    fn forget_deleted(&self) -> io::Result<()> {
+        let mut deleted = Vec::new();
+        for id in self.registry.read().unwrap().workspace_by_id.keys() {
+            if !self.files.exists(id)? {
+                deleted.push(id.clone());
+            }
+        }
+        for id in deleted {
+            self.registry.write().unwrap().workspace_by_id.remove(&id);
+            self.service_by_id.lock().unwrap().remove(&id);
+            if let Err(error) = remove_login(&id) {
+                eprintln!("Could not remove the ChatGPT login for workspace {id}: {error}");
+            }
+        }
+        Ok(())
+    }
+
     pub fn handle(&self, sender: Target, request: Value) -> io::Result<Value> {
+        self.forget_deleted()?;
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
@@ -67,7 +86,7 @@ impl WorkspaceService {
             let member = registry
                 .workspace_by_id
                 .get(workspace_id)
-                .is_some_and(|workspace| workspace.access_by_device.contains_key(&sender.id));
+                .is_some_and(|workspace| workspace.device_by_id.contains_key(&sender.id));
             if member {
                 self.last_contact
                     .lock()
@@ -85,51 +104,41 @@ impl WorkspaceService {
                     .filter(|(_, workspace)| workspace.is_admin(&sender.id))
                     .map(|(id, _)| id)
                     .collect();
-                let migrated_id = registry
-                    .migrated_workspace_id
-                    .as_ref()
-                    .filter(|id| ids.contains(id));
                 let mut memberships = Vec::new();
                 let mut contact = self.last_contact.lock().unwrap();
                 for (id, workspace) in &registry.workspace_by_id {
-                    let Some(access) = workspace.access_by_device.get(&sender.id) else {
+                    let Some(device) = workspace.device_by_id.get(&sender.id) else {
                         continue;
                     };
                     contact.insert((id.clone(), sender.id.clone()), now);
-                    let device_name = workspace
-                        .name_by_device
-                        .get(&sender.id)
-                        .unwrap_or(&sender.name);
                     memberships.push(json!({
                         "id": id,
                         "name": workspace.name,
-                        "admin": access.admin,
-                        "tool": access.tool,
-                        "device_name": device_name
+                        "admin": device.access.admin,
+                        "tool": device.access.tool,
+                        "device_name": device.name
                     }));
                 }
                 drop(contact);
 
                 let mut pending_requests = Vec::new();
-                for (id, link) in &registry.link_by_id {
-                    if link.requester.id != sender.id || link.decision.is_some() || !link.valid() {
-                        continue;
+                for (workspace_id, workspace) in &registry.workspace_by_id {
+                    for (id, request) in &workspace.device_request_by_id {
+                        if request.device.id != sender.id || !request.pending(now) {
+                            continue;
+                        }
+                        pending_requests.push(json!({
+                            "id": id,
+                            "workspace_id": workspace_id,
+                            "name": workspace.name,
+                            "expires_at": request.expires_at
+                        }));
                     }
-                    let Some(workspace) = registry.workspace_by_id.get(&link.workspace_id) else {
-                        continue;
-                    };
-                    pending_requests.push(json!({
-                        "id": id,
-                        "workspace_id": link.workspace_id,
-                        "name": workspace.name,
-                        "expires_at": link.expiry_timestamp()
-                    }));
                 }
 
                 Ok(json!({
                     "pending_requests": pending_requests,
                     "workspace_list": ids,
-                    "migrated_workspace_id": migrated_id,
                     "memberships": memberships
                 }))
             }
@@ -142,7 +151,7 @@ impl WorkspaceService {
                 self.update(|registry| {
                     if let Some(existing) = registry.workspace_by_id.get(&id) {
                         if existing.is_admin(&sender.id)
-                            && existing.recovery_verifier == recovery_verifier
+                            && existing.secret_key_hash == recovery_verifier
                         {
                             return Ok(());
                         }
@@ -155,11 +164,11 @@ impl WorkspaceService {
                     };
                     let mut workspace = Workspace {
                         name: super::default_workspace_name::default_workspace_name(&id),
-                        recovery_verifier,
+                        secret_key_hash: recovery_verifier,
+                        chatgpt_host_id: format!("urn:uuid:{}", uuid::Uuid::new_v4()),
                         ..Default::default()
                     };
                     workspace.grant_access(&sender, &first_admin);
-                    workspace.record_access("create", &sender.id, &sender.id);
                     registry.workspace_by_id.insert(id.clone(), workspace);
                     Ok(())
                 })?;
@@ -167,20 +176,18 @@ impl WorkspaceService {
             }
             WorkspaceRequest::LinkWithKey { secret_key, access } => {
                 access.validate()?;
-                let verifier = format!("{:x}", Sha256::digest(secret_key.as_bytes()));
                 let mut workspace_id = String::new();
                 self.update(|registry| {
                     let mut matches = registry
                         .workspace_by_id
                         .iter_mut()
-                        .filter(|(_, workspace)| workspace.recovery_verifier == verifier);
+                        .filter(|(_, workspace)| workspace.key_matches(&secret_key));
                     let (id, workspace) = matches.next().ok_or_else(denied)?;
                     if matches.next().is_some() {
                         return Err(denied());
                     }
                     workspace_id = id.clone();
                     workspace.grant_access(&sender, &access);
-                    workspace.record_access("key", &sender.id, &sender.id);
                     Ok(())
                 })?;
                 Ok(json!({"workspace_id":workspace_id}))
@@ -206,7 +213,7 @@ impl WorkspaceService {
                 self.update(|registry| {
                     registry.check_distinct_key(&workspace_id, &recovery_verifier)?;
                     let workspace = registry.admin_workspace_mut(&workspace_id, &sender.id)?;
-                    workspace.recovery_verifier = recovery_verifier;
+                    workspace.secret_key_hash = recovery_verifier;
                     Ok(())
                 })?;
                 Ok(json!({"replaced":true}))
@@ -215,28 +222,21 @@ impl WorkspaceService {
                 workspace_id,
                 access,
             } => self.update(|registry| {
-                registry.admin_workspace_mut(&workspace_id, &sender.id)?;
-                if let Some((id, _)) = registry.invite_by_id.iter().find(|(_, invite)| {
-                    invite.workspace_id == workspace_id && invite.access == access
-                }) {
+                let workspace = registry.admin_workspace_mut(&workspace_id, &sender.id)?;
+                let invites = &mut workspace.invite_by_id;
+                if let Some((id, _)) = invites.iter().find(|(_, offered)| **offered == access) {
                     return Ok(json!({"invite_id": id}));
                 }
 
                 let id = uuid::Uuid::new_v4().to_string();
-                registry.invite_by_id.insert(
-                    id.clone(),
-                    WorkspaceInvite {
-                        workspace_id,
-                        access,
-                    },
-                );
+                invites.insert(id.clone(), access);
                 Ok(json!({"invite_id": id}))
             }),
             WorkspaceRequest::PreviewInvite { invite_id } => {
                 let registry = self.registry.read().unwrap();
-                let preview = registry.invite_by_id.get(&invite_id).and_then(|invite| {
-                    let workspace = registry.workspace_by_id.get(&invite.workspace_id)?;
-                    Some(workspace.join_preview(&invite.access))
+                let preview = registry.workspace_by_id.values().find_map(|workspace| {
+                    let access = workspace.invite_by_id.get(&invite_id)?;
+                    Some(workspace.join_preview(access))
                 });
                 Ok(json!({"workspace": preview}))
             }
@@ -246,7 +246,7 @@ impl WorkspaceService {
                 let preview = registry
                     .workspace_by_id
                     .values()
-                    .find(|workspace| workspace.recovery_verifier == recovery_verifier)
+                    .find(|workspace| workspace.secret_key_hash == recovery_verifier)
                     .map(|workspace| {
                         workspace.join_preview(&DeviceAccess {
                             admin: true,
@@ -256,53 +256,53 @@ impl WorkspaceService {
                 Ok(json!({"workspace": preview}))
             }
             WorkspaceRequest::BeginLink { invite_id } => self.update(|registry| {
-                let invite = registry.invite_by_id.get(&invite_id).ok_or_else(denied)?;
-                let workspace_id = invite.workspace_id.clone();
-                let access = invite.access.clone();
-
-                let links = &mut registry.link_by_id;
-                links.retain(|_, link| link.valid());
-                let already_linked = registry
+                let waiting = registry
                     .workspace_by_id
-                    .get(&workspace_id)
-                    .and_then(|workspace| workspace.access_by_device.get(&sender.id))
-                    .is_some_and(|grant| {
-                        (!access.admin || grant.admin) && (!access.tool || grant.tool)
+                    .values()
+                    .flat_map(|workspace| workspace.device_request_by_id.values())
+                    .filter(|request| request.pending(now))
+                    .count();
+                let (workspace_id, workspace) = registry
+                    .workspace_by_id
+                    .iter_mut()
+                    .find(|(_, workspace)| workspace.invite_by_id.contains_key(&invite_id))
+                    .ok_or_else(denied)?;
+                let access = workspace.invite_by_id[&invite_id].clone();
+
+                let requests = &mut workspace.device_request_by_id;
+                requests.retain(|_, request| now < request.expires_at);
+                let already_linked = workspace
+                    .device_by_id
+                    .get(&sender.id)
+                    .is_some_and(|device| {
+                        (!access.admin || device.access.admin)
+                            && (!access.tool || device.access.tool)
                     });
                 if already_linked {
                     return Ok(json!({"status":"approved","workspace_id":workspace_id}));
                 }
-                if let Some((id, link)) = links.iter().find(|(_, link)| {
-                    link.workspace_id == workspace_id
-                        && link.requester.id == sender.id
-                        && link.access == access
-                        && link.decision.is_none()
+                if let Some((id, request)) = requests.iter().find(|(_, request)| {
+                    request.device.id == sender.id
+                        && request.access == access
+                        && request.pending(now)
                 }) {
-                    return Ok(json!({"request_id":id,"expires_at":link.expiry_timestamp()}));
+                    return Ok(json!({"request_id":id,"expires_at":request.expires_at}));
                 }
-                links.retain(|_, link| {
-                    link.workspace_id != workspace_id || link.requester.id != sender.id
-                });
-                if links
-                    .values()
-                    .filter(|link| link.decision.is_none())
-                    .count()
-                    >= 512
-                {
+                requests.retain(|_, request| request.device.id != sender.id);
+                if waiting >= 512 {
                     return Err(io::Error::other(
                         "Too many pending requests. Try again later.",
                     ));
                 }
                 let id = uuid::Uuid::new_v4().to_string();
-                let link = PendingLink {
-                    workspace_id,
-                    requester: sender,
+                let expires_at = now + 600;
+                let request = DeviceRequest {
+                    device: sender,
                     access,
-                    decision: None,
-                    created: std::time::SystemTime::now(),
+                    approved: None,
+                    expires_at,
                 };
-                let expires_at = link.expiry_timestamp();
-                links.insert(id.clone(), link);
+                requests.insert(id.clone(), request);
                 Ok(json!({"request_id":id,"expires_at":expires_at}))
             }),
             WorkspaceRequest::CancelLink {
@@ -310,15 +310,18 @@ impl WorkspaceService {
                 request_id,
             } => {
                 self.update(|registry| {
-                    let links = &mut registry.link_by_id;
-                    if let Some(link) = links.get(&request_id) {
-                        if link.workspace_id != workspace_id || link.requester.id != sender.id {
+                    let Some(workspace) = registry.workspace_by_id.get_mut(&workspace_id) else {
+                        return Ok(());
+                    };
+                    let requests = &mut workspace.device_request_by_id;
+                    if let Some(request) = requests.get(&request_id) {
+                        if request.device.id != sender.id {
                             return Err(denied());
                         }
-                        if link.decision == Some(true) {
+                        if request.approved == Some(true) {
                             return Err(io::Error::other("Access was already approved."));
                         }
-                        links.remove(&request_id);
+                        requests.remove(&request_id);
                     }
                     Ok(())
                 })?;
@@ -330,26 +333,17 @@ impl WorkspaceService {
                 approve,
             } => {
                 self.update(|registry| {
-                    let link = registry
-                        .link_by_id
-                        .get(&request_id)
-                        .cloned()
-                        .filter(|link| {
-                            link.workspace_id == workspace_id
-                                && link.valid()
-                                && link.decision.is_none()
-                        })
-                        .ok_or_else(|| io::Error::other("This request is no longer pending."))?;
                     let workspace = registry.admin_workspace_mut(&workspace_id, &sender.id)?;
+                    let request = workspace
+                        .device_request_by_id
+                        .get_mut(&request_id)
+                        .filter(|request| request.pending(now))
+                        .ok_or_else(|| io::Error::other("This request is no longer pending."))?;
+                    request.approved = Some(approve);
                     if approve {
-                        workspace.grant_access(&link.requester, &link.access);
+                        let request = request.clone();
+                        workspace.grant_access(&request.device, &request.access);
                     }
-                    workspace.record_access(
-                        if approve { "approve" } else { "deny" },
-                        &sender.id,
-                        &link.requester.id,
-                    );
-                    registry.link_by_id.get_mut(&request_id).unwrap().decision = Some(approve);
                     Ok(())
                 })?;
                 Ok(json!({}))
@@ -359,7 +353,7 @@ impl WorkspaceService {
                 change,
             } => self.update(|registry| {
                 let workspace = registry.admin_workspace_mut(&workspace_id, &sender.id)?;
-                workspace.update_device(&sender.id, change)
+                workspace.update_device(change)
             }),
             WorkspaceRequest::RemoveAccess {
                 workspace_id,
@@ -379,18 +373,16 @@ impl WorkspaceService {
                             return Err(denied());
                         }
                     }
-                    if let Some(grant) = workspace.access_by_device.get_mut(&device_id) {
-                        grant.admin &= !access.admin;
-                        grant.tool &= !access.tool;
-                        if !grant.admin && !grant.tool {
-                            workspace.access_by_device.remove(&device_id);
-                            workspace.name_by_device.remove(&device_id);
+                    if let Some(device) = workspace.device_by_id.get_mut(&device_id) {
+                        device.access.admin &= !access.admin;
+                        device.access.tool &= !access.tool;
+                        if device.access == DeviceAccess::default() {
+                            workspace.device_by_id.remove(&device_id);
                         }
                     }
-                    workspace.record_access("remove", &sender.id, &device_id);
-                    registry.link_by_id.retain(|_, link| {
-                        link.workspace_id != workspace_id || link.requester.id != device_id
-                    });
+                    workspace
+                        .device_request_by_id
+                        .retain(|_, request| request.device.id != device_id);
                     Ok(())
                 })?;
                 Ok(json!({"removed":true}))
@@ -399,16 +391,26 @@ impl WorkspaceService {
                 workspace_id,
                 device,
             } => {
-                let registry = self.registry.read().unwrap();
-                let granted = registry
-                    .workspace_by_id
-                    .get(&workspace_id)
-                    .and_then(|workspace| workspace.access_by_device.get(&sender.id))
-                    .is_some_and(|access| access.tool);
+                let granted = {
+                    let registry = self.registry.read().unwrap();
+                    registry.tool_name(&workspace_id, &sender.id).is_some()
+                };
                 if !granted || device.id() != sender.id {
                     return Err(denied());
                 }
-                self.devices.register_workspace_target(device)?;
+                let device = self.devices.register_workspace_target(device)?;
+                let endpoint = SavedEndpoint::new(&device);
+                self.update(|registry| {
+                    // A new address applies in every workspace that uses this device.
+                    for workspace in registry.workspace_by_id.values_mut() {
+                        if let Some(device) = workspace.device_by_id.get_mut(&sender.id)
+                            && device.access.tool
+                        {
+                            device.endpoint = Some(endpoint.clone());
+                        }
+                    }
+                    Ok(())
+                })?;
                 Ok(json!({"activated":true}))
             }
             WorkspaceRequest::LinkStatus { workspace_id } => {
@@ -416,7 +418,8 @@ impl WorkspaceService {
                 let access = registry
                     .workspace_by_id
                     .get(&workspace_id)
-                    .and_then(|workspace| workspace.access_by_device.get(&sender.id));
+                    .and_then(|workspace| workspace.device_by_id.get(&sender.id))
+                    .map(|device| &device.access);
                 Ok(json!({"access":access}))
             }
             WorkspaceRequest::Access { workspace_id } => {
@@ -428,7 +431,7 @@ impl WorkspaceService {
                     .ok_or_else(denied)?;
                 let contact = self.last_contact.lock().unwrap();
                 let last_contact_by_device: BTreeMap<_, _> = workspace
-                    .access_by_device
+                    .device_by_id
                     .keys()
                     .filter_map(|id| {
                         let at = contact.get(&(workspace_id.clone(), id.clone()))?;
@@ -436,12 +439,18 @@ impl WorkspaceService {
                     })
                     .collect();
                 drop(contact);
+                let mut access_by_device = BTreeMap::new();
+                let mut name_by_device = BTreeMap::new();
+                for (id, device) in &workspace.device_by_id {
+                    access_by_device.insert(id, &device.access);
+                    name_by_device.insert(id, &device.name);
+                }
                 Ok(json!({
                     "viewer_id":sender.id,
                     "workspace_name":workspace.name,
-                    "request_by_id":registry.pending_requests(&workspace_id),
-                    "access_by_device":workspace.access_by_device,
-                    "name_by_device":workspace.name_by_device,
+                    "request_by_id":workspace.pending_requests(now),
+                    "access_by_device":access_by_device,
+                    "name_by_device":name_by_device,
                     "last_contact_by_device":last_contact_by_device
                 }))
             }
@@ -458,29 +467,18 @@ impl WorkspaceService {
     fn for_admin(&self, id: &str, device: &str) -> io::Result<Arc<CentralService>> {
         let id = canonical_id(id)?;
         let registry = self.registry.read().unwrap();
-        if !registry
+        let workspace = registry
             .workspace_by_id
             .get(&id)
-            .is_some_and(|workspace| workspace.is_admin(device))
-        {
-            return Err(denied());
-        }
+            .filter(|workspace| workspace.is_admin(device))
+            .ok_or_else(denied)?;
         let mut services = self.service_by_id.lock().unwrap();
         if let Some(service) = services.get(&id) {
             return Ok(service.clone());
         }
-        let migrated = registry.migrated_workspace_id.as_ref() == Some(&id);
-        let directory = if migrated {
-            self.directory.clone()
-        } else {
-            self.directory.join("workspaces").join(&id)
-        };
+        let directory = self.files.folder(&id);
         let store = ServiceStore::load(directory.clone())?;
-        let client = if migrated {
-            ChatGptClient::new_central(&directory)?
-        } else {
-            ChatGptClient::new_workspace(&directory, &id)?
-        };
+        let client = ChatGptClient::new(&id, workspace.chatgpt_host_id.clone());
         let devices = self.tools_for(&id, directory.join("transfers"));
         let service = Arc::new(CentralService::new(
             Arc::new(store),
@@ -492,22 +490,23 @@ impl WorkspaceService {
     }
 
     fn tools_for(&self, id: &str, directory: PathBuf) -> Arc<ToolConnection> {
+        let registry = self.registry.clone();
+        let workspace_id = id.to_owned();
+        let device_name = move |target: &str| {
+            let registry = registry.read().unwrap();
+            registry.tool_name(&workspace_id, target).map(str::to_owned)
+        };
         let grants = self.registry.clone();
         let workspace_id = id.to_owned();
         let dispatch = move |target: &str, send: &mut dyn FnMut() -> io::Result<()>| {
             let registry = grants.read().unwrap();
-            let allowed = registry
-                .workspace_by_id
-                .get(&workspace_id)
-                .and_then(|workspace| workspace.access_by_device.get(target))
-                .is_some_and(|access| access.tool);
-            if !allowed {
+            if registry.tool_name(&workspace_id, target).is_none() {
                 return Err(denied());
             }
             // Revocation waits only for an admitted dispatch to finish writing its request.
             send()
         };
-        ToolConnection::for_workspace(self.devices.clone(), directory, dispatch)
+        ToolConnection::for_workspace(self.devices.clone(), directory, device_name, dispatch)
     }
 
     fn update<T>(
@@ -517,38 +516,15 @@ impl WorkspaceService {
         let mut current = self.registry.write().unwrap();
         let mut next = current.clone();
         let result = change(&mut next)?;
-        if next == *current {
-            return Ok(result);
+        for (id, workspace) in next.workspace_by_id {
+            match current.workspace_by_id.get(&id) {
+                Some(saved) if *saved == workspace => continue,
+                Some(_) => self.files.save(&id, &workspace)?,
+                None => self.files.create(&id, &workspace)?,
+            }
+            current.workspace_by_id.insert(id, workspace);
         }
-        save_json(&self.directory.join("workspaces.json"), &next)?;
-        *current = next;
         Ok(result)
-    }
-}
-
-#[derive(Clone, PartialEq, Deserialize, serde::Serialize)]
-pub(super) struct PendingLink {
-    workspace_id: String,
-    requester: Target,
-    access: DeviceAccess,
-    decision: Option<bool>,
-    created: std::time::SystemTime,
-}
-
-impl PendingLink {
-    fn expires_at(&self) -> std::time::SystemTime {
-        self.created + std::time::Duration::from_secs(600)
-    }
-
-    fn expiry_timestamp(&self) -> f64 {
-        self.expires_at()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs_f64()
-    }
-
-    fn valid(&self) -> bool {
-        self.decision.is_some() || std::time::SystemTime::now() < self.expires_at()
     }
 }
 
@@ -563,27 +539,18 @@ impl DeviceAccess {
 }
 
 impl WorkspaceRegistry {
-    fn pending_requests(&self, workspace_id: &str) -> BTreeMap<&str, Value> {
-        let mut requests = BTreeMap::new();
-        for (id, link) in &self.link_by_id {
-            if link.workspace_id != workspace_id || link.decision.is_some() || !link.valid() {
-                continue;
-            }
-            let request = json!({
-                "device":link.requester,
-                "access":link.access,
-                "expires_at":link.expiry_timestamp()
-            });
-            requests.insert(id.as_str(), request);
-        }
-        requests
+    /// The name of a device whose tools this workspace can use.
+    fn tool_name(&self, workspace_id: &str, device_id: &str) -> Option<&str> {
+        let workspace = self.workspace_by_id.get(workspace_id)?;
+        let device = workspace.device_by_id.get(device_id)?;
+        device.access.tool.then_some(device.name.as_str())
     }
 
-    fn check_distinct_key(&self, id: &str, verifier: &str) -> io::Result<()> {
+    fn check_distinct_key(&self, id: &str, key_hash: &str) -> io::Result<()> {
         if self
             .workspace_by_id
             .iter()
-            .any(|(other, workspace)| other != id && workspace.recovery_verifier == verifier)
+            .any(|(other, workspace)| other != id && workspace.secret_key_hash == key_hash)
         {
             return Err(denied());
         }
@@ -601,6 +568,22 @@ impl WorkspaceRegistry {
 impl Workspace {
     fn join_preview(&self, access: &DeviceAccess) -> Value {
         json!({"name": self.name, "admin": access.admin, "tool": access.tool})
+    }
+
+    fn pending_requests(&self, now: u64) -> BTreeMap<&str, Value> {
+        let mut requests = BTreeMap::new();
+        for (id, request) in &self.device_request_by_id {
+            if !request.pending(now) {
+                continue;
+            }
+            let listed = json!({
+                "device":request.device,
+                "access":request.access,
+                "expires_at":request.expires_at
+            });
+            requests.insert(id.as_str(), listed);
+        }
+        requests
     }
 }
 
@@ -701,50 +684,15 @@ enum WorkspaceRequest {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn unnamed_workspaces_keep_their_generated_names_after_restart() {
-        let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
-        fs::create_dir(&directory).unwrap();
-        let devices = crate::devices::device_with_kind("name test", false);
-        let load = || WorkspaceService::load(directory.clone(), devices.clone()).unwrap();
-        let workspace = uuid::Uuid::new_v4().to_string();
-        let admin = Target {
-            id: "owner".into(),
-            name: "Test Mac".into(),
-        };
-        let create = json!({"workspace_action":"create","workspace_id":workspace,"recovery_verifier":"a".repeat(64)});
-        load().handle(admin, create).unwrap();
-
-        let path = directory.join("workspaces.json");
-        let mut stored: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-        let record = stored["workspace_by_id"][&workspace]
-            .as_object_mut()
-            .unwrap();
-        let name = record.remove("name").unwrap();
-        assert_eq!(name.as_str().unwrap().split_whitespace().count(), 2);
-        fs::write(&path, serde_json::to_vec(&stored).unwrap()).unwrap();
-
-        let loaded_name = || {
-            let service = load();
-            let registry = service.registry.read().unwrap();
-            registry.workspace_by_id[&workspace].name.clone()
-        };
-        assert_eq!(loaded_name(), name.as_str().unwrap());
-
-        stored["workspace_by_id"][&workspace]["name"] = json!("Studio");
-        fs::write(&path, serde_json::to_vec(&stored).unwrap()).unwrap();
-        assert_eq!(loaded_name(), "Studio");
-
-        fs::remove_dir_all(directory).unwrap();
-    }
+    use sha2::{Digest, Sha256};
+    use std::fs;
 
     #[test]
     fn workspace_membership_protects_saved_conversations_after_restart() {
         let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
         fs::create_dir(&directory).unwrap();
         let devices = crate::devices::device_with_kind("workspace-test", false);
-        let service = WorkspaceService::load(directory.clone(), devices.clone()).unwrap();
+        let service = WorkspaceService::load(&directory, devices.clone()).unwrap();
         let alice = Target {
             id: "first-device".into(),
             name: "Mac".into(),
@@ -788,7 +736,7 @@ mod tests {
             .unwrap();
         drop(service);
 
-        let service = WorkspaceService::load(directory.clone(), devices).unwrap();
+        let service = WorkspaceService::load(&directory, devices).unwrap();
         let list = json!({"action":"list"});
         assert!(
             service
@@ -829,6 +777,8 @@ mod tests {
 #[cfg(test)]
 mod link_tests {
     use super::*;
+    use sha2::{Digest, Sha256};
+    use std::fs;
 
     fn begin_invite(
         service: &WorkspaceService,
@@ -847,7 +797,7 @@ mod link_tests {
         let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
         fs::create_dir(&directory).unwrap();
         let devices = crate::devices::device_with_kind("settings service", false);
-        let load = || WorkspaceService::load(directory.clone(), devices.clone()).unwrap();
+        let load = || WorkspaceService::load(&directory, devices.clone()).unwrap();
         let service = load();
         let admin = Target {
             id: "owner".into(),
@@ -904,7 +854,7 @@ mod link_tests {
         let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
         fs::create_dir(&directory).unwrap();
         let devices = crate::devices::device_with_kind("preview service", false);
-        let service = WorkspaceService::load(directory.clone(), devices).unwrap();
+        let service = WorkspaceService::load(&directory, devices).unwrap();
         let admin = Target {
             id: "owner".into(),
             name: "Studio Mac".into(),
@@ -925,15 +875,15 @@ mod link_tests {
         assert!(service.handle(guest.clone(), mint).is_err());
         let begin = begin_invite(&service, &admin, &workspace, access.clone());
 
-        let registry_file = directory.join("workspaces.json");
-        let original = fs::read(&registry_file).unwrap();
+        let workspace_file = service.files.folder(&workspace).join("workspace.json");
+        let original = fs::read(&workspace_file).unwrap();
         let preview = json!({"workspace_action":"preview_recovery","recovery_verifier":verifier});
         let reply = service.handle(guest.clone(), preview).unwrap();
         assert_eq!(reply["workspace"]["admin"], true);
         assert_eq!(reply["workspace"]["tool"], false);
         let unknown = json!({"workspace_action":"preview_invite","invite_id":workspace});
         assert!(service.handle(guest.clone(), unknown).unwrap()["workspace"].is_null());
-        assert_eq!(fs::read(&registry_file).unwrap(), original);
+        assert_eq!(fs::read(&workspace_file).unwrap(), original);
 
         let pending = service.handle(guest.clone(), begin.clone()).unwrap();
         let memberships = json!({"workspace_action":"memberships"});
@@ -968,7 +918,12 @@ mod link_tests {
         {
             let mut registry = service.registry.write().unwrap();
             let id = pending["request_id"].as_str().unwrap();
-            registry.link_by_id.get_mut(id).unwrap().created = std::time::UNIX_EPOCH;
+            let workspace = registry.workspace_by_id.get_mut(&workspace).unwrap();
+            workspace
+                .device_request_by_id
+                .get_mut(id)
+                .unwrap()
+                .expires_at = 0;
         }
         let expired = service.handle(guest.clone(), memberships.clone()).unwrap();
         assert_eq!(expired["pending_requests"], json!([]));
@@ -996,7 +951,7 @@ mod link_tests {
         let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
         fs::create_dir(&directory).unwrap();
         let devices = crate::devices::device_with_kind("workspace-test", false);
-        let service = WorkspaceService::load(directory.clone(), devices).unwrap();
+        let service = WorkspaceService::load(&directory, devices).unwrap();
         let device = |name: &str| Target {
             id: name.into(),
             name: name.into(),
@@ -1037,7 +992,7 @@ mod link_tests {
         let pending = service.handle(guest.clone(), begin.clone()).unwrap();
         let devices = service.devices.clone();
         drop(service);
-        let service = WorkspaceService::load(directory.clone(), devices.clone()).unwrap();
+        let service = WorkspaceService::load(&directory, devices.clone()).unwrap();
         assert_eq!(
             service.handle(guest.clone(), begin.clone()).unwrap(),
             pending
@@ -1056,7 +1011,7 @@ mod link_tests {
         });
         assert_ne!(approved, denied);
         drop(service);
-        let service = WorkspaceService::load(directory.clone(), devices).unwrap();
+        let service = WorkspaceService::load(&directory, devices).unwrap();
         let memberships = json!({"workspace_action":"memberships"});
         let result = service.handle(guest.clone(), memberships).unwrap();
         assert_eq!(result["memberships"] != json!([]), approved);
@@ -1094,7 +1049,7 @@ mod link_tests {
         let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
         fs::create_dir(&directory).unwrap();
         let devices = crate::devices::device_with_kind("workspace-test", false);
-        let service = WorkspaceService::load(directory, devices).unwrap();
+        let service = WorkspaceService::load(&directory, devices).unwrap();
         let device = |id: &str| Target {
             id: id.into(),
             name: id.into(),
@@ -1142,6 +1097,10 @@ mod link_tests {
         assert!(service.handle(replacement, status).unwrap()["access"].is_null());
     }
 }
+
+#[cfg(test)]
+#[path = "workspace_files_test.rs"]
+mod workspace_files_test;
 
 #[cfg(test)]
 #[path = "workspace_isolation_tests.rs"]

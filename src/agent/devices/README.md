@@ -100,5 +100,6 @@ Use `cancel` instead of `status` to request cancellation.
 - Each device accepts at most 16 running requests. This is a resource limit, not desktop scheduling.
 - Revocation prevents new requests, including result retrieval. It does not undo or stop work already
   accepted. Cancel that work before revoking if needed.
-- Requests and results are private files under `~/Library/Application Support/Agent/requests/`.
+- Requests and results are private files under `~/Library/Application Support/Agent/requests/`
+  on the Mac that runs the tools. iPhones and the workspace service keep none.
   They can contain command output and screenshots. Automatic retention cleanup is not implemented.

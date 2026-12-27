@@ -2,6 +2,7 @@ use super::device_store::save_json;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::HashMap;
+#[cfg(not(target_os = "ios"))]
 use std::fs;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
@@ -25,6 +26,7 @@ pub(super) struct ToolStore {
 }
 
 impl ToolStore {
+    #[cfg(not(target_os = "ios"))]
     pub fn load(runtime_dir: PathBuf, device_id: String) -> io::Result<Arc<Self>> {
         let directory = runtime_dir.join("requests");
         fs::create_dir_all(&directory)?;

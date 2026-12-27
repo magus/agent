@@ -8,8 +8,10 @@ mod device_request;
 mod install;
 mod run;
 mod search_sources;
+mod service_paths;
 mod service_store;
 mod workspace_devices;
+mod workspace_files;
 mod workspace_registry;
 mod workspace_service;
 

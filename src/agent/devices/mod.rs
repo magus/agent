@@ -21,7 +21,6 @@ mod wait_for_job;
 
 pub(crate) use configured_service::configured_service;
 pub(crate) use device_service::{DeviceService, workspace_service_request};
-pub(crate) use device_store::DeviceStore;
 #[cfg(not(target_os = "ios"))]
 pub(crate) use file_transfer::CopyRequest;
 #[cfg(not(target_os = "ios"))]

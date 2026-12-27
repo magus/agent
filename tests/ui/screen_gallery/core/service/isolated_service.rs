@@ -23,8 +23,8 @@ pub(super) fn serve(
     + Sync
     + 'static,
 ) -> io::Result<()> {
-    let device = DeviceService::test_service_in(directory.join("device"), "Test service");
-    let service = WorkspaceService::load(directory.to_owned(), device.clone())?;
+    let device = DeviceService::test_service("Test service");
+    let service = WorkspaceService::load(directory, device.clone())?;
     *device.service_handler.lock().unwrap() = Some(Arc::new(move |sender, request| {
         handle(&service, sender, request)
     }));

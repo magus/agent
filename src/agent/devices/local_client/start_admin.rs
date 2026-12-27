@@ -9,8 +9,8 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::{fs, io};
 
-pub(crate) fn start_admin(service: Arc<DeviceService>, runtime_dir: &Path) -> io::Result<()> {
-    let path = super::admin_socket_path::admin_socket_path(runtime_dir)?;
+pub(crate) fn start_admin(service: Arc<DeviceService>, socket: &Path) -> io::Result<()> {
+    let path = super::admin_socket_path::admin_socket_path(socket)?;
     if let Ok(metadata) = fs::symlink_metadata(&path) {
         if UnixStream::connect(&path).is_ok() {
             return Err(io::Error::other("Agent device service is already running"));

@@ -435,20 +435,6 @@ impl ChatClient {
         if self.pending_departures()?.contains(&selection.host) {
             return self.forget_workspace(&selection.host);
         }
-        if !selection.host.contains('/') {
-            let host = self.migrated_connection(&selection.host)?;
-            let mut current = self.selection.lock().unwrap();
-            if current.host == selection.host {
-                self.delivery.migrate_connection(&selection.host, &host)?;
-                let next = Selection {
-                    host,
-                    conversation: current.conversation.clone(),
-                };
-                self.save_selection(&next)?;
-                *current = next;
-            }
-            return Ok(());
-        }
         self.migrate_pending_create(&selection.host)?;
         let listed = match self.request_at(&selection.host, json!({"action":"list"})) {
             Ok(listed) => listed,
@@ -548,14 +534,7 @@ impl ChatClient {
     }
 
     pub(crate) fn request_at(&self, host: &str, request: Value) -> io::Result<Value> {
-        let migrated;
-        let connection = if host.contains('/') {
-            host
-        } else {
-            migrated = self.migrated_connection(host)?;
-            &migrated
-        };
-        let (service, workspace) = connection
+        let (service, workspace) = host
             .split_once('/')
             .ok_or_else(|| io::Error::other("Choose a workspace"))?;
         validate_connection(service, workspace)?;
@@ -565,15 +544,6 @@ impl ChatClient {
                 "workspace_action":"request","workspace_id":workspace,"request":request
             }),
         )
-    }
-
-    fn migrated_connection(&self, host: &str) -> io::Result<String> {
-        let membership = self.service_request(host, json!({"workspace_action":"memberships"}))?;
-        let id = membership["migrated_workspace_id"]
-            .as_str()
-            .ok_or_else(|| io::Error::other("Link this device to a workspace."))?;
-        validate_connection(host, id)?;
-        Ok(format!("{host}/{id}"))
     }
 
     pub(crate) fn request(&self, request: Value) -> io::Result<Value> {
@@ -694,12 +664,7 @@ impl ChatClient {
             .as_str()
             .ok_or_else(|| io::Error::other("Missing service for pending conversation"))?;
         if host != connection {
-            if host.contains('/') || connection.split_once('/').map(|pair| pair.0) != Some(host) {
-                return Ok(());
-            }
-            if self.migrated_connection(host)? != connection {
-                return Ok(());
-            }
+            return Ok(());
         }
         let (service, workspace) = connection
             .split_once('/')
