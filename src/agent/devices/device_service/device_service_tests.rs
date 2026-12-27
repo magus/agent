@@ -682,3 +682,17 @@ fn fresh_workspace_client_proves_identity_without_device_control() {
     assert!(target.store.lock().unwrap().peer_list.is_empty());
     assert!(client.store.lock().unwrap().peer_list.is_empty());
 }
+
+#[test]
+fn idle_connections_do_not_block_new_ones() {
+    let host = device_with_kind("workspace host", false);
+    *host.service_handler.lock().unwrap() = Some(Arc::new(|_, _| Ok(json!({}))));
+    let endpoint = host.local_device().unwrap();
+
+    let connect = |_| std::net::TcpStream::connect(endpoint.address).unwrap();
+    let idle_connections: Vec<_> = (0..32).map(connect).collect();
+
+    let reply = device("client").configured_workspace_call(&endpoint, json!({}));
+    assert_eq!(reply.unwrap(), json!({}));
+    drop(idle_connections);
+}

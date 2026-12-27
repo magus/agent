@@ -7,7 +7,6 @@ use serde_json::{Value, json};
 use std::io::{self, Read};
 use std::net::{SocketAddr, TcpListener};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 impl DeviceService {
@@ -66,21 +65,13 @@ impl DeviceService {
 
     pub(super) fn accept_connections(self: &Arc<Self>, listener: TcpListener) -> io::Result<()> {
         let service = self.clone();
-        let active_count = Arc::new(AtomicUsize::new(0));
         std::thread::Builder::new()
             .name("device-listener".into())
             .spawn(move || {
                 for socket in listener.incoming().flatten() {
-                    if active_count.fetch_add(1, Ordering::Relaxed) >= 8 {
-                        active_count.fetch_sub(1, Ordering::Relaxed);
-                        continue;
-                    }
                     let service = service.clone();
-                    let active_count = active_count.clone();
-                    std::thread::spawn(move || {
-                        let _ = service.serve(socket);
-                        active_count.fetch_sub(1, Ordering::Relaxed);
-                    });
+                    // If a thread cannot start, drop this connection and keep listening.
+                    let _ = std::thread::Builder::new().spawn(move || service.serve(socket));
                 }
             })?;
         Ok(())
