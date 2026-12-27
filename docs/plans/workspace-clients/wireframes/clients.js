@@ -90,24 +90,43 @@ function client_details() {
   const entry = state.entries[state.client];
   const devices = client_devices(entry).sort(compare_devices);
   const scope = allowed_device_list(devices);
-  const client_id = '<div class="client-fact"><span>Client ID</span><code>' + esc(entry.caller) + '</code></div>';
+  const app = '<div class="client-fact"><span>App</span>' + esc(entry.app) + '</div>';
   let content;
   if (state.pairing === "pending") {
     const match = '<strong class="pairing-code">' + entry.code + '</strong>' +
-      '<span>Compare with the code in your terminal.</span>';
+      '<span>Compare with the code in your browser.</span>';
     const decide = '<div class="pairing-decisions">' + btn("Approve", () => decide_pairing(true), true) +
       btn("Deny", () => decide_pairing(false)) + '</div>';
     const countdown = '<time class="request-expiry"></time>';
-    content = '<div class="pairing-check">' + match + decide + countdown + '</div>' + client_id + scope;
+    content = '<div class="pairing-check">' + match + decide + countdown + '</div>' + app + scope;
   } else if (state.pairing === "paired") {
-    content = client_id + scope;
+    content = app + scope;
   } else {
-    content = '<div class="pairing-command"><p>Run this command in your terminal to pair this client.</p>' + copy_field({
-        value: "agent client --id " + entry.id + " pair", label: "Pairing command",
-        copy_label: "Copy command", copied_label: "Command copied",
-      }) + '</div>' + scope;
+    content = '<div class="pairing-command">' + sign_in_steps(entry) + '</div>' + scope;
   }
   return '<div class="client-details">' + content + '</div>';
+}
+
+function sign_in_steps(entry) {
+  const address = "https://agent.example/mcp/" + entry.id;
+  const commands_by_app = {
+    Codex: ["codex mcp add agent --url " + address, "codex mcp login agent"],
+    Claude: ["claude mcp add --transport http agent " + address, "claude mcp login agent"],
+  };
+  const choices = Object.keys(commands_by_app).map(app => {
+    const choose = () => {
+      entry.app = app;
+      render();
+      view.querySelector(".app-choice [aria-pressed=true]").focus();
+    };
+    const action = actions.push(choose) - 1;
+    return '<button type="button" data-action="' + action + '" aria-pressed="' + (app === entry.app) + '">' + app + '</button>';
+  });
+  return '<div class="app-choice platform-switch" role="group" aria-label="App">' + choices.join("") + '</div>' +
+    '<p>Run these in your terminal, in order.</p>' + copy_field({
+      value: commands_by_app[entry.app].join("\n"), label: entry.app + " commands",
+      copy_label: "Copy commands", copied_label: "Commands copied",
+    });
 }
 
 function delete_client() {
@@ -147,9 +166,9 @@ function preview_client_list() {
   const build = state.entries.Build;
   build.last_used = Date.now() - 2 * 60_000;
   state.entries.Deploy = {...build, id: "f87cecd5-5dc4-453b-8caa-79a9ff61f5cc",
-    pairing: "pending", code: "0916", caller: "391a6a5e", last_used: 0, expires_at: Date.now() + 7 * 60_000};
+    pairing: "pending", code: "0916", app: "Claude", last_used: 0, expires_at: Date.now() + 7 * 60_000};
   state.entries.Docs = {...build, id: "ab28bc24-a5af-4f17-851a-b8b9407fd9fe", pairing: "", last_used: 0};
-  state.entries.Tests = {...build, id: "09889952-cb9b-4276-bd46-9ddbea5e57ad", caller: "c006ae43", last_used: Date.now() - 3_600_000};
+  state.entries.Tests = {...build, id: "09889952-cb9b-4276-bd46-9ddbea5e57ad", app: "Codex", last_used: Date.now() - 3_600_000};
 }
 
 function expire_client_requests() {

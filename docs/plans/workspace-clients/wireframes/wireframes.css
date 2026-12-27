@@ -693,6 +693,9 @@ button.access-badge:active { transform: scale(.98); }
   margin-bottom: 22px;
 }
 .pairing-command p { margin: 0; }
+.app-choice { justify-self: start; margin-bottom: 8px; }
+.app-choice button { width: auto; white-space: nowrap; }
+.pairing-command .copy-field code { white-space: pre; line-height: 1.8; }
 .client-details { grid-template-columns: minmax(0, 1fr); }
 .pairing-check { padding-top: 4px; }
 .pairing-check .request-expiry { grid-column: auto; }

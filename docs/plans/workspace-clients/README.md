@@ -1,16 +1,72 @@
 # Workspace clients
 
-An Admin pairs clients directly with a workspace and chooses which devices each client can use.
-A standalone CLI can call those devices without the Agent app, a model account, or a conversation.
+An Admin creates a client for a workspace and chooses which devices it can use. An app that supports
+MCP, such as Claude Code or Codex, signs in as that client and works with those devices. It needs no
+Agent app, model account in Agent, or conversation.
 
 [Open the clickable wireframes](wireframes/index.html)
 
 ## First milestone
 
-On Mac or iPhone, an Admin can open a workspace, choose the devices a client can use, and approve
-its pairing request. The milestone is complete when the paired CLI can call an allowed device and
-loses access when the Admin deletes the client. Defer model sign-in and conversation UI. Reuse
-working services and preserve user data while replacing the app UI.
+On Mac or iPhone, an Admin can open a workspace, create a client, choose its devices, and approve
+its sign-in. The milestone is complete when Claude Code and Codex can each use an allowed device
+from a fresh setup without Tailscale, and lose access when the Admin deletes the client. Defer model
+sign-in and conversation UI. Reuse working services and preserve user data while replacing the app UI.
+
+## Build order
+
+Screens 01–09 are built. These steps come next, in order.
+
+| Step                              | Status | Done when                                                                                                                 |
+| --------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------- |
+| 1. Prove the connection           | TODO   | Claude Code runs a command on the MacBook through the mini, and the service never connects to the MacBook.                |
+| 2. Move to a public server        | TODO   | Everything works with Tailscale off on every device.                                                                      |
+| 3. Add sign-in, screens 10 and 11 | TODO   | A fresh Mac, iPhone and Claude setup works from start to finish, and a second Claude is turned away from the same client. |
+
+**1. Prove the connection.** Keep the service on the Mac mini. Each Mac with Tool access opens a
+WebSocket to it. Give Claude Code and Codex an MCP address and a temporary test token limited to one
+Mac. Serve that address from the mini with Tailscale HTTPS, which is already on. Remove the test
+token in step 3.
+
+**2. Move to a public server.** Run the service on a small Linux server with its own web address and
+certificate. App screens switch to HTTPS, and each device proves the key it already has. Move the
+service’s secrets out of the Mac Keychain. Replace the thread per connection and raise the
+open-file limit, so idle Macs stay cheap. Limit how fast one source can create workspaces or open
+connections. Creating a workspace still needs no account.
+
+**3. Add sign-in and finish screens 10 and 11.** Build [client sign-in](#sign-in-a-client), then the
+form and details screens on top of it.
+
+**Later**
+
+- An Admin deletes a workspace from the app. For now, delete its folder on the service host.
+- Our own CLI. It could hold a key that never leaves the device, and give Claude Code and Codex
+  their credentials through the local commands both support for that.
+- Connectors in claude.ai and the Claude desktop app, which connect from Anthropic’s servers.
+- A second server, for the [availability target](../../central-service.md#availability).
+
+## How everything connects
+
+Everything connects to the service. The service never connects to a device.
+
+| From                     | Uses                   | Why                                                    |
+| ------------------------ | ---------------------- | ------------------------------------------------------ |
+| Macs with Tool access    | WebSocket, always open | The service must be able to send a command at any time |
+| Claude Code and Codex    | HTTPS                  | They ask and get an answer                             |
+| Mac and iPhone app views | HTTPS, from step 2     | Same. They keep today’s connection until then          |
+
+Home routers block incoming connections, so a Mac dials out and stays connected while Agent is
+running. Commands, screenshots and file copies travel over that one connection. After a drop, the
+Mac reconnects with an increasing delay. Work already sent keeps its original ID. Fetch its result
+after reconnecting and never run it twice. A Mac that is asleep or offline shows as offline.
+
+On December 27, 2026, a test on the MacBook held 10,000 idle encrypted connections in about 100 MB
+of memory, using about 1% of one core with a check-in every 30 seconds. Screenshots and file copies
+pass through the server, so its data allowance should run out before its memory. Measure this again
+on the real server.
+
+Claude Code supports WebSocket for MCP only without browser sign-in, and Codex does not list it. Use
+HTTPS for both. A long command can stream its progress over the same request.
 
 ## Proposed screen map
 
@@ -34,7 +90,7 @@ are described in its row. The names are working titles.
 | 8   | Settings           | Approved | Open from the Mac menu bar via Agent → Settings. Close to return to the previous view. Includes Open at login and Computer Use permissions.                                                                                           |
 | 9   | Clients            | Approved | List clients and their pairing status or last seen time. New → 10. Select → 11.                                                                                                                                                       |
 | 10  | New client         | TODO     | Name the client. Select any devices it can use, or leave the selection empty. Create → 11.                                                                                                                                            |
-| 11  | Client details     | TODO     | Sheet over Clients. Copy the command or review pairing. Confirm deletion only for a paired CLI. Close or delete → 9.                                                                                                                  |
+| 11  | Client details     | TODO     | Sheet over Clients. Choose an app and copy its commands, or compare the code and approve. Confirm deletion only for a paired client. Close or delete → 9.                                                                             |
 
 **New workspace creation.** Choosing **Create workspace** opens **Secret key** with a proposed secret key.
 Place a copy icon beside the key. Below it, explain that anyone with the key can grant Admin access
@@ -116,9 +172,9 @@ recognize if switching is going to work.
 
 Start the [gallery](../../../tests/ui/screen_gallery/README.md) at first launch. Show Mac and
 iPhone together. Capture the key, the workspace, and the invite decisions. In Devices, capture
-the list, access changes, and confirmation. In Clients, capture the empty list, form, pairing
-command, approval, expiry, paired details, and deletion. Reuse the same frame when paths meet.
-Verify calls and rejection in the CLI tests. Keep candidate images pending requester sign-off.
+the list, access changes, and confirmation. In Clients, capture the empty list, form, sign-in
+commands, approval, expiry, paired details, and deletion. Reuse the same frame when paths meet.
+Verify calls and rejection in the service tests. Keep candidate images pending requester sign-off.
 
 Sheets dismiss with a downward swipe, the grabber, a click outside, or Escape. Dismissing New client
 preserves its name and device selection when reopened in the current workspace.
@@ -162,103 +218,148 @@ with a reference that solves the same problem:
 - **Clients.** Linear’s Mac sessions list gives each entry a prominent name and a quieter line
   for last activity. Try that hierarchy for paired clients.
 - **Pairing.** The Moshi Hooks screen puts Copy beside the command. Try that placement for the
-  client pairing command.
+  client sign-in commands.
 - **Client form.** In the second Codex recording, controls stay above the keyboard while editing.
   Check that the client name and the next action stay within reach on iPhone.
 
 ## Client records
 
 Approve a workspace device with the access on its invite. An Admin can later disable
-Admin or Tool independently. Pairing a client does not enroll
-the caller as a device.
+Admin or Tool independently. Signing in a client does not enroll its computer as a device.
 
-“Unpaired” means the entry has no active request or paired CLI. “Pairing” means a CLI is
-waiting for approval. Denial or expiry returns it to Unpaired. “Last seen” starts when pairing succeeds and updates on each accepted CLI call.
-Show clients that are pairing first. Open one to compare the terminal code, Client ID, and
-allowed devices before approving. Use the same Client ID label after approval. List one allowed device
-per row, in the same order as the creation form. Show the pairing command with its copy control inline.
-The client list shows the name and last seen time for paired clients. Sort them by most recent contact.
+Each client has its own GUID and the name the Admin gave it, such as “Claude on MacBook”. The sign-in
+commands contain the GUID, and the credentials from sign-in work only for that client. This is how
+the service tells clients apart.
 
-The workspace service stores the entry GUID, name, and selected device GUIDs. Approval binds
-the entry to one caller public key. Record the time of successful pairing, then update it on each accepted operation, including
-calls to state. These records survive restarts. Deleting an entry ends its
-pending request and approval. An Admin can immediately reuse the name for a new entry, which
-gets its own GUID and requires pairing.
+“Unpaired” means the client has no active request or login. “Pairing” means an app is waiting for
+approval. Denial or expiry returns it to Unpaired. “Last seen” starts when pairing succeeds and
+updates on each accepted call. The list shows the name and last seen time for paired clients. Show
+clients that are pairing first, then sort by most recent contact.
 
-## Pair the CLI
+Open an unpaired client to connect an app. Offer Codex and Claude, in that order, with Codex
+selected. Show only the selected app’s commands beneath the choice. Put each command on its own line
+in one block with an inline copy control, which copies them all. Never join commands with `&&`.
 
-The CLI knows the single service address. Run the command copied from the workspace:
+Open a pairing client to compare the four-digit code and check the app’s name and allowed devices
+before approving. Keep the app’s name after approval. List one allowed device per row, in the same
+order as the creation form.
 
-```sh
-agent client --id 2b925c4c-0637-4778-adb1-271fbac77123 pair
-```
+The app reports its own name, such as “Claude Code”. It helps an Admin notice the wrong app asking,
+but MCP does not verify it. Never use it to decide access.
 
-The entry GUID identifies the access the Admin created. The CLI generates a key pair on first
-use and keeps the private key in its local profile's credential store. Its public **Client ID**
-is the SHA-256 fingerprint of the public key. Reuse that key across pairings. Display the first
-eight hexadecimal characters and extend the prefix when distinct keys in the workspace collide.
-The CLI and workspace can both show the full fingerprint.
+The workspace service stores each client’s GUID, name, selected device GUIDs, reported app name and
+last seen time. These records survive restarts. Deleting a client ends its pending request and
+login at once, including on open connections. An Admin can immediately reuse the name for a new
+client, which gets its own GUID and requires pairing.
 
-Each entry pairs with one CLI. The first CLI to ask holds the entry until an Admin approves or
-denies its request, or the request expires. If that CLI runs the command again, show the same
-code. Turn away any other CLI with an error that the client is already pairing. Once the entry
-is paired, the error says so. To use another CLI, create another client.
+## Sign in a client
 
-The service assigns a random four-digit code, preserving leading zeros. Bind it to the request,
-entry GUID, and public key. Display the code in the CLI and on the pending request. The Admin
-compares the codes before approving. Consume the code on approval. Discard the request on denial,
-deletion, or expiry after ten minutes. A service restart preserves the original deadline.
+Use the browser sign-in in the [MCP authorization spec][mcp-auth]. Claude Code and Codex both support
+it. No secret is shown or pasted.
 
-The CLI learns the name from the workspace on approval. Use client-certificate TLS and check
-the full key and entry GUID on each call, including on open connections. Keep the private key
-outside model-readable files, arguments, responses, and logs. The workspace enrollment secret
-stays out of client setup.
+1. The Admin creates a client, chooses their app, and copies its commands. They hold the service
+   address and the client GUID.
+2. The app opens a browser page on the service. The page shows a four-digit code and waits.
+3. The request appears under Clients. The Admin compares the code and approves or denies it.
+4. The page returns to the app, which receives its credentials directly from the service.
 
-## Call workspace operations
+Codex:
 
 ```sh
-agent client list
-agent client --name build state
-agent client --name build --device "Mac mini" shell -- hostname
+codex mcp add agent --url https://<service>/mcp/<client-guid>
+codex mcp login agent
 ```
 
-The CLI lists its paired entries. A profile can use several workspace clients. If a name matches
-entries in multiple workspaces, require the entry GUID before dispatch. Scripts can use the GUID
-to keep targeting a specific entry even if its name is later reused.
+Claude:
 
-**State** returns the workspace name and the devices available through the selected entry.
-For each device, return its GUID, current workspace name, availability, and supported operations.
-Include selected offline devices. Client ID and last used time belong to the workspace's
-administrative client list. They are outside the state response.
+```sh
+claude mcp add --transport http agent https://<service>/mcp/<client-guid>
+claude mcp login agent
+```
 
-Only a workspace Admin can rename a device in workspace device settings. Enforce workspace-wide
-name uniqueness on enrollment and rename, including concurrent updates. Every client referring
-to that device by GUID sees the new name on its next state call.
+Check these commands against the installed versions when building. An app that uses two clients needs
+a different name in place of `agent` for the second.
 
-Share the implementations of state, shell, computer use, and file copy with built-in
-conversations. Conversation settings determine their allowed devices. On every operation, check
-the caller's selection, current device membership, Tool access, and local device permissions.
-Check both endpoints for file copy. An Admin adding a new device to a workspace does not expand
-existing selections. Defer changes to conversation controls.
+**One login per client.** The first app to ask holds the client until an Admin decides or the
+request expires. Tell any other app that the client is already pairing, or already paired. To
+connect another app, create another client. Reloading the page shows the same code. Starting again
+from the same browser replaces the waiting request and shows a new code, so a cancelled attempt does
+not block the client for ten minutes.
+
+**The code.** The service picks four random digits and preserves leading zeros. Bind the code to the
+request and the client. Consume it on approval. Discard the request on denial, deletion, or expiry
+after ten minutes. A service restart preserves the original deadline.
+
+**Credentials.** The app sends a short-lived access token with each request and renews it with a
+refresh token that changes every time. Store only hashes of both. Accept tokens only for the client
+address they were issued for. Each refresh token works once. If a used one comes back, two copies of
+the login exist and the service cannot tell which is real. End the login and return the client to
+Unpaired, so an Admin must approve it again. Accept the previous refresh token for a short overlap,
+since several sessions of one app can share a login and renew at the same moment. A login lasts
+until it is ended or the client is deleted.
+
+This is weaker than a device key, which is never sent. A copied login can work until both copies
+have renewed.
+
+**Spec requirements.** Serve sign-in over HTTPS and require PKCE. Match redirect addresses exactly
+and allow only HTTPS or localhost. Show the redirect host on the page. Support Client ID Metadata
+Documents. Support dynamic registration too, if the installed apps still need it. Keep tokens out of
+URLs, command output, and logs.
+
+[mcp-auth]: https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization
+
+## Use a workspace’s devices
+
+A client’s MCP address offers four tools: state, shell, computer use, and file copy.
+
+**State** returns the workspace name and the devices available to the client. For each device, return
+its GUID, current workspace name, availability, and supported operations. Include selected offline
+devices. Other clients and last seen times belong to the Admin’s client list. They are outside the
+state response.
+
+Other tools take a device GUID or name. Only a workspace Admin can rename a device in workspace
+device settings. Enforce workspace-wide name uniqueness on enrollment and rename, including
+concurrent updates. Every client referring to that device by GUID sees the new name on its next
+state call.
+
+Share the implementations of these tools with built-in conversations. Conversation settings
+determine their allowed devices. On every operation, check the client’s selection, current device
+membership, Tool access, and local device permissions. Check both endpoints for file copy. An Admin
+adding a new device to a workspace does not expand existing selections. Defer changes to
+conversation controls.
 
 ## Build and verify
 
 The earlier native form and service both require a device selection. When implementing the reviewed
 form, allow an empty selection in both places. Keep the Tool access check for every selected device.
 
-1. Test in disposable workspaces. Verify the first flow on Mac and iPhone without a model account.
-2. Check the empty client list, create the first entry, and verify the populated list. Pair from a machine with only the CLI. Test expiry, single use,
-   a second CLI during and after pairing, and deletion during pairing.
-3. With no model running, read state, run shell, capture a desktop, and copy a file. Check state
-   with an offline device and an excluded device. Try the excluded device as each copy endpoint.
-   Check the separate device selection for built-in conversations.
-4. Pair one profile to two entries. Check independent names, device selections, and approvals.
-   Run state on one and verify that only its row's last used time changes. Check its response
-   contains the workspace and device fields. Exercise a fingerprint prefix collision and
-   ambiguous names across workspaces.
-5. Restart the service and CLI. Revoke one entry and retry on its open connection. The other
-   entry still works. Recreate the deleted name and verify that the old GUID fails. Rename a
-   shared device in workspace settings and verify that all authorized callers see the change.
-6. Check command output, failure messages, and logs for credential exposure. Add a skill and MCP
-   endpoint after the direct interface works. An MCP client can authenticate its request outside
-   the model's tool arguments, as in [Linear's MCP integration](https://linear.app/docs/mcp).
+**Step 1**
+
+1. From Claude Code and Codex, read state, run shell, capture a desktop, and copy a file.
+2. Block incoming connections to the MacBook and repeat. Record how long each call takes.
+3. Drop the MacBook’s connection during a command. It reconnects, returns the result, and the command
+   ran once. Check that an offline Mac is reported as offline.
+
+**Step 2**
+
+4. Turn Tailscale off on every device. Create a workspace, join it from the iPhone, and repeat step 1.
+5. Hold thousands of idle connections on the server. Record memory and processor use, then restart
+   the service and check that every Mac reconnects.
+6. Check that the limits on new workspaces and connections stop one source without affecting others.
+
+**Step 3**
+
+7. Test in disposable workspaces. Verify the first flow on Mac and iPhone without a model account.
+8. Check the empty client list, create the first client, and verify the populated list. Sign in from
+   a computer without Agent.app. Test denial, expiry, a cancelled attempt, a second app during and
+   after pairing, and deletion during pairing.
+9. Try an excluded device with each tool and as each copy endpoint. Check the separate device
+   selection for built-in conversations.
+10. Use two clients from one app. Check independent names, device selections, and approvals. Run
+    state on one and verify that only its last seen time changes.
+11. Restart the service and the app. Delete one client and retry on its open connection. The other
+    still works. Recreate the deleted name and verify that the old address fails. Rename a shared
+    device and verify that every client sees the change.
+12. Reuse an old refresh token and verify that the client returns to Unpaired. Renew from two
+    sessions at once and verify that both keep working.
+13. Check pages, command output, failure messages, and logs for credential exposure.

@@ -59,7 +59,7 @@ function saveEntry() {
   entry.id ??= "2b925c4c-0637-4778-adb1-271fbac77123";
   entry.device_ids ??= ["primary"];
   entry.code ??= "0347";
-  entry.caller ??= "57ad190e";
+  entry.app ??= "Codex";
   entry.pairing = state.pairing;
   entry.result = state.result;
   entry.used = state.used;
@@ -717,7 +717,7 @@ function overlayContent() {
         state.dialog = "";
       });
     case "Delete client?":
-      return row("The paired CLI will immediately lose access to this workspace through " + state.client + ".") +
+      return row(state.client + " will immediately lose access to this workspace.") +
         btn("Delete client", delete_client, true);
     default:
       if (removing_last_admin()) {
@@ -764,8 +764,8 @@ function peer() {
       state.used = true;
     }
   }) : "";
-  let ops = state.pairing === "paired" ? call_device + act("Call excluded Mac", () => state.result = "Access denied · Device outside scope") : state.pairing === "pending" ? row("Pairing code · " + entry.code) + row("Waiting for approval") : act("Run pairing command", start_pairing, true);
-  return '<aside class="peer pane"><small>Caller · CLI simulation</small><h2>Terminal</h2>' + ops + (state.blockedDesktop && state.pairing === "paired" ? desktopRecovery() : "") + (state.result ? "<code>" + esc(state.result) + "</code>" : "") + "</aside>";
+  let ops = state.pairing === "paired" ? call_device + act("Call excluded Mac", () => state.result = "Access denied · Device outside scope") : state.pairing === "pending" ? row("Code · " + entry.code) + row("Waiting for approval") : act("Run the commands", start_pairing, true);
+  return '<aside class="peer pane"><small>Client simulation</small><h2>' + (state.pairing === "pending" ? "Browser" : esc(entry.app)) + '</h2>' + ops + (state.blockedDesktop && state.pairing === "paired" ? desktopRecovery() : "") + (state.result ? "<code>" + esc(state.result) + "</code>" : "") + "</aside>";
 }
 function desktopRecovery() {
   if (state.blockedDesktop === "local" && state.platform === "Mac") {
@@ -1269,7 +1269,7 @@ view.oninput = (e) => {
     if (join_grant()) render();
   }
   if (k === "draft" || k === "invite") {
-    const b = view.querySelector(replacing ? ".dialog button.primary" : ".pane button.primary");
+    const b = view.querySelector(".pane button.primary");
     if (b) b.disabled = k === "draft" ? !can_create_client() : !join_grant();
   }
   record_visit({ replace: true });
@@ -1321,7 +1321,7 @@ document.onkeydown = (e) => {
   record_visit();
 };
 
-// A visit includes the simulated devices and CLI so both sides of a flow travel together.
+// A visit includes the simulated devices and client so both sides of a flow travel together.
 function record_visit(options = {}) {
   const previous = history.state?.wireframe;
   const snapshot = { ...state };
@@ -1353,7 +1353,7 @@ function open_visit(saved) {
     for (const entry of Object.values(state.entries)) {
       if (["denied", "expired"].includes(entry.pairing)) entry.pairing = "";
       entry.device_ids ??= ["primary"];
-      entry.caller ??= "57ad190e";
+      if (!["Codex", "Claude"].includes(entry.app)) entry.app = "Codex";
       if (entry.pairing === "pending") entry.expires_at ??= Date.now() + 7 * 60_000;
     }
     if (["denied", "expired"].includes(state.application?.status)) state.application = null;
