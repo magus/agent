@@ -1,5 +1,4 @@
 use super::response_preview::ResponsePreview;
-use crate::protocol::ToolName;
 use crate::protocol::{Entry, Target};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -38,20 +37,6 @@ impl Conversation {
         }
         conversation.restore_search_entries();
         conversation.restore_search_images();
-        for entry in &mut conversation.entry_list {
-            if let Some(request) = &mut entry.request
-                && !request.finished
-                && request.tool["tool"] == ToolName::Copy.as_str()
-            {
-                request.finished = true;
-                request.status = "interrupted".into();
-                entry.text = "Copy interrupted. Check the destination before retrying.".into();
-                conversation
-                    .input_list
-                    .push(serde_json::json!({"type":"function_call_output",
-                    "call_id": request.call_id, "output": entry.text}));
-            }
-        }
         conversation.finish_unsubmitted_calls();
         Ok(conversation)
     }
@@ -191,11 +176,7 @@ impl Conversation {
                     .is_some_and(|request| request.call_id == call_id)
             });
             if !has_output && !has_request {
-                let output = super::shell_output::unsubmitted_output(
-                    call,
-                    "interrupted",
-                    "Not submitted. The task stopped before this tool ran.",
-                );
+                let output = super::unstarted_call::unstarted_output(call);
                 output_list.push(serde_json::json!({"type":"function_call_output", "call_id":call_id, "output":output}));
             }
         }
@@ -343,7 +324,6 @@ mod tests {
         ];
         let mut entry = Entry::text("Tool", "A submitted command");
         entry.request = Some(ToolRequest {
-            owner: "source".into(),
             id: "same-request-id".into(),
             call_id: "submitted".into(),
             host: "mini".into(),
@@ -365,9 +345,11 @@ mod tests {
         assert_eq!(restored.input_list[2]["call_id"], "not-submitted");
         let output: Value =
             serde_json::from_str(restored.input_list[2]["output"].as_str().unwrap()).unwrap();
-        assert_eq!(output["status"], "interrupted");
-        assert_eq!(output["result"]["dispatched"], false);
-        assert_eq!(output["result"].get("exit_code"), Some(&Value::Null));
+        assert_eq!(output["status"], "cancelled");
+        assert_eq!(
+            output["error"],
+            "Not started. The task stopped before this tool ran."
+        );
         std::fs::remove_dir_all(directory).unwrap();
     }
 }

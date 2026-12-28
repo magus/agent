@@ -5,6 +5,8 @@ use crate::devices::discovery;
 use crate::devices::identity::Identity;
 use crate::devices::system_name::system_name;
 use crate::devices::tool_store::ToolStore;
+#[cfg(not(target_os = "ios"))]
+use crate::devices::workspace_link::WorkspaceLinks;
 use crate::protocol::Endpoint;
 use crate::protocol::Target;
 #[cfg(not(target_os = "ios"))]
@@ -20,10 +22,13 @@ use std::time::Duration;
 
 pub(crate) struct DeviceService {
     pub(super) port: u16,
-    pub(super) identity: Identity,
+    pub(in crate::devices) identity: Identity,
     pub(super) store: Mutex<DeviceStore>,
     #[cfg(not(target_os = "ios"))]
     pub(super) transfers: std::sync::RwLock<()>,
+    /// The Macs that workspaces can use now.
+    #[cfg(not(target_os = "ios"))]
+    pub(in crate::devices) links: WorkspaceLinks,
     /// The workspace service has no file here. Each workspace saves its own devices.
     pub(super) store_path: Option<PathBuf>,
     pub(super) invitation_by_secret: Mutex<HashMap<String, InvitationState>>,
@@ -42,28 +47,44 @@ impl DeviceService {
     pub fn load(runtime_dir: PathBuf) -> io::Result<Arc<Self>> {
         let identity = Identity::load()?;
         let id = certificate_fingerprint(&identity.certificate);
-        let tools = ToolStore::load(runtime_dir.clone(), id)?;
-        Self::load_with(Some(runtime_dir), identity, 47321, Some(tools), None)
+        let tools = ToolStore::new(runtime_dir.clone(), id);
+        let service = Self::new(Some(runtime_dir), identity, 47321, Some(tools), None)?;
+        // A local session never participates in tailnet discovery. The client only dials out.
+        if crate::devices::local_service_file().is_none() {
+            service.start_discovery();
+        }
+        service.watch_target_status();
+        Ok(service)
     }
 
     #[cfg(not(target_os = "ios"))]
     pub fn load_central() -> io::Result<Arc<Self>> {
         let identity = Identity::load_named("com.iamnoah.agent.service")?;
-        Self::load_with(None, identity, 47322, None, None)
+        let service = Self::new(None, identity, 47322, None, None)?;
+        match crate::devices::local_service_file() {
+            Some(path) => {
+                service.listen_at((std::net::Ipv4Addr::LOCALHOST, 0).into())?;
+                save_json(&path, &service.local_device()?)?;
+            }
+            None => service.listen_when_tailscale_is_ready(),
+        }
+        Ok(service)
     }
 
     #[cfg(target_os = "ios")]
     pub fn load_client(runtime_dir: PathBuf, name: String) -> io::Result<Arc<Self>> {
-        Self::load_with(
+        let service = Self::new(
             Some(runtime_dir),
             Identity::load()?,
             47321,
             None,
             Some(name),
-        )
+        )?;
+        service.watch_target_status();
+        Ok(service)
     }
 
-    fn load_with(
+    fn new(
         directory: Option<PathBuf>,
         identity: Identity,
         port: u16,
@@ -93,6 +114,8 @@ impl DeviceService {
             store: Mutex::new(store),
             #[cfg(not(target_os = "ios"))]
             transfers: Default::default(),
+            #[cfg(not(target_os = "ios"))]
+            links: WorkspaceLinks::default(),
             store_path,
             invitation_by_secret: Mutex::new(HashMap::new()),
             pending_by_id: Mutex::new(HashMap::new()),
@@ -104,32 +127,30 @@ impl DeviceService {
             service_handler: Mutex::new(None),
         });
         service.save_store(&service.store.lock().unwrap())?;
-        #[cfg(not(target_os = "ios"))]
-        if let Some(path) = crate::devices::local_service_file() {
-            // A local session never participates in tailnet discovery. The client only dials out.
-            if !service.runs_tools() {
-                service.listen_at((std::net::Ipv4Addr::LOCALHOST, 0).into())?;
-                save_json(&path, &service.local_device()?)?;
-            }
-        } else {
-            let background = service.clone();
-            std::thread::spawn(move || {
-                loop {
-                    if let Err(error) = background.discover() {
-                        *background.connection_status.lock().unwrap() = error.to_string();
-                    }
-                    std::thread::sleep(Duration::from_secs(15));
-                }
-            });
-        }
-        let background = service.clone();
+        Ok(service)
+    }
+
+    #[cfg(not(target_os = "ios"))]
+    fn start_discovery(self: &Arc<Self>) {
+        let service = self.clone();
         std::thread::spawn(move || {
             loop {
-                background.refresh_target_status();
+                if let Err(error) = service.discover() {
+                    *service.connection_status.lock().unwrap() = error.to_string();
+                }
+                std::thread::sleep(Duration::from_secs(15));
+            }
+        });
+    }
+
+    fn watch_target_status(self: &Arc<Self>) {
+        let service = self.clone();
+        std::thread::spawn(move || {
+            loop {
+                service.refresh_target_status();
                 std::thread::sleep(Duration::from_secs(2));
             }
         });
-        Ok(service)
     }
 
     pub(crate) fn runs_tools(&self) -> bool {
@@ -294,7 +315,7 @@ impl DeviceService {
         Ok(self.snapshot())
     }
 
-    #[cfg(not(target_os = "ios"))]
+    #[cfg(test)]
     pub(crate) fn workspace_device(&self) -> io::Result<Endpoint> {
         self.local_device()
     }

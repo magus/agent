@@ -1,25 +1,20 @@
 use super::device_service::DeviceService;
 use super::remote_request::{RemoteRequest, WireRequest, read_result, response};
+use crate::devices::identity::Identity;
+use crate::devices::tool_call::call_id;
+#[cfg(not(target_os = "ios"))]
+use crate::devices::workspace_link::LINK_MARKER;
 use crate::devices::{discovery, tailscale, transport};
 use crate::protocol::Endpoint;
 use crate::protocol::certificate_fingerprint;
 use serde_json::{Value, json};
-use std::io::{self, Read};
+use std::io;
 use std::net::{SocketAddr, TcpListener};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 impl DeviceService {
     pub(in crate::devices) fn call(&self, host: &str, request: RemoteRequest) -> io::Result<Value> {
-        self.call_when_authorized(host, request, |send| send())
-    }
-
-    pub(in crate::devices) fn call_when_authorized(
-        &self,
-        host: &str,
-        request: RemoteRequest,
-        authorize: impl FnOnce(&mut dyn FnMut() -> io::Result<()>) -> io::Result<()>,
-    ) -> io::Result<Value> {
         if matches!(
             request,
             RemoteRequest::Pair { .. } | RemoteRequest::RequestAccess { .. }
@@ -37,7 +32,7 @@ impl DeviceService {
             destination,
             request,
         };
-        authorize(&mut || transport::send(&mut connection, &wire))?;
+        transport::send(&mut connection, &wire)?;
         read_result(&mut connection)
     }
 
@@ -88,6 +83,10 @@ impl DeviceService {
         if first_byte[0] == b'W' {
             return self.workspace_connection(socket);
         }
+        #[cfg(not(target_os = "ios"))]
+        if first_byte[0] == LINK_MARKER {
+            return self.serve_workspace_link(socket);
+        }
         let source_address = socket.peer_addr()?;
         let certificate_list = self
             .store
@@ -126,7 +125,7 @@ impl DeviceService {
                     &response(Err(io::Error::other("Use a workspace file transfer"))),
                 );
             }
-            return self.serve_transfer(&mut stream, Some(&peer_id), None, request);
+            return self.serve_files(&mut stream, Some(&peer_id), request);
         }
         let result = match request {
             RemoteRequest::RequestAccess { device } => (|| {
@@ -158,9 +157,7 @@ impl DeviceService {
             .unwrap()
             .clone()
             .ok_or_else(|| io::Error::other("This device does not host workspaces"))?;
-        let mut marker = [0];
-        socket.read_exact(&mut marker)?;
-        let certificate: Vec<u8> = transport::receive_limited(&mut socket, 64 * 1024)?;
+        let certificate = transport::receive_certificate(&mut socket)?;
         let device_id_expected = certificate_fingerprint(&certificate);
         let config = transport::server_config(&self.identity, vec![certificate])?;
         let connection = rustls::ServerConnection::new(config).map_err(io::Error::other)?;
@@ -290,16 +287,15 @@ impl DeviceService {
                 Ok(info)
             }
             RemoteRequest::Submit { id, tool } => {
-                let job = self.tool_store()?.submit(peer_id, &id, tool)?;
-                Ok(serde_json::to_value(job)?)
+                let call = call_id(&[peer_id], &id);
+                self.tool_store()?.start(&call, tool)?;
+                self.tool_reply(&call)
             }
-            RemoteRequest::Status { id } => {
-                let job = self.tool_store()?.get(peer_id, &id)?;
-                Ok(serde_json::to_value(job)?)
-            }
+            RemoteRequest::Status { id } => self.tool_reply(&call_id(&[peer_id], &id)),
             RemoteRequest::Cancel { id } => {
-                let job = self.tool_store()?.cancel(peer_id, &id)?;
-                Ok(serde_json::to_value(job)?)
+                let call = call_id(&[peer_id], &id);
+                self.tool_store()?.cancel(&call);
+                self.tool_reply(&call)
             }
             RemoteRequest::Pair { .. }
             | RemoteRequest::Describe
@@ -308,6 +304,14 @@ impl DeviceService {
                 "Pairing requires a verified Tailscale connection",
             )),
         }
+    }
+
+    fn tool_reply(&self, call: &str) -> io::Result<Value> {
+        let reply = self
+            .tool_store()?
+            .wait(call, Duration::ZERO)?
+            .ok_or_else(|| io::Error::other("Request not found"))?;
+        Ok(serde_json::to_value(reply)?)
     }
 }
 
@@ -327,38 +331,33 @@ pub(super) fn validate_address(address: SocketAddr) -> io::Result<()> {
 }
 
 pub(crate) fn workspace_service_request(name: String, request: Value) -> io::Result<Value> {
-    use crate::devices::identity::Identity;
-    use std::sync::{Arc, Mutex};
-
-    static IDENTITY: Mutex<Option<Arc<Identity>>> = Mutex::new(None);
-    let identity = {
-        let mut saved = IDENTITY.lock().unwrap();
-        match &*saved {
-            Some(identity) => Arc::clone(identity),
-            None => {
-                let identity = Arc::new(Identity::load()?);
-                *saved = Some(Arc::clone(&identity));
-                identity
-            }
-        }
-    };
     let host = crate::devices::configured_service()?;
-
+    let identity = app_identity()?;
     send_workspace_service_request(&host, &identity, name, request)
+}
+
+/// Every connection from this app proves the same device identity.
+pub(in crate::devices) fn app_identity() -> io::Result<Arc<Identity>> {
+    static IDENTITY: Mutex<Option<Arc<Identity>>> = Mutex::new(None);
+
+    let mut saved = IDENTITY.lock().unwrap();
+    if let Some(identity) = &*saved {
+        return Ok(identity.clone());
+    }
+    let identity = Arc::new(Identity::load()?);
+    *saved = Some(identity.clone());
+    Ok(identity)
 }
 
 fn send_workspace_service_request(
     host: &Endpoint,
-    identity: &crate::devices::identity::Identity,
+    identity: &Identity,
     name: String,
     request: Value,
 ) -> io::Result<Value> {
-    let mut stream = transport::connect_with_preface(
-        host.address,
-        host.certificate.clone(),
-        Some(identity),
-        true,
-    )?;
+    let certificate = host.certificate.clone();
+    let mut stream =
+        transport::connect_with_certificate(host.address, certificate, identity, b'W')?;
     let wire = WorkspaceCall {
         destination: host.id(),
         name,

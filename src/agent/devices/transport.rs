@@ -45,15 +45,58 @@ pub(super) fn connect(
     certificate: Vec<u8>,
     identity: Option<&Identity>,
 ) -> io::Result<StreamOwned<ClientConnection, TcpStream>> {
-    connect_with_preface(address, certificate, identity, false)
+    let config = client_config(certificate, identity)?;
+    let connection = ClientConnection::new(config, server_name()).map_err(io::Error::other)?;
+    Ok(StreamOwned::new(connection, open_socket(address)?))
 }
 
-pub(super) fn connect_with_preface(
+/// Connects a device that the service may not know yet. The marker says what the connection is for.
+pub(super) fn connect_with_certificate(
     address: SocketAddr,
     certificate: Vec<u8>,
-    identity: Option<&Identity>,
-    workspace: bool,
+    identity: &Identity,
+    marker: u8,
 ) -> io::Result<StreamOwned<ClientConnection, TcpStream>> {
+    let config = client_config(certificate, Some(identity))?;
+    let connection = ClientConnection::new(config, server_name()).map_err(io::Error::other)?;
+    let mut socket = open_socket(address)?;
+    send_certificate(&mut socket, identity, marker)?;
+    Ok(StreamOwned::new(connection, socket))
+}
+
+/// Only the public certificate precedes TLS. The handshake proves private-key possession.
+pub(super) fn send_certificate(
+    socket: &mut TcpStream,
+    identity: &Identity,
+    marker: u8,
+) -> io::Result<()> {
+    socket.write_all(&[marker])?;
+    send(socket, &identity.certificate)
+}
+
+/// Reads what `send_certificate` wrote.
+pub(super) fn receive_certificate(socket: &mut TcpStream) -> io::Result<Vec<u8>> {
+    let mut marker = [0];
+    socket.read_exact(&mut marker)?;
+    receive_limited(socket, 64 * 1024)
+}
+
+pub(super) fn open_socket(address: SocketAddr) -> io::Result<TcpStream> {
+    let socket = TcpStream::connect_timeout(&address, Duration::from_secs(10))?;
+    socket.set_read_timeout(Some(Duration::from_secs(30)))?;
+    socket.set_write_timeout(Some(Duration::from_secs(30)))?;
+    Ok(socket)
+}
+
+pub(super) fn server_name() -> ServerName<'static> {
+    ServerName::try_from("agent.local").unwrap()
+}
+
+/// Trusts only the given certificate.
+pub(super) fn client_config(
+    certificate: Vec<u8>,
+    identity: Option<&Identity>,
+) -> io::Result<Arc<ClientConfig>> {
     let mut roots = RootCertStore::empty();
     roots
         .add(CertificateDer::from(certificate))
@@ -69,22 +112,7 @@ pub(super) fn connect_with_preface(
             .map_err(io::Error::other)?,
         None => builder.with_no_client_auth(),
     };
-    let connection = ClientConnection::new(
-        Arc::new(config),
-        ServerName::try_from("agent.local").unwrap(),
-    )
-    .map_err(io::Error::other)?;
-    let mut socket = TcpStream::connect_timeout(&address, Duration::from_secs(10))?;
-    socket.set_read_timeout(Some(Duration::from_secs(30)))?;
-    socket.set_write_timeout(Some(Duration::from_secs(30)))?;
-    if workspace {
-        // Only the public certificate precedes TLS. The handshake proves private-key possession.
-        let identity =
-            identity.ok_or_else(|| io::Error::other("Missing workspace device identity"))?;
-        socket.write_all(b"W")?;
-        send(&mut socket, &identity.certificate)?;
-    }
-    Ok(StreamOwned::new(connection, socket))
+    Ok(Arc::new(config))
 }
 
 pub(super) fn send<T: Serialize>(stream: &mut impl Write, value: &T) -> io::Result<()> {

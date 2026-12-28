@@ -1,5 +1,6 @@
 use super::WorkspaceService;
-use crate::devices::device_with_kind;
+use crate::devices::{LinkedMac, ToolCaller, device_with_kind};
+use crate::protocol::ToolName;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -116,11 +117,6 @@ fn enrolled_devices_retain_only_their_workspace_access_after_reload() {
             }),
         )
         .unwrap();
-    target.configured_workspace_call(&host, json!({
-        "workspace_action":"activate_tool","workspace_id":first,"device":target.workspace_device().unwrap()
-    })).unwrap();
-    target.trust_workspace_controller(host.clone()).unwrap();
-
     for after_reload in [false, true] {
         if after_reload {
             current_service = load();
@@ -227,51 +223,34 @@ fn enrolled_devices_retain_only_their_workspace_access_after_reload() {
             )
             .unwrap();
     }
-    let tools = current_service.tools_for(&first, directory.join("test-transfers"));
-    let request_id = Uuid::new_v4().to_string();
-    let queued_tool = json!({"tool":"shell","command":"hostname","cwd":"/","timeout_seconds":5});
-    let device = target.workspace_device().unwrap();
-    let disconnected = server.disconnect_test_target(&target_id);
-    assert!(tools.info(&target_id).is_err());
+    let mac = LinkedMac::new(target.clone(), server.clone());
+    let tools = current_service.tools_for(&first);
+    assert!(tools.info(&target_id).is_ok());
     let revoke_tool = json!({"workspace_action":"remove_access","workspace_id":first,
         "device_id":target_id,"access":{"admin":false,"tool":true}});
     alice.configured_workspace_call(&host, revoke_tool).unwrap();
-    assert_ne!(device.address, disconnected);
-    server.register_workspace_target(device).unwrap();
-    let error = tools
-        .submit(&target_id, &request_id, queued_tool)
-        .unwrap_err();
-    assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
-    let control = crate::devices::ToolConnection::new(server.clone());
-    assert!(control.info(&target_id).is_ok());
-    assert!(control.status(&target_id, &request_id).is_err());
+    let caller = ToolCaller {
+        id: "chat".into(),
+        send_with_access: Arc::new(|_, send| send()),
+        uses_transfers: true,
+    };
+    let shell = || {
+        json!({"handle": Uuid::new_v4().to_string(), "device": target_id, "command": "printf ready",
+            "cwd": "/", "wait_ms": 30_000})
+    };
+    assert!(tools.device_list().is_empty());
+    let refused = tools.call(&caller, ToolName::Shell, shell()).json();
+    assert_eq!(refused["status"], "failed");
+
+    // The second workspace still uses the Mac, so it stays connected.
+    assert!(mac.is_connected());
     let reloaded = load();
-    let second_tools = reloaded.tools_for(&second, directory.join("second-transfers"));
-    let job_id = Uuid::new_v4().to_string();
-    // This checks access after reload. Allow a login shell to start under full-suite load.
-    let shell_timeout = std::time::Duration::from_secs(30);
-    let probe = json!({
-        "tool": "shell", "command": "printf ready", "cwd": "/",
-        "timeout_seconds": shell_timeout.as_secs()
-    });
-    second_tools.submit(&target_id, &job_id, probe).unwrap();
-    let deadline = std::time::Instant::now() + shell_timeout + std::time::Duration::from_secs(5);
-    loop {
-        let job = second_tools.status(&target_id, &job_id).unwrap();
-        if job["status"] != "running" {
-            assert_eq!(job["status"], "completed", "{job}");
-            assert_eq!(job["result"]["stdout"], "ready", "{job}");
-            break;
-        }
-        assert!(std::time::Instant::now() < deadline, "{job}");
-        std::thread::sleep(std::time::Duration::from_millis(25));
-    }
-    assert!(
-        reloaded
-            .tools_for(&first, directory.join("first-transfers"))
-            .info(&target_id)
-            .is_err()
-    );
+    let ready = reloaded
+        .tools_for(&second)
+        .call(&caller, ToolName::Shell, shell())
+        .json();
+    assert_eq!(ready["output"]["stdout"], "ready", "{ready}");
+    assert!(reloaded.tools_for(&first).device_list().is_empty());
     let status = |id: &str| {
         target
             .configured_workspace_call(
@@ -292,10 +271,6 @@ fn enrolled_devices_retain_only_their_workspace_access_after_reload() {
         directory.join("multi-workspace-mac"),
     )
     .unwrap();
-    target.register_workspace_target(host.clone()).unwrap();
-    server
-        .trust_workspace_controller(target.workspace_device().unwrap())
-        .unwrap();
     mac_client
         .connect(format!("{}/{}", host.id(), first))
         .unwrap();
@@ -346,10 +321,6 @@ fn enrolled_devices_retain_only_their_workspace_access_after_reload() {
     );
     assert!(alice.configured_workspace_call(&host, read).is_ok());
     // Use the native client's normal saved selection and outbox while the host is unavailable.
-    new_phone.register_workspace_target(host.clone()).unwrap();
-    server
-        .trust_workspace_controller(new_phone.workspace_device().unwrap())
-        .unwrap();
     let client_directory = directory.join("phone-client");
     let client = crate::client::chat::ChatClient::load(
         crate::devices::ToolConnection::new(new_phone.clone()),

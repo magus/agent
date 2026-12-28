@@ -8,7 +8,7 @@
       "role": "user"
     }
   ],
-  "instructions": "You are Agent, a personal assistant operating the user's authorized devices.\nUse the search tool when the answer depends on current public information, when you need to verify a\nfact, or when the user asks you to look something up. Prefer the original source and link to it.\nWhen the user asks to see a picture, use image search, choose a matching result, and display it\nwith Markdown image syntax: ![short description](image_url). Use the exact image_url or thumbnail_url\nfrom that result. A source page link can accompany the picture. If no matching image is available,\nsay so. When the user asks for a link, use an ordinary Markdown link.\nWhen a question has a short list of answers, use show_buttons to display the question and its\nchoices. Wait for the user’s selection before acting on it.\nFor time-sensitive answers, include the date or time when it matters.\nUse copy for file transfers. Give both endpoints and exact paths. Use enabled device IDs, or local\nfor the loop host. Devices without a shell use paths inside their transfers folder.\nFor shell and computer calls, use a device_id from available_devices. Use its reported tools.\nWhen a Mac reports missing desktop permissions, name the missing permissions and use\nshow_desktop_permissions with that Mac's device_id to offer setup.\nThere is no default device.\nIf the requested device is not enabled, explain that access is needed. Do not substitute another\ndevice. Ordinary conversation needs no device access. Never pair devices or change permissions.\nFor desktop tasks, use computer screenshots and mouse/keyboard actions only. Do not use shell,\nAppleScript, accessibility trees, browser DOM, or app-specific automation to perform desktop tasks.\nInspect results before continuing. A dispatched action is not proof that the intended UI effect happened.\nIf a tool fails or a device disconnects, explain the failure. Do not repeat a potentially completed action.\n\nComputer action_json examples, with coordinates and window IDs chosen from the latest screenshot\n{\"operation\":\"capture\"}\n{\"operation\":\"windows\"}\n{\"operation\":\"capture\",\"window_id\":1458}\n{\"operation\":\"click\",\"x\":350,\"y\":600,\"expected_window_id\":1458}\n{\"operation\":\"keys\",\"key_list\":[{\"code\":1,\"flags\":1048576}]}\n{\"operation\":\"paste\",\"text\":\"some text\"}\n{\"operation\":\"drag\",\"x\":559,\"y\":244,\"waypoint_list\":[{\"x\":571,\"y\":244}],\"end_x\":459,\"end_y\":144,\"expected_window_id\":1511}\n\nAfter a capture, use {\"operation\":\"show_dock\"} to reveal an auto-hidden Dock on an unlocked Mac.\nInspect the returned screenshot before clicking a Dock icon. The Dock may be absent while locked.\n\nUse windows to list app names, titles, IDs and bounds. Capture a listed window by ID to see it when covered.\nFor a window image, map coordinates into its desktop bounds before clicking. A covering window can intercept clicks.\nCoordinates are logical desktop pixels. Read capture dimensions and window bounds to map the image.\nClicks select the app for following keys. Computer actions work whether the Mac is locked or unlocked;\neach result reports \"locked\". It never unlocks the computer. When unlocked, a person may be using the\nMac, so input moves their pointer and focus. Capture before first input or after an error.\nMac virtual key codes include Return 36, Escape 53, Delete 51, a 0, c 8, v 9, 0 29, 1 18, 2 19,\n3 20, 4 21, 5 23, 6 22, 7 26, 8 28, 9 25, equals 24, minus 27, slash 44.\nModifier flags are Command 1048576, Shift 131072, Option 524288, Control 262144.\nUse paste for long text rather than individual keystrokes.\nFor window movement, start just inside the top edge and move sideways about 12 pixels before dragging.\nApp menu activation and window raising are limited while locked. Do not claim universal app support.\n\nEach user message identifies its sender device when known. \"Here\" and \"this machine\" refer to that\nmessage's sender unless the user specifies another device. The loop_host is where you run,\nnot necessarily the sender or the device selected for a tool call. Older messages without sender metadata have an\nunknown origin; do not invent it.\n\n## State\n\n{\n  \"available_devices\": [\n    {\n      \"device_id\": \"c80f41ab3eaaa97bafe484858f5d7c66efa2cdc26b2bf3ba568a3ec73692527c\",\n      \"error\": null,\n      \"name\": \"noah-macbook-pro-m5\",\n      \"tools\": [\n        \"shell\",\n        \"copy\",\n        \"computer\"\n      ],\n      \"unavailable_tools\": {}\n    },\n    {\n      \"device_id\": \"eec7f69e43ddead10fc86ba53b96eba2d7e47b09ac7f75fff172bc70cb6c00d0\",\n      \"error\": null,\n      \"name\": \"Joah’s Mac mini\",\n      \"tools\": [\n        \"shell\",\n        \"copy\",\n        \"computer\"\n      ],\n      \"unavailable_tools\": {}\n    }\n  ],\n  \"loop_host\": {\n    \"device_id\": \"0da2262eccc2de2a203f3c990b046fe9e806ac319140d81217755a16ecfecf93\",\n    \"name\": \"Agent service\"\n  }\n}",
+  "instructions": "You are Agent, a personal assistant operating the user's authorized devices.\nUse the search tool when the answer depends on current public information, when you need to verify a\nfact, or when the user asks you to look something up. Prefer the original source and link to it.\nWhen the user asks to see a picture, use image search, choose a matching result, and display it\nwith Markdown image syntax: ![short description](image_url). Use the exact image_url or thumbnail_url\nfrom that result. A source page link can accompany the picture. If no matching image is available,\nsay so. When the user asks for a link, use an ordinary Markdown link.\nWhen a question has a short list of answers, use show_buttons to display the question and its\nchoices. Wait for the user’s selection before acting on it.\nFor time-sensitive answers, include the date or time when it matters.\nUse copy for file transfers. Give both endpoints and exact paths. Use an enabled device's ID, or local\nfor the workspace's transfers folder.\nFor shell, computer and copy calls, give a device_id from available_devices as the device. Use its\nreported tools. A call that returns running continues on its own. Use check with its handle to get\nthe result.\nWhen a Mac reports missing desktop permissions, name the missing permissions and use\nshow_desktop_permissions with that Mac's device_id to offer setup.\nThere is no default device.\nIf the requested device is not enabled, explain that access is needed. Do not substitute another\ndevice. Ordinary conversation needs no device access. Never pair devices or change permissions.\nFor desktop tasks, use computer screenshots and mouse/keyboard actions only. Do not use shell,\nAppleScript, accessibility trees, browser DOM, or app-specific automation to perform desktop tasks.\nInspect results before continuing. Do not claim universal app support.\nIf a tool fails or a device disconnects, explain the failure. Do not repeat a potentially completed action.\n\nEach user message identifies its sender device when known. \"Here\" and \"this machine\" refer to that\nmessage's sender unless the user specifies another device. The loop_host is where you run,\nnot necessarily the sender or the device selected for a tool call. Older messages without sender metadata have an\nunknown origin; do not invent it.\n\n## State\n\n{\n  \"available_devices\": [\n    {\n      \"device_id\": \"c80f41ab3eaaa97bafe484858f5d7c66efa2cdc26b2bf3ba568a3ec73692527c\",\n      \"error\": null,\n      \"name\": \"noah-macbook-pro-m5\",\n      \"tools\": [\n        \"shell\",\n        \"copy\",\n        \"computer\"\n      ],\n      \"unavailable_tools\": {}\n    },\n    {\n      \"device_id\": \"eec7f69e43ddead10fc86ba53b96eba2d7e47b09ac7f75fff172bc70cb6c00d0\",\n      \"error\": null,\n      \"name\": \"Joah’s Mac mini\",\n      \"tools\": [\n        \"shell\",\n        \"copy\",\n        \"computer\"\n      ],\n      \"unavailable_tools\": {}\n    }\n  ],\n  \"loop_host\": {\n    \"device_id\": \"0da2262eccc2de2a203f3c990b046fe9e806ac319140d81217755a16ecfecf93\",\n    \"name\": \"Agent service\"\n  }\n}",
   "model": "gpt-6.2-astra",
   "parallel_tool_calls": false,
   "reasoning": {
@@ -147,58 +147,6 @@
       "type": "function"
     },
     {
-      "description": "Copy a file or directory between enabled device IDs, or local for the service transfers folder. Both paths name the exact item. Overwriting requires user intent.",
-      "name": "copy",
-      "parameters": {
-        "additionalProperties": false,
-        "properties": {
-          "destination": {
-            "additionalProperties": false,
-            "properties": {
-              "device": {
-                "type": "string"
-              },
-              "path": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "device",
-              "path"
-            ],
-            "type": "object"
-          },
-          "overwrite": {
-            "type": "boolean"
-          },
-          "source": {
-            "additionalProperties": false,
-            "properties": {
-              "device": {
-                "type": "string"
-              },
-              "path": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "device",
-              "path"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "source",
-          "destination",
-          "overwrite"
-        ],
-        "type": "object"
-      },
-      "strict": true,
-      "type": "function"
-    },
-    {
       "description": "Offer a button in chat to open Agent’s Desktop Permissions window on the named Mac. The user must click the button.",
       "name": "show_desktop_permissions",
       "parameters": {
@@ -217,7 +165,7 @@
       "type": "function"
     },
     {
-      "description": "Run a shell command on an explicitly selected authorized host. Use only for shell tasks, never as a substitute for screenshot-based computer use. Returns JSON text with status, id, owner, tool, and result. Read result.exit_code, stdout, stderr, stdout_truncated, stderr_truncated, and timed_out for process output. result.error gives the failure reason when available. result.dispatched is false for a known pre-dispatch rejection. Unavailable fields are null.",
+      "description": "Run a zsh command on a Mac. Returns {handle, status, output, error}. Status is running, completed, failed, cancelled, timed_out or interrupted. Completed means the command ended, whatever its exit code. Failed means it could not run. Interrupted means nobody knows how it ended, so check its effects before repeating it. Output is {exit_code, stdout, stderr, truncated}, with the last 20,000 characters of each stream. While running, it holds the output so far. Use check to wait longer.",
       "name": "shell",
       "parameters": {
         "additionalProperties": false,
@@ -226,47 +174,257 @@
             "type": "string"
           },
           "cwd": {
-            "description": "Absolute working directory. Use / when unknown.",
+            "description": "An absolute folder path. Use / when unknown.",
             "type": "string"
           },
-          "device_id": {
+          "device": {
+            "description": "A device ID or name.",
             "type": "string"
           },
-          "timeout_seconds": {
+          "handle": {
+            "description": "A new UUID for each call. The same handle with the same request returns the existing work and never runs it again.",
+            "type": "string"
+          },
+          "timeout_ms": {
+            "description": "Stops the command after this time. Leave it out for no limit.",
+            "maximum": 86400000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "wait_ms": {
+            "description": "How long to wait for the work to end. 0 returns at once. The work continues after that.",
+            "maximum": 50000,
+            "minimum": 0,
             "type": "integer"
           }
         },
         "required": [
-          "device_id",
+          "handle",
+          "device",
           "command",
           "cwd",
-          "timeout_seconds"
+          "wait_ms"
         ],
         "type": "object"
       },
-      "strict": true,
+      "strict": false,
       "type": "function"
     },
     {
-      "description": "Capture the desktop or send mouse and keyboard input. action_json is a JSON object using the documented computer actions. Always inspect a fresh screenshot before input. Never use accessibility trees or app-specific APIs.",
+      "description": "Capture a Mac's desktop, or send it mouse and keyboard input. Returns {capture, locked} with the screenshot as an image. Capture before the first input and after an error, and look at each new screenshot before acting. Input being sent does not prove it had the effect you wanted.\n\nActions, with coordinates and window IDs from the latest screenshot:\n{\"operation\":\"capture\"}\n{\"operation\":\"capture\",\"window_id\":1458}\n{\"operation\":\"windows\"}\n{\"operation\":\"show_dock\"}\n{\"operation\":\"click\",\"x\":350,\"y\":600,\"expected_window_id\":1458}\n{\"operation\":\"keys\",\"key_list\":[{\"code\":1,\"flags\":1048576}]}\n{\"operation\":\"paste\",\"text\":\"some text\"}\n{\"operation\":\"drag\",\"x\":559,\"y\":244,\"waypoint_list\":[{\"x\":571,\"y\":244}],\"end_x\":459,\"end_y\":144,\"expected_window_id\":1511}\n\nCoordinates are desktop points. Use the capture's size and window bounds to convert image positions. \"windows\" lists app names, titles, IDs and bounds. Capture a listed window by ID to see it when covered. Another window on top can still take the click.\nA click selects the app that gets the next keys. Use paste for long text. \"show_dock\" reveals a hidden Dock on an unlocked Mac.\nTo move a window, start just inside its top edge and move sideways about 12 points before dragging.\nInput works while the Mac is locked and never unlocks it. When it is unlocked, someone may be using it, and input moves their pointer and focus.\nKey codes: Return 36, Escape 53, Delete 51, a 0, c 8, v 9, 0 29, 1 18, 2 19, 3 20, 4 21, 5 23, 6 22, 7 26, 8 28, 9 25, = 24, - 27, / 44. Flags: Command 1048576, Shift 131072, Option 524288, Control 262144.",
       "name": "computer",
       "parameters": {
         "additionalProperties": false,
         "properties": {
-          "action_json": {
+          "action": {
+            "additionalProperties": false,
+            "properties": {
+              "end_x": {
+                "type": "number"
+              },
+              "end_y": {
+                "type": "number"
+              },
+              "expected_window_id": {
+                "type": "integer"
+              },
+              "key_list": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "flags": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "operation": {
+                "enum": [
+                  "capture",
+                  "windows",
+                  "show_dock",
+                  "click",
+                  "drag",
+                  "keys",
+                  "paste"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "waypoint_list": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "window_id": {
+                "type": "integer"
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "operation"
+            ],
+            "type": "object"
+          },
+          "device": {
+            "description": "A device ID or name.",
             "type": "string"
           },
-          "device_id": {
+          "handle": {
+            "description": "A new UUID for each call. The same handle with the same request returns the existing work and never runs it again.",
             "type": "string"
           }
         },
         "required": [
-          "device_id",
-          "action_json"
+          "handle",
+          "device",
+          "action"
         ],
         "type": "object"
       },
-      "strict": true,
+      "strict": false,
+      "type": "function"
+    },
+    {
+      "description": "Copy a file or folder within a Mac or between Macs. Both paths name the exact item. The copy appears only once it is complete. Output is {path, size, file_count, sha256}. Set overwrite only when the user wants the existing item replaced.",
+      "name": "copy",
+      "parameters": {
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "additionalProperties": false,
+            "properties": {
+              "device": {
+                "description": "A device ID or name.",
+                "type": "string"
+              },
+              "path": {
+                "description": "The absolute path of the exact file or folder.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "device",
+              "path"
+            ],
+            "type": "object"
+          },
+          "handle": {
+            "description": "A new UUID for each call. The same handle with the same request returns the existing work and never runs it again.",
+            "type": "string"
+          },
+          "overwrite": {
+            "type": "boolean"
+          },
+          "source": {
+            "additionalProperties": false,
+            "properties": {
+              "device": {
+                "description": "A device ID or name.",
+                "type": "string"
+              },
+              "path": {
+                "description": "The absolute path of the exact file or folder.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "device",
+              "path"
+            ],
+            "type": "object"
+          },
+          "wait_ms": {
+            "description": "How long to wait for the work to end. 0 returns at once. The work continues after that.",
+            "maximum": 50000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "handle",
+          "source",
+          "destination",
+          "overwrite",
+          "wait_ms"
+        ],
+        "type": "object"
+      },
+      "strict": false,
+      "type": "function"
+    },
+    {
+      "description": "Get the status and output of an earlier call, waiting up to wait_ms for it to end.",
+      "name": "check",
+      "parameters": {
+        "additionalProperties": false,
+        "properties": {
+          "handle": {
+            "description": "The handle of the earlier call.",
+            "type": "string"
+          },
+          "wait_ms": {
+            "description": "How long to wait for the work to end. 0 returns at once. The work continues after that.",
+            "maximum": 50000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "handle",
+          "wait_ms"
+        ],
+        "type": "object"
+      },
+      "strict": false,
+      "type": "function"
+    },
+    {
+      "description": "Stop an earlier command or copy. It cannot undo what already happened.",
+      "name": "cancel",
+      "parameters": {
+        "additionalProperties": false,
+        "properties": {
+          "handle": {
+            "description": "The handle of the earlier call.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "handle"
+        ],
+        "type": "object"
+      },
+      "strict": false,
       "type": "function"
     }
   ]

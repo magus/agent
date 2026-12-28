@@ -1,5 +1,5 @@
-use crate::devices::CopyRequest;
 use crate::devices::device_service::RemoteRequest;
+use crate::devices::file_transfer::CopyRequest;
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
 

@@ -69,7 +69,7 @@ fn test_device_in(
 ) -> Arc<DeviceService> {
     std::fs::create_dir_all(&directory).unwrap();
     let id = certificate_fingerprint(&identity.certificate);
-    let tools = execution_device.then(|| ToolStore::load(directory.clone(), id).unwrap());
+    let tools = execution_device.then(|| ToolStore::new(directory.clone(), id));
     let store_path = Some(directory.join("devices.json"));
     start_test_device(name, identity, store_path, tools)
 }
@@ -88,6 +88,8 @@ fn start_test_device(
         store: Mutex::new(DeviceStore::default()),
         #[cfg(not(target_os = "ios"))]
         transfers: Default::default(),
+        #[cfg(not(target_os = "ios"))]
+        links: Default::default(),
         store_path,
         invitation_by_secret: Mutex::new(HashMap::new()),
         pending_by_id: Mutex::new(HashMap::new()),
@@ -109,26 +111,12 @@ impl DeviceService {
         start_test_device(name, Identity::generate().unwrap(), None, None)
     }
 
-    fn directory(&self) -> &Path {
+    pub(crate) fn directory(&self) -> &Path {
         self.store_path.as_ref().unwrap().parent().unwrap()
     }
 
     fn saved_store(&self) -> DeviceStore {
         DeviceStore::load(self.store_path.as_ref().unwrap()).unwrap()
-    }
-
-    // Route this disposable target to a closed loopback port until it announces its address again.
-    pub(crate) fn disconnect_test_target(&self, device: &str) -> std::net::SocketAddr {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let offline = listener.local_addr().unwrap();
-        let mut store = self.store.lock().unwrap();
-        let peer = store
-            .peer_list
-            .iter_mut()
-            .find(|peer| peer.device.id() == device)
-            .unwrap();
-        peer.device.address = offline;
-        offline
     }
 }
 
@@ -185,7 +173,7 @@ fn central_endpoint_requires_pairing_and_does_not_expose_local_tools() {
     let shell = Tool::Shell {
         command: "echo forbidden".into(),
         cwd: "/".into(),
-        timeout_seconds: 10,
+        timeout_ms: Some(10_000),
     };
     assert!(
         client
@@ -407,7 +395,7 @@ fn remote_shell_survives_disconnect_and_duplicate_submission() {
     let tool = Tool::Shell {
         command: "sleep 0.2; printf x >> count; printf done".into(),
         cwd: directory.clone(),
-        timeout_seconds: 10,
+        timeout_ms: Some(10_000),
     };
     let submit = || RemoteRequest::Submit {
         id: id.clone(),
@@ -424,7 +412,7 @@ fn remote_shell_survives_disconnect_and_duplicate_submission() {
             .call("target", RemoteRequest::Status { id: id.clone() })
             .unwrap();
         if job["status"] != "running" {
-            assert_eq!(job["result"]["stdout"], "done");
+            assert_eq!(job["output"]["stdout"], "done");
             break;
         }
         assert!(started.elapsed() < Duration::from_secs(5));
@@ -432,15 +420,13 @@ fn remote_shell_survives_disconnect_and_duplicate_submission() {
     }
     controller.call("target", submit()).unwrap();
     assert_eq!(std::fs::read(directory.join("count")).unwrap(), b"x");
-    let reloaded = ToolStore::load(directory, target.local_target().id).unwrap();
-    let job = reloaded
-        .get(
-            &certificate_fingerprint(&controller.identity.certificate),
-            &id,
-        )
-        .unwrap();
-    assert_eq!(job.status, "completed");
-    assert!(reloaded.get("another-device", &id).is_err());
+    let other = device("another controller");
+    pair(&other, &target);
+    assert!(
+        other
+            .call("target", RemoteRequest::Status { id: id.clone() })
+            .is_err()
+    );
     assert!(
         controller
             .call(
@@ -450,7 +436,7 @@ fn remote_shell_survives_disconnect_and_duplicate_submission() {
                     tool: Tool::Shell {
                         command: "true".into(),
                         cwd: PathBuf::from("/tmp"),
-                        timeout_seconds: 1
+                        timeout_ms: Some(1000)
                     }
                 }
             )
@@ -467,7 +453,7 @@ fn remote_shell_can_be_cancelled_and_revocation_blocks_new_tools() {
     let tool = Tool::Shell {
         command: "sleep 30".into(),
         cwd: PathBuf::from("/tmp"),
-        timeout_seconds: 60,
+        timeout_ms: Some(60_000),
     };
     controller
         .call(
@@ -511,7 +497,7 @@ fn remote_shell_can_be_cancelled_and_revocation_blocks_new_tools() {
 
 #[test]
 fn paired_copy_upload_download_and_relay_large_executable_tree() {
-    use crate::devices::CopyRequest;
+    use crate::devices::file_transfer::CopyRequest;
     use sha2::{Digest, Sha256};
     use std::io::{Read, Write};
     use std::os::unix::fs::PermissionsExt;
@@ -543,7 +529,7 @@ fn paired_copy_upload_download_and_relay_large_executable_tree() {
             "source":source, "destination":destination
         }))
         .unwrap();
-        controller.copy_files(&request, || Ok(()))
+        controller.copy_between_paired_devices(&request)
     };
     let local = json!({"path":source});
     let first_endpoint = json!({"device":first.local_target().id, "path":remote_path});
@@ -634,33 +620,6 @@ fn registered_names_survive_pairing_refresh_and_restore_the_reported_name() {
             .call("New reported name", RemoteRequest::Info)
             .is_ok()
     );
-}
-
-#[test]
-fn capture_reference_streams_only_one_file_from_the_selected_device() {
-    let controller = device_with_kind("chat service", false);
-    let target = device("mini");
-    pair(&controller, &target);
-
-    let host = target.local_target().id;
-    let directory = target.directory();
-    let path = directory.join("capture.jpg");
-    let bytes = vec![0xa5; 540_000];
-    std::fs::write(&path, &bytes).unwrap();
-
-    let connection = crate::devices::ToolConnection::new(controller);
-    let file = json!({"device":host, "path":path});
-    assert_eq!(
-        connection.read_capture(&host, &file, || Ok(())).unwrap(),
-        bytes
-    );
-
-    let other = json!({"device":"local", "path":path});
-    assert!(connection.read_capture(&host, &other, || Ok(())).is_err());
-    let tree = json!({"device":host, "path":directory});
-    assert!(connection.read_capture(&host, &tree, || Ok(())).is_err());
-    let denied = || Err(std::io::Error::other("Access revoked"));
-    assert!(connection.read_capture(&host, &file, denied).is_err());
 }
 
 #[test]

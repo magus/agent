@@ -6,6 +6,7 @@ mod conversation_json;
 mod default_workspace_name;
 mod device_request;
 mod install;
+mod mcp;
 mod run;
 mod search_sources;
 mod service_paths;

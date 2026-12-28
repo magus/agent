@@ -24,8 +24,11 @@ fn a_workspace_and_its_tools_are_restored_from_one_file() {
     call(json!({
         "workspace_action":"link_with_key", "secret_key":key, "access":{"admin":true,"tool":true}
     }));
-    let device = mac.workspace_device().unwrap();
-    call(json!({"workspace_action":"activate_tool","workspace_id":id,"device":device}));
+    let device = mac.local_target();
+    assert_eq!(
+        call(json!({"workspace_action":"tool_access"})),
+        json!({"allowed":true})
+    );
 
     // The whole workspace is one file. The service adds nothing beside it.
     assert_eq!(list(&directory.0), ["workspaces"]);
@@ -35,16 +38,16 @@ fn a_workspace_and_its_tools_are_restored_from_one_file() {
     let saved: Value =
         serde_json::from_slice(&fs::read(folder.join("workspace.json")).unwrap()).unwrap();
     assert_eq!(saved["secret_key_hash"], key_hash);
-    let saved_device = &saved["device_by_id"][device.id()];
-    assert_eq!(saved_device["name"], "Studio Mac");
-    assert_eq!(saved_device["address"], json!(device.address));
+    assert_eq!(
+        saved["device_by_id"][&device.id],
+        json!({"name":"Studio Mac", "admin":true, "tool":true})
+    );
 
     let restarted_host = DeviceService::test_service("Test service");
     let restarted = WorkspaceService::load(&directory.0, restarted_host).unwrap();
-    let tools = restarted.tools_for(&id, folder.join("transfers"));
-    let targets = tools.target_list();
+    let targets = restarted.tools_for(&id).device_list();
     assert_eq!(targets.len(), 1);
-    assert_eq!(targets[0].id, device.id());
+    assert_eq!(targets[0].id, device.id);
     assert_eq!(targets[0].name, "Studio Mac");
 }
 

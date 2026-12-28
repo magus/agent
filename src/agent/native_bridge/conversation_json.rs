@@ -53,11 +53,13 @@ fn expand_tool_json(value: &mut Value) {
         Value::Array(list) => list.iter_mut().for_each(expand_tool_json),
         Value::Object(fields) => {
             let field = match fields.get("type").and_then(Value::as_str) {
-                Some("function_call" | "response.function_call_arguments.done") => "arguments",
-                Some("function_call_output") => "output",
-                _ => "action_json",
+                Some("function_call" | "response.function_call_arguments.done") => {
+                    Some("arguments")
+                }
+                Some("function_call_output") => Some("output"),
+                _ => None,
             };
-            if let Some(slot) = fields.get_mut(field)
+            if let Some(slot) = field.and_then(|field| fields.get_mut(field))
                 && let Some(text) = slot.as_str()
                 && let Ok(parsed @ (Value::Array(_) | Value::Object(_))) =
                     serde_json::from_str(text)
@@ -77,14 +79,14 @@ mod tests {
     #[test]
     fn decodes_tool_fields_but_preserves_message_text_and_partial_arguments() {
         let mut doc = json!([
-            {"type":"function_call","arguments":r#"{"action_json":"{\"operation\":\"capture\"}"}"#},
+            {"type":"function_call","arguments":r#"{"action":{"operation":"capture"}}"#},
             {"type":"function_call_output","output":"[1,2]"},
             {"type":"function_call_output","output":"not json"},
             {"type":"message","text":"[1,2]"},
             {"type":"response.function_call_arguments.delta","delta":"{"}
         ]);
         expand_tool_json(&mut doc);
-        assert_eq!(doc[0]["arguments"]["action_json"]["operation"], "capture");
+        assert_eq!(doc[0]["arguments"]["action"]["operation"], "capture");
         assert_eq!(doc[1]["output"], json!([1, 2]));
         assert_eq!(doc[2]["output"], "not json");
         assert_eq!(doc[3]["text"], "[1,2]");

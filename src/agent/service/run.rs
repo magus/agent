@@ -18,11 +18,15 @@ pub fn run() -> io::Result<()> {
     }));
     start_admin(device_service, &service_socket()?)?;
 
-    // A local test service shares this Mac's Keychain but not its workspaces.
-    if local_service_file().is_none()
-        && let Err(error) = saved_logins().and_then(|ids| service.remove_leftover_logins(ids))
-    {
-        eprintln!("Could not remove leftover ChatGPT logins: {error}");
+    // A local test service shares this Mac's ports and Keychain but not its workspaces.
+    if local_service_file().is_none() {
+        let test_client = directory.join("test_client.json");
+        if let Err(error) = super::mcp::serve(service.clone(), test_client) {
+            eprintln!("The MCP address is unavailable: {error}");
+        }
+        if let Err(error) = saved_logins().and_then(|ids| service.remove_leftover_logins(ids)) {
+            eprintln!("Could not remove leftover ChatGPT logins: {error}");
+        }
     }
 
     wait_until_deleted(&directory)?;

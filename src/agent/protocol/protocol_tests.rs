@@ -30,7 +30,7 @@ fn conversation_response_round_trips_history_and_tools() {
                 "text": "hostname",
                 "image": "capture.jpg",
                 "request": {
-                    "owner": "service", "id": "original-request-id", "call_id": "call-id",
+                    "id": "original-request-id", "call_id": "call-id",
                     "host": "mini", "tool": {"tool": "shell", "command": "hostname"},
                     "status": "running", "finished": false
                 }

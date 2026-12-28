@@ -119,21 +119,6 @@ impl ChatClient {
             Some(connection) => connection.split('/').next().unwrap().to_owned(),
             None => self.workspace_service.id(),
         };
-        #[cfg(not(target_os = "ios"))]
-        if request["workspace_action"] == "finish_tool_setup" {
-            let workspace = request["workspace_id"]
-                .as_str()
-                .ok_or_else(|| io::Error::other("Missing workspace ID"))?;
-            if service != self.workspace_service.id() {
-                return Err(io::Error::other(
-                    "Tool setup needs a configured workspace service",
-                ));
-            }
-
-            self.devices
-                .activate_workspace_tools(&self.workspace_service, workspace)?;
-            return Ok(json!({"service_id":service}));
-        }
         let mut response = self.service_request(&service, request)?;
         response["service_id"] = json!(service);
         Ok(response)

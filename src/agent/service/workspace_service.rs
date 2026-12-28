@@ -3,23 +3,22 @@ use super::chatgpt::{ChatGptClient, remove_login};
 use super::service_store::ServiceStore;
 use super::workspace_devices::DeviceChange;
 use super::workspace_files::WorkspaceFiles;
-use super::workspace_registry::{
-    DeviceAccess, DeviceRequest, SavedEndpoint, Workspace, WorkspaceRegistry,
-};
-use crate::devices::{DeviceService, ToolConnection};
-use crate::protocol::Endpoint;
+use super::workspace_registry::{DeviceAccess, DeviceRequest, Workspace, WorkspaceRegistry};
+use crate::devices::{DeviceService, WorkspaceTools};
 use crate::protocol::Target;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, Mutex, RwLock};
 
 pub(super) struct WorkspaceService {
     registry: Arc<RwLock<WorkspaceRegistry>>,
     last_contact: Mutex<HashMap<(String, String), u64>>,
     service_by_id: Mutex<HashMap<String, Arc<CentralService>>>,
+    /// A workspace's chats and clients share one record of its tool calls.
+    tools_by_id: Mutex<HashMap<String, Arc<WorkspaceTools>>>,
     devices: Arc<DeviceService>,
     files: WorkspaceFiles,
 }
@@ -28,17 +27,11 @@ impl WorkspaceService {
     pub fn load(directory: &Path, devices: Arc<DeviceService>) -> io::Result<Self> {
         let files = WorkspaceFiles::new(directory);
         let registry = files.load()?;
-        for workspace in registry.workspace_by_id.values() {
-            for device in workspace.device_by_id.values() {
-                if let Some(endpoint) = &device.endpoint {
-                    devices.save_target(endpoint.load(&device.name)?)?;
-                }
-            }
-        }
         Ok(Self {
             registry: Arc::new(RwLock::new(registry)),
             last_contact: Mutex::default(),
             service_by_id: Mutex::default(),
+            tools_by_id: Mutex::default(),
             files,
             devices,
         })
@@ -65,14 +58,26 @@ impl WorkspaceService {
                 deleted.push(id.clone());
             }
         }
+        if deleted.is_empty() {
+            return Ok(());
+        }
         for id in deleted {
             self.registry.write().unwrap().workspace_by_id.remove(&id);
             self.service_by_id.lock().unwrap().remove(&id);
+            self.tools_by_id.lock().unwrap().remove(&id);
             if let Err(error) = remove_login(&id) {
                 eprintln!("Could not remove the ChatGPT login for workspace {id}: {error}");
             }
         }
+        self.close_unused_links();
         Ok(())
+    }
+
+    /// Only a Mac with Tool access in some workspace stays connected.
+    fn close_unused_links(&self) {
+        let registry = self.registry.read().unwrap();
+        self.devices
+            .close_links_without(|device| registry.has_tool_anywhere(device));
     }
 
     pub fn handle(&self, sender: Target, request: Value) -> io::Result<Value> {
@@ -387,31 +392,9 @@ impl WorkspaceService {
                 })?;
                 Ok(json!({"removed":true}))
             }
-            WorkspaceRequest::ActivateTool {
-                workspace_id,
-                device,
-            } => {
-                let granted = {
-                    let registry = self.registry.read().unwrap();
-                    registry.tool_name(&workspace_id, &sender.id).is_some()
-                };
-                if !granted || device.id() != sender.id {
-                    return Err(denied());
-                }
-                let device = self.devices.register_workspace_target(device)?;
-                let endpoint = SavedEndpoint::new(&device);
-                self.update(|registry| {
-                    // A new address applies in every workspace that uses this device.
-                    for workspace in registry.workspace_by_id.values_mut() {
-                        if let Some(device) = workspace.device_by_id.get_mut(&sender.id)
-                            && device.access.tool
-                        {
-                            device.endpoint = Some(endpoint.clone());
-                        }
-                    }
-                    Ok(())
-                })?;
-                Ok(json!({"activated":true}))
+            WorkspaceRequest::ToolAccess => {
+                let registry = self.registry.read().unwrap();
+                Ok(json!({"allowed": registry.has_tool_anywhere(&sender.id)}))
             }
             WorkspaceRequest::LinkStatus { workspace_id } => {
                 let registry = self.registry.read().unwrap();
@@ -488,7 +471,7 @@ impl WorkspaceService {
         let directory = self.files.folder(&id);
         let store = ServiceStore::load(directory.clone())?;
         let client = ChatGptClient::new(&id, workspace.chatgpt_host_id.clone());
-        let devices = self.tools_for(&id, directory.join("transfers"));
+        let devices = self.tools_for(&id);
         let service = Arc::new(CentralService::new(
             Arc::new(store),
             Arc::new(client),
@@ -498,27 +481,48 @@ impl WorkspaceService {
         Ok(service)
     }
 
-    fn tools_for(&self, id: &str, directory: PathBuf) -> Arc<ToolConnection> {
-        let registry = self.registry.clone();
-        let workspace_id = id.to_owned();
-        let device_name = move |target: &str| {
-            let registry = registry.read().unwrap();
-            registry.tool_name(&workspace_id, target).map(str::to_owned)
-        };
-        let grants = self.registry.clone();
-        let workspace_id = id.to_owned();
-        let dispatch = move |target: &str, send: &mut dyn FnMut() -> io::Result<()>| {
-            let registry = grants.read().unwrap();
-            if registry.tool_name(&workspace_id, target).is_none() {
-                return Err(denied());
-            }
-            // Revocation waits only for an admitted dispatch to finish writing its request.
-            send()
-        };
-        ToolConnection::for_workspace(self.devices.clone(), directory, device_name, dispatch)
+    /// None when the workspace was deleted.
+    pub(super) fn workspace_tools(&self, id: &str) -> Option<NamedTools> {
+        self.forget_deleted().ok()?;
+        let registry = self.registry.read().unwrap();
+        let name = registry.workspace_by_id.get(id)?.name.clone();
+        drop(registry);
+        let tools = self.tools_for(id);
+        Some(NamedTools { name, tools })
+    }
+
+    fn tools_for(&self, id: &str) -> Arc<WorkspaceTools> {
+        let mut tools_by_id = self.tools_by_id.lock().unwrap();
+        let tools = tools_by_id.entry(id.into()).or_insert_with(|| {
+            let registry = self.registry.clone();
+            let workspace_id = id.to_owned();
+            let device_list = move || registry.read().unwrap().tool_devices(&workspace_id);
+            let registry = self.registry.clone();
+            let workspace_id = id.to_owned();
+            let send = move |device: &str, send: &mut dyn FnMut() -> io::Result<()>| {
+                let registry = registry.read().unwrap();
+                if !registry.has_tool(&workspace_id, device) {
+                    return Err(denied());
+                }
+                // Removing access waits for this request to leave, so nothing is sent after it.
+                send()
+            };
+            let folder = self.files.folder(id);
+            WorkspaceTools::new(self.devices.clone(), id, &folder, device_list, send)
+        });
+        tools.clone()
     }
 
     fn update<T>(
+        &self,
+        change: impl FnOnce(&mut WorkspaceRegistry) -> io::Result<T>,
+    ) -> io::Result<T> {
+        let result = self.save_change(change);
+        self.close_unused_links();
+        result
+    }
+
+    fn save_change<T>(
         &self,
         change: impl FnOnce(&mut WorkspaceRegistry) -> io::Result<T>,
     ) -> io::Result<T> {
@@ -537,6 +541,12 @@ impl WorkspaceService {
     }
 }
 
+/// The tools of one workspace, with the name its members gave it.
+pub(super) struct NamedTools {
+    pub name: String,
+    pub tools: Arc<WorkspaceTools>,
+}
+
 impl DeviceAccess {
     fn validate(&self) -> io::Result<()> {
         if self.admin || self.tool {
@@ -548,11 +558,33 @@ impl DeviceAccess {
 }
 
 impl WorkspaceRegistry {
-    /// The name of a device whose tools this workspace can use.
-    fn tool_name(&self, workspace_id: &str, device_id: &str) -> Option<&str> {
-        let workspace = self.workspace_by_id.get(workspace_id)?;
-        let device = workspace.device_by_id.get(device_id)?;
-        device.access.tool.then_some(device.name.as_str())
+    fn has_tool(&self, workspace_id: &str, device_id: &str) -> bool {
+        self.workspace_by_id
+            .get(workspace_id)
+            .and_then(|workspace| workspace.device_by_id.get(device_id))
+            .is_some_and(|device| device.access.tool)
+    }
+
+    fn has_tool_anywhere(&self, device_id: &str) -> bool {
+        self.workspace_by_id
+            .keys()
+            .any(|workspace| self.has_tool(workspace, device_id))
+    }
+
+    /// The devices whose tools this workspace can use.
+    fn tool_devices(&self, workspace_id: &str) -> Vec<Target> {
+        let mut devices = Vec::new();
+        if let Some(workspace) = self.workspace_by_id.get(workspace_id) {
+            for (id, device) in &workspace.device_by_id {
+                if device.access.tool {
+                    devices.push(Target {
+                        id: id.clone(),
+                        name: device.name.clone(),
+                    });
+                }
+            }
+        }
+        devices
     }
 
     fn check_distinct_key(&self, id: &str, key_hash: &str) -> io::Result<()> {
@@ -626,10 +658,8 @@ fn denied() -> io::Error {
 )]
 enum WorkspaceRequest {
     Memberships,
-    ActivateTool {
-        workspace_id: String,
-        device: Endpoint,
-    },
+    /// Whether the asking device may offer its tools to any workspace.
+    ToolAccess,
     LinkStatus {
         workspace_id: String,
     },

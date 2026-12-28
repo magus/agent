@@ -1,0 +1,17 @@
+Capture a Mac's desktop, or send it mouse and keyboard input. Returns {capture, locked} with the screenshot as an image. Capture before the first input and after an error, and look at each new screenshot before acting. Input being sent does not prove it had the effect you wanted.
+
+Actions, with coordinates and window IDs from the latest screenshot:
+{"operation":"capture"}
+{"operation":"capture","window_id":1458}
+{"operation":"windows"}
+{"operation":"show_dock"}
+{"operation":"click","x":350,"y":600,"expected_window_id":1458}
+{"operation":"keys","key_list":[{"code":1,"flags":1048576}]}
+{"operation":"paste","text":"some text"}
+{"operation":"drag","x":559,"y":244,"waypoint_list":[{"x":571,"y":244}],"end_x":459,"end_y":144,"expected_window_id":1511}
+
+Coordinates are desktop points. Use the capture's size and window bounds to convert image positions. "windows" lists app names, titles, IDs and bounds. Capture a listed window by ID to see it when covered. Another window on top can still take the click.
+A click selects the app that gets the next keys. Use paste for long text. "show_dock" reveals a hidden Dock on an unlocked Mac.
+To move a window, start just inside its top edge and move sideways about 12 points before dragging.
+Input works while the Mac is locked and never unlocks it. When it is unlocked, someone may be using it, and input moves their pointer and focus.
+Key codes: Return 36, Escape 53, Delete 51, a 0, c 8, v 9, 0 29, 1 18, 2 19, 3 20, 4 21, 5 23, 6 22, 7 26, 8 28, 9 25, = 24, - 27, / 44. Flags: Command 1048576, Shift 131072, Option 524288, Control 262144.

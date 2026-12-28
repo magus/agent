@@ -70,7 +70,6 @@ impl Workspace {
             .or_insert_with(|| WorkspaceDevice {
                 name,
                 access: DeviceAccess::default(),
-                endpoint: None,
             });
         member.access.admin |= access.admin;
         member.access.tool |= access.tool;

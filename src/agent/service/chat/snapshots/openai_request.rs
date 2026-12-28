@@ -134,6 +134,9 @@ fn typescript_type(
         "object" => {
             let type_name = match type_name {
                 "Args" => "Args",
+                "action" => "Action",
+                "waypoint_list" => "Point",
+                "key_list" => "Key",
                 "source" | "destination" => "DevicePath",
                 "filters" => "Filters",
                 "image_settings" => "ImageSettings",
@@ -154,7 +157,7 @@ fn typescript_type(
                 if field["type"] == "integer" {
                     limits.push("integer".into());
                 }
-                for key in ["minLength", "minItems", "maxItems", "minimum"] {
+                for key in ["minLength", "minItems", "maxItems", "minimum", "maximum"] {
                     if let Some(value) = field.get(key) {
                         limits.push(format!("{key}: {value}"));
                     }

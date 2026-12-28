@@ -1,6 +1,6 @@
 use super::central_login::CentralLogin;
 use super::service_store::ServiceStore;
-use crate::devices::ToolConnection;
+use crate::devices::WorkspaceTools;
 use crate::protocol::Target;
 use crate::protocol::{ConversationResponse, ServiceListing, ServiceRequest};
 use crate::service::chat::AgentLoop;
@@ -15,7 +15,7 @@ pub(super) struct CentralService {
     login: CentralLogin,
     store: Arc<ServiceStore>,
     client: Arc<ChatGptClient>,
-    devices: Arc<ToolConnection>,
+    devices: Arc<WorkspaceTools>,
     loop_by_id: Mutex<HashMap<String, Arc<AgentLoop>>>,
 }
 
@@ -23,7 +23,7 @@ impl CentralService {
     pub fn new(
         store: Arc<ServiceStore>,
         client: Arc<ChatGptClient>,
-        devices: Arc<ToolConnection>,
+        devices: Arc<WorkspaceTools>,
     ) -> Self {
         Self {
             login: CentralLogin::new(),
@@ -39,7 +39,7 @@ impl CentralService {
         match request {
             ServiceRequest::List => serde_json::to_value(ServiceListing {
                 conversation_list: self.store.conversation_list(),
-                target_list: self.devices.target_list(),
+                target_list: self.devices.device_list(),
                 default_target_list: self.store.default_target_list(&sender.id),
                 model_settings: self.store.model_settings(&sender.id),
                 service: self.devices.local_device(),
@@ -134,7 +134,7 @@ impl CentralService {
                     running: agent.running(),
                     revision: agent.revision(),
                     image_by_id,
-                    target_list: agent.allowed_target_list()?,
+                    target_list: agent.allowed_device_list(),
                 })
                 .map_err(io::Error::other)
             }
@@ -222,7 +222,7 @@ impl CentralService {
     }
 
     fn validate_targets(&self, target_list: &[String]) -> io::Result<()> {
-        let available = self.devices.target_list();
+        let available = self.devices.device_list();
         if target_list
             .iter()
             .any(|id| !available.iter().any(|target| &target.id == id))
@@ -271,7 +271,8 @@ mod tests {
 
         let store = Arc::new(ServiceStore::load(directory.clone()).unwrap());
         let client = Arc::new(ChatGptClient::new("test", "urn:uuid:test".into()));
-        let devices = ToolConnection::new(crate::devices::device_with_kind("service", false));
+        let workspace = crate::devices::TestWorkspace::new();
+        let devices = workspace.tools.clone();
         let service = CentralService::new(store.clone(), client, devices);
         let send = json!({"action":"send", "id":first, "message_id":receipt, "model":"model", "prompt":"Saved question"});
         assert_eq!(

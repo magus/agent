@@ -11,6 +11,8 @@ use std::io;
 use std::net::{SocketAddr, ToSocketAddrs};
 #[cfg(not(target_os = "ios"))]
 use std::sync::Arc;
+#[cfg(not(target_os = "ios"))]
+use std::time::Duration;
 
 impl DeviceService {
     pub fn find_device(&self, host: &str) -> io::Result<Value> {
@@ -81,6 +83,26 @@ impl DeviceService {
             description: verified,
             node_id,
         })
+    }
+
+    /// Macs call the service. It never looks for them.
+    #[cfg(not(target_os = "ios"))]
+    pub(super) fn listen_when_tailscale_is_ready(self: &Arc<Self>) {
+        let service = self.clone();
+        std::thread::spawn(move || {
+            while let Err(error) = service.listen_on_tailscale() {
+                *service.connection_status.lock().unwrap() = error.to_string();
+                std::thread::sleep(Duration::from_secs(5));
+            }
+            *service.connection_status.lock().unwrap() = "Connected through Tailscale".into();
+        });
+    }
+
+    #[cfg(not(target_os = "ios"))]
+    fn listen_on_tailscale(self: &Arc<Self>) -> io::Result<()> {
+        let mut address = tailscale::status()?.this_device.address()?;
+        address.set_port(self.port);
+        self.listen(address)
     }
 
     #[cfg(not(target_os = "ios"))]

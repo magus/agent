@@ -33,5 +33,8 @@ tool_names! {
     ShowDesktopPermissions => "show_desktop_permissions",
     Shell => "shell",
     Computer => "computer",
+    State => "state",
+    Check => "check",
+    Cancel => "cancel",
     Conversations => "conversations",
 }

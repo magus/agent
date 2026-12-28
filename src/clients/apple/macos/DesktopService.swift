@@ -19,13 +19,18 @@ final class DesktopService {
         }
     }
 
-    private func launch() throws {
-        let helper = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/desktop_service")
-        stop_orphaned_helpers(at: helper.path)
-        let directory = try FileManager.default.url(
+    /// Holds the desktop service's socket, its log and this Mac's saved tool calls.
+    static func runtime_directory() throws -> URL {
+        try FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask,
             appropriateFor: nil, create: true
         ).appendingPathComponent("Agent", isDirectory: true)
+    }
+
+    private func launch() throws {
+        let helper = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/desktop_service")
+        stop_orphaned_helpers(at: helper.path)
+        let directory = try Self.runtime_directory()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let log_url = directory.appendingPathComponent("service.log")
         if !FileManager.default.fileExists(atPath: log_url.path) {

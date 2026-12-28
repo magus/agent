@@ -127,8 +127,18 @@ This installs `~/Library/LaunchAgents/com.iamnoah.agent.service.plist`. The serv
 continues while the screen is locked, and restarts after a process failure. It does not run before
 that user logs in after a reboot. It runs separately from the desktop UI and Swift helper.
 
-The service listens on tailnet port 47322. Execution devices use 47321. The configured service
-hosts workspaces. Each client installation can link to several workspaces on that service.
+The service listens on tailnet port 47322. Agent apps connect to it there, and a Mac with Tool access
+keeps one connection open so the service can reach its tools. The service never connects to a device.
+Each client installation can link to several workspaces on that service.
+
+Claude Code and Codex use an MCP address at `127.0.0.1:47323` on the mini. Tailscale adds HTTPS and
+keeps it inside the tailnet. This needs setting up once.
+
+```sh
+tailscale serve --bg 47323
+```
+
+Turn it off with `tailscale serve --https=443 off`.
 
 ## Files
 
@@ -138,8 +148,10 @@ The service keeps its files apart from the Mac app, which uses
 ```text
 ~/Library/Application Support/AgentService/
 ├── service.sock              reached by `agent service device`
+├── test_client.json          the temporary MCP test token, until client sign-in is built
 └── workspaces/<workspace_id>/
-    └── workspace.json
+    ├── workspace.json
+    └── tool_calls/           each tool call with its result and screenshot
 
 ~/Library/Logs/AgentService/service.log
 ```
@@ -149,13 +161,15 @@ The service keeps its files apart from the Mac app, which uses
 - `name`
 - `secret_key_hash`
 - `chatgpt_host_id`, which identifies the workspace to ChatGPT at sign-in
-- `device_by_id`, with each device's name, `admin` and `tool` access, and the address and
-  certificate a Tool device reports when it turns on its tools
+- `device_by_id`, with each device's name and its `admin` and `tool` access
 - `device_request_by_id`, the join requests an Admin can approve or deny for ten minutes
 - `invite_by_id`, with the access each invite offers
 - `client_by_id`
 
 Conversations add `conversations.json`, `conversations/` and `transfers/` to the same folder.
+
+`test_client.json` holds the hash of the test token, one `workspace_id` and one `device_id`. The
+service reads it on every request, so deleting it turns the token off at once.
 
 Keychain holds the secrets. The service's identity is `com.iamnoah.agent.service`. Every app
 build trusts its certificate, so keep that entry. Each workspace's ChatGPT login is
@@ -185,8 +199,9 @@ device or **×** to deny the request.
 Use the pencil in **Devices** to edit a name or change [access](workspaces/README.md#access).
 The device also needs local approval for the tools it provides.
 
-A device with Tool access sends its address when it turns on its tools. The service saves it
-in each workspace where the device has Tool access.
+A Mac with Tool access connects to the service while Agent is open and reconnects after a drop.
+Removing its Tool access closes that connection. A Mac that is asleep, or where Agent is closed,
+shows as offline and runs nothing.
 
 ## Recovery
 

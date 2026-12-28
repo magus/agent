@@ -41,7 +41,7 @@ pub(crate) fn start_admin(service: Arc<DeviceService>, socket: &Path) -> io::Res
 
 fn dispatch(service: &Arc<DeviceService>, request: LocalRequest) -> io::Result<Value> {
     match request {
-        LocalRequest::Copy(request) => service.copy_from_cli(request),
+        LocalRequest::Copy(request) => service.copy_between_paired_devices(&request),
         LocalRequest::List => Ok(service.snapshot()),
         LocalRequest::Configure { address, name } => service.configure(address, name),
         LocalRequest::Invite => service.invite(),

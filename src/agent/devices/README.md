@@ -70,7 +70,7 @@ Submit a shell request with a fresh UUID. Submission returns before execution fi
       "tool": "shell",
       "command": "pwd",
       "cwd": "/Users/joah",
-      "timeout_seconds": 30
+      "timeout_ms": 30000
     }
   }
 }
@@ -88,18 +88,19 @@ Use `cancel` instead of `status` to request cancellation.
 
 ## Execution rules
 
-- Reusing a request ID with the same owner and payload returns its existing status or result.
-  A changed payload or owner is rejected. IDs and results survive app restarts.
+- Reusing a handle with the same request returns its existing status or result. A changed request is
+  rejected. Each caller has its own handles. They and their results survive restarts.
 - Commands continue when the client disconnects. If the target app stops before saving a result,
   the request becomes `interrupted` on restart and is not rerun.
-- Cancellation kills a running shell's process group. A desktop action already dispatched cannot
-  be undone; its result records `cancellation_requested` if cancellation arrived too late.
-- Shell output is capped at 1 MiB per stream and reports truncation. Commands require an absolute
-  working directory and a timeout of 1–86400 seconds. Processes that remain in the shell's process
-  group stop with the command.
+- Cancellation kills a running shell's process group. A desktop action already sent cannot be undone.
+  It keeps its real result.
+- The last 20,000 characters of each output stream are kept, and `truncated` says if any were dropped.
+  Commands require an absolute working directory. `timeout_ms` is optional, up to 24 hours. Processes
+  that remain in the shell's process group stop with the command.
 - Each device accepts at most 16 running requests. This is a resource limit, not desktop scheduling.
 - Revocation prevents new requests, including result retrieval. It does not undo or stop work already
   accepted. Cancel that work before revoking if needed.
-- Requests and results are private files under `~/Library/Application Support/Agent/requests/`
-  on the Mac that runs the tools. iPhones and the workspace service keep none.
-  They can contain command output and screenshots. Automatic retention cleanup is not implemented.
+- Requests and results are private files under `~/Library/Application Support/Agent/tool_calls/`
+  on the Mac that runs the tools. The [workspace service](../../../docs/central-service.md#files) keeps
+  its own copy of each workspace call. iPhones keep none. They can contain command output and
+  screenshots. Automatic retention cleanup is not implemented.

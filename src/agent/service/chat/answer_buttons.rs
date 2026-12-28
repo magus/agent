@@ -21,7 +21,6 @@ impl Conversation {
         };
         let mut entry = Entry::text("Tool", "");
         entry.request = Some(ToolRequest {
-            owner: String::new(),
             host: String::new(),
             id: uuid::Uuid::new_v4().to_string(),
             call_id: call_id.into(),

@@ -19,7 +19,7 @@ Screens 01–09 are built. These steps come next, in order.
 
 | Step                              | Status | Done when                                                                                                                 |
 | --------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------- |
-| 1. Prove the connection           | TODO   | Claude Code runs a command on the MacBook through the mini, and the service never connects to the MacBook.                |
+| 1. Prove the connection           | DONE   | Claude Code runs a command on the MacBook through the mini, and the service never connects to the MacBook.                |
 | 2. Move to a public server        | TODO   | Everything works with Tailscale off on every device.                                                                      |
 | 3. Add sign-in, screens 10 and 11 | TODO   | A fresh Mac, iPhone and Claude setup works from start to finish, and a second Claude is turned away from the same client. |
 
@@ -66,7 +66,8 @@ pass through the server, so its data allowance should run out before its memory.
 on the real server.
 
 Claude Code supports WebSocket for MCP only without browser sign-in, and Codex does not list it. Use
-HTTPS for both. A long command can stream its progress over the same request.
+HTTPS for both. A command that outlasts its call returns its output so far, and `check` waits for the
+rest. This keeps each call shorter than the time either app allows.
 
 ## Proposed screen map
 
@@ -310,7 +311,26 @@ URLs, command output, and logs.
 
 ## Use a workspace’s devices
 
-A client’s MCP address offers four tools: state, shell, computer use, and file copy.
+A client’s MCP address offers six tools. Four do the work: **state**, **shell**, **computer** and
+**copy**. Two follow up on it: **check** gets the result of an earlier call, and **cancel** stops it.
+
+```text
+state()    -> { workspace, device_list: [{ id, name, online, tool_list }] }
+shell({ handle, device, command, cwd, wait_ms, timeout_ms? })
+computer({ handle, device, action })
+copy({ handle, source: { device, path }, destination: { device, path }, overwrite, wait_ms })
+check({ handle, wait_ms })
+cancel({ handle })
+```
+
+All except state return `{ handle, status, output, error }`. The status is running, completed, failed,
+cancelled, timed_out or interrupted. Interrupted means nobody knows how the work ended, so it is never
+run again.
+
+The app makes a new `handle`, a UUID, for each call. Sending the same call again returns the existing
+work. A different request with a used handle is refused, and a handle works only for the client that
+made it. `wait_ms` limits how long a call waits, up to 50 seconds. The work continues after that.
+`timeout_ms` stops the command.
 
 **State** returns the workspace name and the devices available to the client. For each device, return
 its GUID, current workspace name, availability, and supported operations. Include selected offline

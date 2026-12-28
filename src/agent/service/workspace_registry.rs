@@ -1,10 +1,7 @@
 use super::workspace_clients::WorkspaceClient;
-use crate::protocol::{Endpoint, Target};
-use base64::{Engine, engine::general_purpose::STANDARD};
+use crate::protocol::Target;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::io;
-use std::net::SocketAddr;
 
 /// Every workspace the service hosts, as saved in their folders.
 #[derive(Clone, Default)]
@@ -32,35 +29,6 @@ pub(super) struct WorkspaceDevice {
     pub name: String,
     #[serde(flatten)]
     pub access: DeviceAccess,
-    /// Saved when the device turns on its tools, so the service can reach it.
-    #[serde(flatten, skip_serializing_if = "Option::is_none")]
-    pub endpoint: Option<SavedEndpoint>,
-}
-
-#[derive(Clone, Deserialize, Serialize, PartialEq)]
-pub(super) struct SavedEndpoint {
-    address: SocketAddr,
-    /// Base64 keeps the certificate on one line of the file.
-    certificate: String,
-}
-
-impl SavedEndpoint {
-    pub fn new(device: &Endpoint) -> Self {
-        Self {
-            address: device.address,
-            certificate: STANDARD.encode(&device.certificate),
-        }
-    }
-
-    pub fn load(&self, name: &str) -> io::Result<Endpoint> {
-        Ok(Endpoint {
-            name: name.into(),
-            address: self.address,
-            certificate: STANDARD
-                .decode(&self.certificate)
-                .map_err(io::Error::other)?,
-        })
-    }
 }
 
 #[derive(Clone, Default, Deserialize, Serialize, PartialEq)]

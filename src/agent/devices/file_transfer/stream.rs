@@ -8,7 +8,7 @@ use std::io::{self, Read, Write};
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 
-pub(in crate::devices) const MANIFEST_LIMIT: usize = 4 * 1024 * 1024;
+pub(super) const MANIFEST_LIMIT: usize = 4 * 1024 * 1024;
 const CHUNK_SIZE: usize = 256 * 1024;
 
 #[derive(Serialize, Deserialize)]
@@ -19,7 +19,7 @@ pub(crate) struct Receipt {
     pub sha256: String,
 }
 
-pub(in crate::devices) fn send_files(
+pub(super) fn send_files(
     stream: &mut impl Write,
     root: &Path,
     manifest: &Manifest,
@@ -44,7 +44,7 @@ pub(in crate::devices) fn send_files(
     transport::send(stream, &digest)
 }
 
-pub(in crate::devices) fn receive_files(
+pub(super) fn receive_files(
     stream: &mut (impl Read + Write),
     destination: &Path,
     staging_parent: &Path,
@@ -119,7 +119,7 @@ fn entry_path(root: &Path, relative: &Path) -> PathBuf {
     }
 }
 
-pub(in crate::devices) fn copy_bytes(
+pub(super) fn copy_bytes(
     reader: &mut impl Read,
     writer: &mut impl Write,
     mut remaining: u64,

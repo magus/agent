@@ -49,6 +49,11 @@ fn dispatch(request: Request) -> io::Result<Value> {
     use crate::devices::workspace_service_request;
 
     match request {
+        #[cfg(not(target_os = "ios"))]
+        Request::ServeTools { name, directory } => {
+            crate::devices::keep_connected(directory.into(), name)?;
+            return Ok(json!({}));
+        }
         Request::WorkspaceMemberships { name } => {
             return workspace_service_request(name, json!({"workspace_action": "memberships"}));
         }
@@ -396,12 +401,20 @@ fn dispatch(request: Request) -> io::Result<Value> {
         | Request::CancelLink { .. }
         | Request::BeginLink { .. }
         | Request::LinkWorkspaceWithKey { .. } => unreachable!(),
+        #[cfg(not(target_os = "ios"))]
+        Request::ServeTools { .. } => unreachable!(),
     }
 }
 
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 enum Request {
+    /// Offers this Mac's tools to its workspaces while the app runs.
+    #[cfg(not(target_os = "ios"))]
+    ServeTools {
+        name: String,
+        directory: String,
+    },
     PreviewInvite {
         name: String,
         invite_id: String,

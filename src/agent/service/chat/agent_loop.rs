@@ -1,13 +1,12 @@
 use super::conversation::Conversation;
 use super::model_request::{model_device, model_request};
 use super::response_preview::ResponsePreview;
-use crate::devices::ToolConnection;
+use crate::devices::{ToolCaller, ToolOutcome, ToolStatus, WorkspaceTools};
 use crate::protocol::Target;
 use crate::protocol::ToolName;
 use crate::protocol::{ConversationView, Entry, ToolRequest};
 use crate::service::ServiceStore;
 use crate::service::chatgpt::ChatGptClient;
-use base64::Engine;
 use serde_json::{Value, json};
 use std::io;
 use std::path::PathBuf;
@@ -17,12 +16,11 @@ use std::time::Duration;
 
 pub(crate) struct AgentLoop {
     pub client: Arc<ChatGptClient>,
-    pub devices: Arc<ToolConnection>,
+    pub devices: Arc<WorkspaceTools>,
     pub(super) conversation: Mutex<Conversation>,
     pub(super) directory: PathBuf,
     pub(super) running: AtomicBool,
     pub(super) stopped: AtomicBool,
-    submission: Mutex<()>,
     pub(super) execution: Mutex<()>,
     policy: Arc<ServiceStore>,
     id: String,
@@ -35,7 +33,7 @@ pub(crate) struct AgentLoop {
 impl AgentLoop {
     pub fn load(
         client: Arc<ChatGptClient>,
-        devices: Arc<ToolConnection>,
+        devices: Arc<WorkspaceTools>,
         directory: PathBuf,
         policy: Arc<ServiceStore>,
         id: String,
@@ -61,7 +59,6 @@ impl AgentLoop {
             directory,
             running: AtomicBool::new(false),
             stopped: AtomicBool::new(false),
-            submission: Mutex::new(()),
             revision: AtomicU64::new(0),
             run_id: AtomicU64::new(0),
             response_preview: Mutex::new(ResponsePreview::default()),
@@ -69,14 +66,36 @@ impl AgentLoop {
         Ok(agent)
     }
 
-    pub fn allowed_target_list(&self) -> io::Result<Vec<Target>> {
-        let record = self.policy.get(&self.id)?;
-        Ok(self
-            .devices
-            .target_list()
-            .into_iter()
-            .filter(|target| record.allowed_target_list.contains(&target.id))
-            .collect())
+    pub fn allowed_device_list(&self) -> Vec<Target> {
+        self.devices.allowed_devices(&self.stopping_caller())
+    }
+
+    /// Starts nothing after the user stops the task. The access check holds a lock until the
+    /// request is on its way, so a stop always reaches the Mac after the work it stops.
+    fn caller(self: &Arc<Self>) -> ToolCaller {
+        let agent = self.clone();
+        ToolCaller {
+            send_with_access: Arc::new(move |device, send| {
+                agent.policy.with_target_access(&agent.id, device, || {
+                    agent.check_stopped()?;
+                    send()
+                })
+            }),
+            ..self.stopping_caller()
+        }
+    }
+
+    /// The same caller, still able to cancel and check after a stop.
+    fn stopping_caller(&self) -> ToolCaller {
+        let policy = self.policy.clone();
+        let conversation = self.id.clone();
+        ToolCaller {
+            id: format!("chat-{conversation}"),
+            send_with_access: Arc::new(move |device, send| {
+                policy.with_target_access(&conversation, device, send)
+            }),
+            uses_transfers: true,
+        }
     }
 
     pub fn revision(&self) -> u64 {
@@ -213,7 +232,10 @@ impl AgentLoop {
         });
     }
 
-    fn respond_to_prompt(&self, mut settings: crate::protocol::ModelSettings) -> io::Result<()> {
+    fn respond_to_prompt(
+        self: &Arc<Self>,
+        mut settings: crate::protocol::ModelSettings,
+    ) -> io::Result<()> {
         if settings.model.is_empty() {
             self.check_stopped()?;
             let model = self
@@ -238,30 +260,15 @@ impl AgentLoop {
 
     pub fn stop(self: &Arc<Self>) {
         self.stopped.store(true, Ordering::SeqCst);
-        let run_id = self.run_id.load(Ordering::SeqCst);
-        let request_list: Vec<ToolRequest> = self
-            .conversation
-            .lock()
-            .unwrap()
-            .entry_list
-            .iter()
-            .filter_map(|entry| entry.request.clone())
-            .filter(|request| {
-                !request.finished
-                    && request.tool["tool"] != ToolName::Copy.as_str()
-                    && !request.is_button_question()
-            })
-            .collect();
         let agent = self.clone();
         std::thread::spawn(move || {
-            let _submission = agent.submission.lock().unwrap();
-            for request in request_list {
-                let message = match agent.devices.cancel(&request.host, &request.id) {
-                    Ok(_) => "Stop requested. Submitted actions may already have acted; retrieve their results.".into(),
-                    Err(error) => format!("Stopped. Cancellation could not be confirmed. {error}"),
-                };
-                if agent.run_id.load(Ordering::SeqCst) == run_id {
-                    agent.report(message);
+            // A command can outlive the call that started it.
+            for request in agent.tool_requests(|request| request.status == "running") {
+                let arguments = json!({"handle": request.tool["handle"]});
+                let caller = agent.stopping_caller();
+                let outcome = agent.devices.call(&caller, ToolName::Cancel, arguments);
+                if let Err(error) = agent.update_tool_entry(&request.id, &outcome) {
+                    eprintln!("Could not save a stopped tool. {error}");
                 }
             }
         });
@@ -274,45 +281,15 @@ impl AgentLoop {
         }
         let agent = self.clone();
         std::thread::spawn(move || {
-            let request_list: Vec<ToolRequest> = agent
-                .conversation
-                .lock()
-                .unwrap()
-                .entry_list
-                .iter()
-                .filter_map(|entry| entry.request.clone())
-                .filter(|request| {
-                    !request.finished
-                        && request.tool["tool"] != ToolName::Copy.as_str()
-                        && !request.is_button_question()
-                })
-                .collect();
             let result = (|| {
-                for request in request_list {
-                    let job = match agent.policy.with_target_access(
-                        &agent.id,
-                        &request.host,
-                        || {
-                            agent
-                                .devices
-                                .status_for(&request.host, &request.id, &request.owner)
-                        },
-                    ) {
-                        Ok(job) => job,
-                        Err(error) if error.to_string() == "Request not found" => {
-                            json!({"status":"not_found", "result":{"error":"No saved result is accessible to this device. No action was repeated."}})
-                        }
-                        Err(error) => return Err(error),
-                    };
-                    agent.record_result(&request.id, &request.host, job)?;
+                for request in agent.tool_requests(|request| !request.finished) {
+                    let arguments = json!({"handle": request.tool["handle"], "wait_ms": 0});
+                    let caller = agent.stopping_caller();
+                    let outcome = agent.devices.call(&caller, ToolName::Check, arguments);
+                    agent.finish_call(&request, outcome)?;
                 }
                 agent.change(|conversation| {
-                    conversation.status = if conversation.pending() {
-                        "A tool is still running. Retrieve again to check."
-                    } else {
-                        "Results retrieved. Send a prompt to continue."
-                    }
-                    .into();
+                    conversation.status = "Results retrieved. Send a prompt to continue.".into();
                     Ok(())
                 })
             })();
@@ -326,8 +303,18 @@ impl AgentLoop {
         Ok(())
     }
 
+    fn tool_requests(&self, matches: impl Fn(&ToolRequest) -> bool) -> Vec<ToolRequest> {
+        let conversation = self.conversation.lock().unwrap();
+        conversation
+            .entry_list
+            .iter()
+            .filter_map(|entry| entry.request.clone())
+            .filter(|request| !request.is_button_question() && matches(request))
+            .collect()
+    }
+
     fn run(
-        &self,
+        self: &Arc<Self>,
         settings: crate::protocol::ModelSettings,
         respond: impl Fn(Value, &'static str, bool) -> io::Result<Value>,
     ) -> io::Result<()> {
@@ -336,7 +323,7 @@ impl AgentLoop {
         loop {
             self.check_stopped()?;
             let mut target_list = Vec::new();
-            for target in self.allowed_target_list()? {
+            for target in self.allowed_device_list() {
                 let info = self.devices.info(&target.id);
                 target_list.push(model_device(&target, info));
             }
@@ -455,13 +442,10 @@ impl AgentLoop {
                         }
                     }
                     Some(ToolName::Search) => next_search = self.prepare_search(call)?,
-                    Some(ToolName::Copy) => self.copy_files(call)?,
                     Some(ToolName::ShowDesktopPermissions) => {
                         self.show_desktop_permissions(call)?
                     }
-                    Some(ToolName::Shell | ToolName::Computer | ToolName::Conversations) | None => {
-                        self.execute_call(call)?
-                    }
+                    _ => self.execute_call(call)?,
                 }
             }
         }
@@ -557,64 +541,13 @@ impl AgentLoop {
         Ok(tool)
     }
 
-    fn copy_files(&self, call: &Value) -> io::Result<()> {
-        let call_id = call["call_id"]
-            .as_str()
-            .ok_or_else(|| io::Error::other("Missing copy call ID"))?;
-        let arguments: Value =
-            serde_json::from_str(call["arguments"].as_str().unwrap_or("")).unwrap_or(Value::Null);
-        let id = uuid::Uuid::new_v4().to_string();
-        let mut entry = Entry::text("Tool", "");
-        entry.request = Some(ToolRequest {
-            id: id.clone(),
-            call_id: call_id.into(),
-            owner: self.local.id.clone(),
-            host: arguments["destination"]["device"]
-                .as_str()
-                .unwrap_or("local")
-                .to_owned(),
-            tool: json!({"tool":ToolName::Copy, "source":arguments["source"], "destination":arguments["destination"], "overwrite":arguments["overwrite"]}),
-            status: "running".into(),
-            finished: false,
-        });
-        self.change(|conversation| {
-            conversation.entry_list.push(entry);
-            Ok(())
-        })?;
-
-        let result = (|| {
-            let copy: crate::devices::CopyRequest = serde_json::from_value(arguments)?;
-            self.devices.copy_files(&copy, || {
-                self.check_stopped()?;
-                for endpoint in [&copy.source, &copy.destination] {
-                    let local = endpoint.device == "local" || endpoint.device == self.local.id;
-                    if local && self.devices.has_confined_local_files() {
-                        continue;
-                    }
-                    let host = if local {
-                        &self.local.id
-                    } else {
-                        &endpoint.device
-                    };
-                    self.policy.with_target_access(&self.id, host, || Ok(()))?;
-                }
-                Ok(())
-            })
-        })();
-        let job = match result {
-            Ok(receipt) => json!({"status":"completed","result":receipt}),
-            Err(error) => json!({"status":"failed","result":{"error":error.to_string()}}),
-        };
-        self.record_result(&id, &self.local.id, job)
-    }
-
     fn show_desktop_permissions(&self, call: &Value) -> io::Result<()> {
         let call_id = call["call_id"]
             .as_str()
             .ok_or_else(|| io::Error::other("Missing permission setup call ID"))?;
         let arguments = serde_json::from_str::<Value>(call["arguments"].as_str().unwrap_or(""))
             .unwrap_or(Value::Null);
-        let target_list = self.allowed_target_list()?;
+        let target_list = self.allowed_device_list();
         let target = target_list
             .iter()
             .find(|target| Some(target.id.as_str()) == arguments["device_id"].as_str());
@@ -638,170 +571,100 @@ impl AgentLoop {
         })
     }
 
-    fn execute_call(&self, call: &Value) -> io::Result<()> {
+    fn execute_call(self: &Arc<Self>, call: &Value) -> io::Result<()> {
         self.check_stopped()?;
         let call_id = call["call_id"]
             .as_str()
             .ok_or_else(|| io::Error::other("Missing tool call ID"))?;
-        let parsed = parse_call(call).and_then(|(host, tool)| {
-            self.policy
-                .with_target_access(&self.id, &host, || self.devices.validate(&host, &tool))?;
-            Ok((host, tool))
-        });
-        let (host, tool) = match parsed {
-            Ok(parsed) => parsed,
-            Err(error) => {
-                return self.change(|conversation| {
-                    let status = if error.kind() == io::ErrorKind::PermissionDenied {
-                        "denied"
-                    } else {
-                        "failed"
-                    };
-                    let output =
-                        super::shell_output::unsubmitted_output(call, status, &error.to_string());
-                    conversation.input_list.push(
-                        json!({"type":"function_call_output", "call_id":call_id, "output":output}),
-                    );
-                    conversation
-                        .entry_list
-                        .push(Entry::text("Tool error", error.to_string()));
-                    Ok(())
-                });
-            }
-        };
-        let id = uuid::Uuid::new_v4().to_string();
+        let name = ToolName::from_value(&call["name"]).unwrap_or(ToolName::Conversations);
+        let arguments = call["arguments"].as_str().unwrap_or_default();
+        let arguments: Value = serde_json::from_str(arguments).unwrap_or_default();
+        let device = arguments["device"].as_str();
+        let device = device.or(arguments["destination"]["device"].as_str());
+        let mut tool = arguments.clone();
+        if tool.is_object() {
+            tool["tool"] = json!(name);
+        }
         let request = ToolRequest {
-            owner: self.local.id.clone(),
-            id: id.clone(),
+            id: uuid::Uuid::new_v4().to_string(),
             call_id: call_id.into(),
-            host: host.clone(),
-            tool: tool.clone(),
-            status: "Submitting".into(),
+            host: device.unwrap_or_default().into(),
+            tool,
+            status: "running".into(),
             finished: false,
         };
+
+        if matches!(name, ToolName::Check | ToolName::Cancel) {
+            let outcome = self.devices.call(&self.caller(), name, arguments);
+            // The entry that started the work shows its latest state.
+            let handle = request.tool["handle"].as_str();
+            for earlier in self.tool_requests(|earlier| {
+                handle.is_some() && earlier.tool["handle"].as_str() == handle
+            }) {
+                self.update_tool_entry(&earlier.id, &outcome)?;
+            }
+            return self.answer_model(&request, outcome);
+        }
+
         self.change(|conversation| {
-            conversation.entry_list.push(Entry {
-                sender: None,
-                message_id: None,
-                role: "Tool".into(),
-                text: serde_json::to_string_pretty(&tool)?,
-                image: None,
-                request: Some(request),
-                image_result_list: Vec::new(),
-            });
+            let mut entry = Entry::text("Tool", serde_json::to_string_pretty(&request.tool)?);
+            entry.request = Some(request.clone());
+            conversation.entry_list.push(entry);
             Ok(())
         })?;
-        let result = {
-            let _submission = self.submission.lock().unwrap();
-            self.check_stopped()?;
-            self.policy
-                .with_target_access(&self.id, &host, || self.devices.submit(&host, &id, tool))
-        };
-        let job = match result {
-            Ok(job) => job,
-            Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
-                json!({"status":"denied", "result":{"error":error.to_string(), "dispatched":false}})
-            }
-            Err(error) => {
-                return Err(io::Error::other(format!(
-                    "Connection failed during submission. Retrieve request {id} before continuing. {error}"
-                )));
-            }
-        };
-        let job = crate::devices::wait_for_job(
-            job,
-            |job| {
-                self.record_result(&id, &host, job)?;
-                self.check_stopped()
-            },
-            || {
-                self.check_stopped()?;
-                self.policy.with_target_access(&self.id, &host, || self.devices.status(&host, &id)).map_err(|error| {
-                io::Error::other(format!("Connection interrupted. Retrieve request {id}; do not submit it again. {error}"))
-            })
-            },
-        )?;
-        self.record_result(&id, &host, job)
+        let outcome = self.devices.call(&self.caller(), name, arguments);
+        self.finish_call(&request, outcome)
     }
 
-    fn record_result(&self, id: &str, host: &str, mut job: Value) -> io::Result<()> {
-        let finished = job["status"] != "running";
-        let capture = &job["result"]["result"]["capture"];
-        let image = if job["tool"]["tool"] == "computer" && !capture["file"].is_null() {
-            self.change(|conversation| {
-                let entry = conversation
-                    .entry_list
-                    .iter_mut()
-                    .find(|entry| {
-                        entry
-                            .request
-                            .as_ref()
-                            .is_some_and(|request| request.id == id)
-                    })
-                    .ok_or_else(|| io::Error::other("Saved tool request is missing"))?;
-                entry.text = serde_json::to_string_pretty(&job)?;
-                entry.request.as_mut().unwrap().status = "Downloading screenshot".into();
-                Ok(())
-            })?;
-            let bytes = self
-                .devices
-                .read_capture(host, &capture["file"], || {
-                    self.policy.with_target_access(&self.id, host, || Ok(()))
-                })
-                .map_err(|error| {
-                    io::Error::other(format!(
-                        "Capture {id} finished. Retrieve its saved screenshot: {error}"
-                    ))
-                })?;
-            let path = self.directory.join(format!("{id}.jpg"));
-            std::fs::write(&path, bytes)?;
-            Some(path)
-        } else if let Some(encoded) = job["result"]
-            .as_object_mut()
-            .and_then(|result| result.remove("image_base64"))
-        {
-            // Existing device jobs can still carry their original inline screenshot.
-            let bytes = base64::engine::general_purpose::STANDARD
-                .decode(encoded.as_str().unwrap_or(""))
-                .map_err(io::Error::other)?;
-            let path = self.directory.join(format!("{id}.jpg"));
-            std::fs::write(&path, bytes)?;
-            Some(path)
-        } else {
-            None
-        };
-        let has_image = image.is_some();
+    fn finish_call(&self, request: &ToolRequest, outcome: ToolOutcome) -> io::Result<()> {
+        self.update_tool_entry(&request.id, &outcome)?;
+        self.answer_model(request, outcome)
+    }
+
+    fn update_tool_entry(&self, id: &str, outcome: &ToolOutcome) -> io::Result<()> {
+        let image = self.directory.join(format!("{id}.jpg"));
+        if let Some(bytes) = &outcome.screenshot {
+            std::fs::write(&image, bytes)?;
+        }
         self.change(|conversation| {
-            let entry = conversation.entry_list.iter_mut().find(|entry| entry.request.as_ref().is_some_and(|request| request.id == id))
-                .ok_or_else(|| io::Error::other("Saved tool request is missing"))?;
-            let request = entry.request.as_mut().unwrap();
-            if request.finished { return Ok(()); }
-            request.status = job["status"].as_str().unwrap_or("unknown").into();
-            if !finished { return Ok(()); }
-            request.finished = true;
-            entry.image = image;
-            entry.text = if request.tool["tool"] == ToolName::Computer.as_str() {
-                serde_json::to_string_pretty(&job)?
-            } else {
-                tool_summary(&request.tool, &job["result"])?
-            };
-            let text = if request.tool["tool"] == ToolName::Shell.as_str() {
-                if !job["result"].is_object() {
-                    return Err(io::Error::new(io::ErrorKind::InvalidData, "Expected a shell result object"));
+            for entry in &mut conversation.entry_list {
+                let Some(request) = &mut entry.request else {
+                    continue;
+                };
+                if request.id != id {
+                    continue;
                 }
-                let fields = job.as_object_mut().unwrap();
-                fields.entry("id").or_insert_with(|| json!(request.id));
-                fields.entry("owner").or_insert_with(|| json!(request.owner));
-                fields.entry("tool").or_insert_with(|| request.tool.clone());
-                super::shell_output::shell_output(job)
-            } else {
-                serde_json::to_string(&job)?
-            };
-            conversation.input_list.push(json!({"type":"function_call_output", "call_id":request.call_id, "output":text}));
-            if has_image {
+                request.status = outcome.reply.status.to_string();
+                entry.text = tool_summary(&request.tool, outcome)?;
+                if outcome.screenshot.is_some() {
+                    entry.image = Some(image);
+                }
+                return Ok(());
+            }
+            Err(io::Error::other("Saved tool request is missing"))
+        })
+    }
+
+    /// Gives the model the reply, even while the work continues. It can check again by handle.
+    fn answer_model(&self, request: &ToolRequest, outcome: ToolOutcome) -> io::Result<()> {
+        let id = &request.id;
+        if let Some(bytes) = &outcome.screenshot {
+            std::fs::write(self.directory.join(format!("{id}.jpg")), bytes)?;
+        }
+        self.change(|conversation| {
+            conversation.input_list.push(json!({"type":"function_call_output",
+                "call_id":request.call_id, "output":outcome.json().to_string()}));
+            if outcome.screenshot.is_some() {
                 conversation.input_list.push(json!({"role":"user", "content":[
-                    {"type":"input_text", "text":format!("Screenshot returned by tool request {id}. Inspect it before choosing another action.")},
+                    {"type":"input_text", "text":format!("Screenshot for handle {}.", outcome.handle)},
                     {"type":"input_image", "capture_id":id, "detail":"high"}]}));
+            }
+            for entry in &mut conversation.entry_list {
+                if let Some(saved) = &mut entry.request
+                    && saved.id == *id
+                {
+                    saved.finished = true;
+                }
             }
             Ok(())
         })
@@ -844,73 +707,34 @@ enum ModelEvent {
     Completed(io::Result<Value>),
 }
 
-fn parse_call(call: &Value) -> io::Result<(String, Value)> {
-    let arguments: Value = serde_json::from_str(call["arguments"].as_str().unwrap_or(""))?;
-    let host = arguments["device_id"]
-        .as_str()
-        .filter(|host| !host.is_empty())
-        .ok_or_else(|| io::Error::other("Specify an enabled device_id."))?
-        .to_owned();
-    let tool = match ToolName::from_value(&call["name"]) {
-        Some(ToolName::Shell) => {
-            json!({"tool":ToolName::Shell, "command":arguments["command"], "cwd":arguments["cwd"], "timeout_seconds":arguments["timeout_seconds"]})
+fn tool_summary(tool: &Value, outcome: &ToolOutcome) -> io::Result<String> {
+    let output = &outcome.reply.output;
+    let error = outcome.reply.error.as_deref().unwrap_or_default();
+    if ToolName::from_value(&tool["tool"]) != Some(ToolName::Shell) {
+        if output.is_null() {
+            return Ok(error.into());
         }
-        Some(ToolName::Computer) => {
-            let action: Value =
-                serde_json::from_str(arguments["action_json"].as_str().unwrap_or(""))?;
-            let operation = action["operation"].as_str().unwrap_or("");
-            if ![
-                "capture",
-                "windows",
-                "show_dock",
-                "click",
-                "keys",
-                "paste",
-                "drag",
-            ]
-            .contains(&operation)
-            {
-                return Err(io::Error::other("Unsupported computer action"));
-            }
-            json!({"tool":ToolName::Computer, "action":action})
-        }
-        _ => {
-            return Err(io::Error::other(
-                "Unknown tool. Only shell and computer are available.",
-            ));
-        }
+        return Ok(serde_json::to_string_pretty(output)?);
+    }
+    let exit_status = match (outcome.reply.status, output["exit_code"].as_i64()) {
+        (ToolStatus::Running, _) => "Still running".into(),
+        (_, Some(code)) => format!("Exit {code}"),
+        (_, None) => "Process ended without an exit code".into(),
     };
-    Ok((host, tool))
-}
-
-fn tool_summary(tool: &Value, result: &Value) -> io::Result<String> {
-    if tool["tool"] == ToolName::Copy.as_str() {
-        return Ok(serde_json::to_string_pretty(result)?);
-    }
-    if tool["tool"] == ToolName::Shell.as_str() {
-        let exit_status = match result["exit_code"].as_i64() {
-            Some(code) => format!("Exit {code}"),
-            None => "Process ended without an exit code".into(),
-        };
-        return Ok(format!(
-            "{}\n\n{}\n{}{}{}",
-            tool["command"].as_str().unwrap_or(""),
-            exit_status,
-            result["stdout"].as_str().unwrap_or(""),
-            result["stderr"].as_str().unwrap_or(""),
-            result["error"].as_str().unwrap_or("")
-        ));
-    }
-    let action = serde_json::to_string(&tool["action"])?;
-    if result["ok"] == false || result.get("error").is_some() {
-        return Ok(format!("{action}\n{}", serde_json::to_string(result)?));
-    }
-    Ok(action)
+    Ok(format!(
+        "{}\n\n{}\n{}{}{}",
+        tool["command"].as_str().unwrap_or_default(),
+        exit_status,
+        output["stdout"].as_str().unwrap_or_default(),
+        output["stderr"].as_str().unwrap_or_default(),
+        error
+    ))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::devices::TestWorkspace;
 
     #[test]
     fn empty_completed_response_and_interruptions_survive_reload() {
@@ -919,7 +743,8 @@ mod tests {
         let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
         let store = Arc::new(ServiceStore::load(directory.clone()).unwrap());
         let client = Arc::new(ChatGptClient::new("test", "urn:uuid:test".into()));
-        let devices = ToolConnection::new(crate::devices::device_with_kind("service", false));
+        let workspace = TestWorkspace::new();
+        let devices = workspace.tools.clone();
 
         for (case, notice, marker) in [
             ("complete", "", None),
@@ -976,7 +801,8 @@ mod tests {
         let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
         let store = Arc::new(ServiceStore::load(directory.clone()).unwrap());
         let client = Arc::new(ChatGptClient::new("test", "urn:uuid:test".into()));
-        let devices = ToolConnection::new(crate::devices::device_with_kind("service", false));
+        let workspace = TestWorkspace::new();
+        let devices = workspace.tools.clone();
         let id = uuid::Uuid::new_v4().to_string();
         store.create("sender", &id, "Buttons").unwrap();
         let path = store.conversation_dir(&id).unwrap();
@@ -1059,24 +885,26 @@ mod tests {
     }
 
     #[test]
-    fn shell_validation_and_process_results_share_a_shape() {
+    fn refused_and_finished_commands_share_a_shape() {
         let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
         let store = Arc::new(ServiceStore::load(directory.clone()).unwrap());
         let client = Arc::new(ChatGptClient::new("test", "urn:uuid:test".into()));
-        let devices = ToolConnection::new(crate::devices::device_with_kind("Mac", true));
-        let host = devices.local_device().id;
+        let workspace = TestWorkspace::new();
+        let host = workspace.mac.id();
         let id = uuid::Uuid::new_v4().to_string();
         store.create("sender", &id, "Shell").unwrap();
         let path = store.conversation_dir(&id).unwrap();
+        let devices = workspace.tools.clone();
         let agent =
             AgentLoop::load(client, devices, path.clone(), store.clone(), id.clone()).unwrap();
-        let args = json!({"device_id": host, "command": "echo partial; exit 7", "cwd": "/", "timeout_seconds": 10});
-        let call = json!({"name":"shell", "call_id":"denied", "arguments":args.to_string()});
-        agent.execute_call(&call).unwrap();
-
-        store.set_allowed_targets(&id, vec![host]).unwrap();
-        let call = json!({"name":"shell", "call_id":"ran", "arguments":args.to_string()});
-        agent.execute_call(&call).unwrap();
+        let call = |call_id: &str| {
+            let args = json!({"handle": uuid::Uuid::new_v4().to_string(), "device": host,
+                "command": "echo partial; exit 7", "cwd": "/", "wait_ms": 20_000});
+            json!({"name":"shell", "call_id":call_id, "arguments":args.to_string()})
+        };
+        agent.execute_call(&call("denied")).unwrap();
+        store.set_allowed_targets(&id, vec![host.clone()]).unwrap();
+        agent.execute_call(&call("ran")).unwrap();
 
         let history = Conversation::load(&path).unwrap();
         let outputs: Vec<Value> = history
@@ -1087,34 +915,70 @@ mod tests {
         let [denied, ran] = outputs.as_slice() else {
             panic!("expected two shell outputs")
         };
-        assert!(
-            denied
+        let fields = |reply: &Value| {
+            reply
                 .as_object()
                 .unwrap()
                 .keys()
-                .eq(ran.as_object().unwrap().keys())
-        );
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(fields(denied), fields(ran));
+        assert_eq!(denied["status"], "failed");
+        assert!(denied["output"].is_null());
         assert!(
-            denied["result"]
-                .as_object()
-                .unwrap()
-                .keys()
-                .eq(ran["result"].as_object().unwrap().keys())
-        );
-        assert_eq!(denied["status"], "denied");
-        assert_eq!(denied["result"]["dispatched"], false);
-        assert!(
-            denied["result"]["error"]
+            denied["error"]
                 .as_str()
                 .unwrap()
-                .contains("not enabled")
+                .contains("that you can use")
         );
-        assert!(denied["result"]["stdout"].is_null());
-        assert_eq!(ran["status"], "failed");
-        assert_eq!(ran["result"]["dispatched"], true);
-        assert_eq!(ran["result"]["exit_code"], 7);
-        assert_eq!(ran["result"]["stdout"], "partial\n");
-        assert_eq!(ran["result"]["timed_out"], false);
+        assert_eq!(ran["status"], "completed");
+        assert_eq!(ran["output"]["exit_code"], 7);
+        assert_eq!(ran["output"]["stdout"], "partial\n");
+        assert!(history.entry_list[1].text.contains("Exit 7\npartial"));
+
+        // A check that names no call leaves every other entry alone.
+        let broken = |name: &str, arguments: &str| json!({"name":name, "call_id":name, "arguments":arguments});
+        agent
+            .execute_call(&broken("shell", "{\"extra\":1}"))
+            .unwrap();
+        agent.execute_call(&broken("check", "{}")).unwrap();
+        let history = Conversation::load(&path).unwrap();
+        assert!(history.entry_list[2].text.contains("unknown field `extra`"));
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn stopping_a_task_cancels_commands_left_running_and_starts_no_more() {
+        let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let store = Arc::new(ServiceStore::load(directory.clone()).unwrap());
+        let client = Arc::new(ChatGptClient::new("test", "urn:uuid:test".into()));
+        let workspace = TestWorkspace::new();
+        let host = workspace.mac.id();
+        let id = uuid::Uuid::new_v4().to_string();
+        store.create("sender", &id, "Shell").unwrap();
+        store.set_allowed_targets(&id, vec![host.clone()]).unwrap();
+        let path = store.conversation_dir(&id).unwrap();
+        let devices = workspace.tools.clone();
+        let agent = AgentLoop::load(client, devices, path, store, id).unwrap();
+        let shell = |command: &str| {
+            let args = json!({"handle": uuid::Uuid::new_v4().to_string(), "device": host,
+                "command": command, "cwd": workspace.directory.0, "wait_ms": 0});
+            json!({"name":"shell", "call_id":command, "arguments":args.to_string()})
+        };
+        agent.execute_call(&shell("sleep 30")).unwrap();
+        let status = || agent.view().entry_list[0].request.clone().unwrap().status;
+        assert_eq!(status(), "running");
+
+        agent.stop();
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        while status() == "running" {
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(status(), "cancelled");
+        assert!(agent.execute_call(&shell("printf x >> runs")).is_err());
+        assert!(!workspace.directory.0.join("runs").exists());
         std::fs::remove_dir_all(directory).unwrap();
     }
 
@@ -1123,8 +987,9 @@ mod tests {
         let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
         let store = Arc::new(ServiceStore::load(directory.clone()).unwrap());
         let client = Arc::new(ChatGptClient::new("test", "urn:uuid:test".into()));
-        let devices = ToolConnection::new(crate::devices::device_with_kind("Mac", true));
-        let host = devices.local_device().id;
+        let workspace = TestWorkspace::new();
+        let devices = workspace.tools.clone();
+        let host = workspace.mac.id();
         let id = uuid::Uuid::new_v4().to_string();
         store.create("sender", &id, "Transfer").unwrap();
         let path = store.conversation_dir(&id).unwrap();
@@ -1139,7 +1004,8 @@ mod tests {
                 store.set_allowed_targets(&id, vec![host.clone()]).unwrap();
             }
             let call_id = index.to_string();
-            let args = json!({"source":{"device":host,"path":source}, "destination":{"device":host,"path":destination}, "overwrite":false});
+            let args = json!({"handle": uuid::Uuid::new_v4().to_string(), "source":{"device":host,"path":source},
+                "destination":{"device":host,"path":destination}, "overwrite":false, "wait_ms":20_000});
             agent.run(Default::default(), |request, _, _| {
                 let input = request["input"].as_array().unwrap();
                 let replied = input.iter().any(|item| item["type"] == "function_call_output" && item["call_id"] == call_id);
@@ -1151,7 +1017,7 @@ mod tests {
 
         let history = Conversation::load(&path).unwrap();
         assert_eq!(history.entry_list.len(), 2);
-        assert!(history.entry_list[0].text.contains("not enabled"));
+        assert!(history.entry_list[0].text.contains("that you can use"));
         assert_eq!(
             history.entry_list[1].request.as_ref().unwrap().status,
             "completed"
@@ -1169,8 +1035,9 @@ mod tests {
         let directory = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
         let store = Arc::new(ServiceStore::load(directory.clone()).unwrap());
         let client = Arc::new(ChatGptClient::new("test", "urn:uuid:test".into()));
-        let devices = ToolConnection::new(crate::devices::device_with_kind("Mac", true));
-        let host = devices.local_device().id;
+        let workspace = TestWorkspace::new();
+        let devices = workspace.tools.clone();
+        let host = workspace.mac.id();
         let id = uuid::Uuid::new_v4().to_string();
         store.create("sender", &id, "Setup").unwrap();
         store.set_allowed_targets(&id, vec![host.clone()]).unwrap();
@@ -1198,26 +1065,5 @@ mod tests {
         assert_eq!(saved.entry_list[0].role, "Desktop permissions");
         assert_eq!(saved.entry_list[0].text, host);
         std::fs::remove_dir_all(directory).unwrap();
-    }
-
-    #[test]
-    fn tool_calls_require_a_device_id_and_cannot_request_pairing() {
-        assert!(parse_call(&json!({"name":"shell", "arguments":"{}"})).is_err());
-        let arguments =
-            json!({"device_id":"mini", "action_json":"{\"operation\":\"approve\"}"}).to_string();
-        assert!(parse_call(&json!({"name":"computer", "arguments":arguments})).is_err());
-        assert!(
-            parse_call(&json!({"name":"approve", "arguments":"{\"device_id\":\"mini\"}"})).is_err()
-        );
-        let arguments =
-            json!({"device_id":"mini", "action_json":"{\"operation\":\"capture\"}"}).to_string();
-        let (host, tool) = parse_call(&json!({"name":"computer", "arguments":arguments})).unwrap();
-        assert_eq!(host, "mini");
-        assert_eq!(tool["action"]["operation"], "capture");
-
-        let arguments = json!({"device_id":"mini", "action_json":r#"{"operation":"show_dock"}"#});
-        let call = json!({"name":"computer", "arguments":arguments.to_string()});
-        let (_, tool) = parse_call(&call).unwrap();
-        assert_eq!(tool["action"]["operation"], "show_dock");
     }
 }

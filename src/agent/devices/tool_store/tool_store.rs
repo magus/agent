@@ -1,0 +1,81 @@
+use super::desktop_action::send_action;
+use super::shell_command::run_shell;
+use super::tool::Tool;
+use crate::devices::computer_permissions;
+use crate::devices::tool_call::{CallStore, RunningCall, ToolReply};
+use std::io;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+/// Runs shell commands and desktop actions on this Mac.
+pub(crate) struct ToolStore {
+    device_id: String,
+    runtime_dir: PathBuf,
+    calls: Arc<CallStore>,
+    pub(super) computer_permissions: Mutex<Option<(Instant, Result<(), String>)>>,
+}
+
+impl ToolStore {
+    #[cfg(not(target_os = "ios"))]
+    pub fn new(runtime_dir: PathBuf, device_id: String) -> Arc<Self> {
+        Arc::new(Self {
+            device_id,
+            calls: CallStore::new(runtime_dir.join("tool_calls")),
+            runtime_dir,
+            computer_permissions: Mutex::default(),
+        })
+    }
+
+    /// Ok when computer use can run; otherwise a reason that says how to fix it.
+    pub fn computer_status(&self) -> Result<(), String> {
+        let mut cached = self.computer_permissions.lock().unwrap();
+        if let Some((checked, status)) = &*cached
+            && checked.elapsed() < Duration::from_secs(2)
+        {
+            return status.clone();
+        }
+
+        let status = computer_permissions::check(&self.runtime_dir);
+        *cached = Some((Instant::now(), status.clone()));
+        status
+    }
+
+    pub fn start(self: &Arc<Self>, id: &str, tool: Tool) -> io::Result<()> {
+        tool.validate()?;
+        let request = serde_json::to_value(&tool)?;
+        let store = self.clone();
+        self.calls
+            .start(id, request, move |call| store.run(&tool, call))
+    }
+
+    pub fn wait(&self, id: &str, wait: Duration) -> io::Result<Option<ToolReply>> {
+        self.calls.wait(id, wait)
+    }
+
+    pub fn cancel(&self, id: &str) {
+        self.calls.cancel(id);
+    }
+
+    /// The image behind a finished screenshot.
+    #[cfg(not(target_os = "ios"))]
+    pub fn screenshot(&self, reply: &ToolReply) -> io::Result<Option<Vec<u8>>> {
+        let Some(path) = reply.output["capture"]["file"]["path"].as_str() else {
+            return Ok(None);
+        };
+        std::fs::read(path).map(Some)
+    }
+
+    fn run(&self, tool: &Tool, call: &RunningCall) -> ToolReply {
+        match tool {
+            Tool::Shell {
+                command,
+                cwd,
+                timeout_ms,
+            } => run_shell(command, cwd, timeout_ms.map(Duration::from_millis), call),
+            Tool::Computer { action } => {
+                send_action(&self.runtime_dir, &self.device_id, action, call)
+            }
+        }
+    }
+}
