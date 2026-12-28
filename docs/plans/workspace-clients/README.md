@@ -20,6 +20,7 @@ Screens 01–09 are built. These steps come next, in order.
 | Step                              | Status | Done when                                                                                                                 |
 | --------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------- |
 | 1. Prove the connection           | DONE   | Claude Code runs a command on the MacBook through the mini, and the service never connects to the MacBook.                |
+| 1b. Secure screen control         | TODO   | Screen control still works through the mini, and no other program on the Mac can send it requests.                        |
 | 2. Move to a public server        | TODO   | Everything works with Tailscale off on every device.                                                                      |
 | 3. Add sign-in, screens 10 and 11 | TODO   | A fresh Mac, iPhone and Claude setup works from start to finish, and a second Claude is turned away from the same client. |
 
@@ -27,6 +28,20 @@ Screens 01–09 are built. These steps come next, in order.
 WebSocket to it. Give Claude Code and Codex an MCP address and a temporary test token limited to one
 Mac. Serve that address from the mini with Tailscale HTTPS, which is already on. Remove the test
 token in step 3.
+
+**1b. Secure screen control.** The desktop helper takes requests on a socket file, `agent.sock`. Any
+program running as the same Mac user can connect and use Agent’s Accessibility and Screen Recording
+permissions. Have the Rust device code in Agent.app start the helper and send requests over its
+standard input and output instead, which no other program can open. Keep one helper running, since it
+remembers the selected window between actions. Restart it after a crash and never repeat the action.
+
+Everything else stays in Agent.app: the connection, shell and copy. The helper stays separate because
+it uses undocumented macOS functions that an update could break. A crash there should lose one screen
+action, not the connection and running commands.
+
+Remove the socket, the `--serve` and `--send` modes, and the Swift code that starts the helper and
+stops leftover ones. `packaging/macos/deploy.rs` checks a new install through the socket, so give it
+another way to check.
 
 **2. Move to a public server.** Run the service on a small Linux server with its own web address and
 certificate. App screens switch to HTTPS, and each device proves the key it already has. Move the
@@ -360,26 +375,32 @@ form, allow an empty selection in both places. Keep the Tool access check for ev
 3. Drop the MacBook’s connection during a command. It reconnects, returns the result, and the command
    ran once. Check that an offline Mac is reported as offline.
 
+**Step 1b**
+
+4. From Codex, take a screenshot, click, type, paste and drag on the MacBook through the mini.
+5. Stop the helper during a command. The command finishes, and the next screenshot works.
+6. Quit Agent, then force it to quit. No helper is left running, and `agent.sock` is gone.
+
 **Step 2**
 
-4. Turn Tailscale off on every device. Create a workspace, join it from the iPhone, and repeat step 1.
-5. Hold thousands of idle connections on the server. Record memory and processor use, then restart
+7. Turn Tailscale off on every device. Create a workspace, join it from the iPhone, and repeat step 1.
+8. Hold thousands of idle connections on the server. Record memory and processor use, then restart
    the service and check that every Mac reconnects.
-6. Check that the limits on new workspaces and connections stop one source without affecting others.
+9. Check that the limits on new workspaces and connections stop one source without affecting others.
 
 **Step 3**
 
-7. Test in disposable workspaces. Verify the first flow on Mac and iPhone without a model account.
-8. Check the empty client list, create the first client, and verify the populated list. Sign in from
-   a computer without Agent.app. Test denial, expiry, a cancelled attempt, a second app during and
-   after pairing, and deletion during pairing.
-9. Try an excluded device with each tool and as each copy endpoint. Check the separate device
-   selection for built-in conversations.
-10. Use two clients from one app. Check independent names, device selections, and approvals. Run
+10. Test in disposable workspaces. Verify the first flow on Mac and iPhone without a model account.
+11. Check the empty client list, create the first client, and verify the populated list. Sign in from
+    a computer without Agent.app. Test denial, expiry, a cancelled attempt, a second app during and
+    after pairing, and deletion during pairing.
+12. Try an excluded device with each tool and as each copy endpoint. Check the separate device
+    selection for built-in conversations.
+13. Use two clients from one app. Check independent names, device selections, and approvals. Run
     state on one and verify that only its last seen time changes.
-11. Restart the service and the app. Delete one client and retry on its open connection. The other
+14. Restart the service and the app. Delete one client and retry on its open connection. The other
     still works. Recreate the deleted name and verify that the old address fails. Rename a shared
     device and verify that every client sees the change.
-12. Reuse an old refresh token and verify that the client returns to Unpaired. Renew from two
+15. Reuse an old refresh token and verify that the client returns to Unpaired. Renew from two
     sessions at once and verify that both keep working.
-13. Check pages, command output, failure messages, and logs for credential exposure.
+16. Check pages, command output, failure messages, and logs for credential exposure.
