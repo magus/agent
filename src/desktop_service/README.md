@@ -92,10 +92,10 @@ is checked by hash. Very slow apps still require visual verification. The number
 not grow with text length, though encoding and copying more bytes still take work.
 
 ```json
-{"operation":"paste","text":"A multiline block\nwith Unicode 日本語 🙂\n","replace":true}
+{"operation":"paste","text":"A multiline block\nwith Unicode 日本語 🙂\n"}
 ```
 
-`replace: true` sends Select All first. `false` replaces the selection or inserts at the caret.
+Paste replaces the selection or inserts at the caret. Send Command-A first to replace everything.
 Text is limited to 4 MiB of UTF-8. Requests are limited to 8 MiB. Use at most 100 keys per key request.
 
 ```json

@@ -272,9 +272,6 @@ final class desktop_control {
         }
         defer { if !restored { restore() } }
 
-        if request["replace"] as? Bool ?? true {
-            try keys(["key_list": [["code": UInt16(0), "flags": CGEventFlags.maskCommand.rawValue]]], target: target)
-        }
         try keys(["key_list": [["code": UInt16(9), "flags": CGEventFlags.maskCommand.rawValue]]], target: target)
         Thread.sleep(forTimeInterval: 1)
         restore()
