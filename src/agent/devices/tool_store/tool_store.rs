@@ -1,4 +1,5 @@
 use super::desktop_action::send_action;
+use super::desktop_helper::DesktopHelper;
 use super::shell_command::run_shell;
 use super::tool::Tool;
 use crate::devices::computer_permissions;
@@ -11,7 +12,7 @@ use std::time::{Duration, Instant};
 /// Runs shell commands and desktop actions on this Mac.
 pub(crate) struct ToolStore {
     device_id: String,
-    runtime_dir: PathBuf,
+    desktop_helper: DesktopHelper,
     calls: Arc<CallStore>,
     pub(super) computer_permissions: Mutex<Option<(Instant, Result<(), String>)>>,
 }
@@ -19,10 +20,22 @@ pub(crate) struct ToolStore {
 impl ToolStore {
     #[cfg(not(target_os = "ios"))]
     pub fn new(runtime_dir: PathBuf, device_id: String) -> Arc<Self> {
+        // Agent.app holds the helper beside its own program.
+        let executable = std::env::current_exe().expect("this program has a path");
+        let helper = executable.with_file_name("desktop_service");
+        Self::with_helper(runtime_dir, device_id, helper)
+    }
+
+    #[cfg(not(target_os = "ios"))]
+    pub(super) fn with_helper(
+        runtime_dir: PathBuf,
+        device_id: String,
+        helper: PathBuf,
+    ) -> Arc<Self> {
         Arc::new(Self {
             device_id,
             calls: CallStore::new(runtime_dir.join("tool_calls")),
-            runtime_dir,
+            desktop_helper: DesktopHelper::new(helper, runtime_dir),
             computer_permissions: Mutex::default(),
         })
     }
@@ -36,7 +49,8 @@ impl ToolStore {
             return status.clone();
         }
 
-        let status = computer_permissions::check(&self.runtime_dir);
+        let helper = &self.desktop_helper;
+        let status = computer_permissions::check(&helper.executable, &helper.runtime_dir);
         *cached = Some((Instant::now(), status.clone()));
         status
     }
@@ -74,7 +88,7 @@ impl ToolStore {
                 timeout_ms,
             } => run_shell(command, cwd, timeout_ms.map(Duration::from_millis), call),
             Tool::Computer { action } => {
-                send_action(&self.runtime_dir, &self.device_id, action, call)
+                send_action(&self.desktop_helper, &self.device_id, action, call)
             }
         }
     }

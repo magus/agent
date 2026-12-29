@@ -2,15 +2,12 @@ use sha2::{Digest, Sha256};
 use std::env;
 use std::ffi::CString;
 use std::fs::{self, File};
-use std::io::{self, BufRead, BufReader, Read, Write};
-use std::os::fd::AsRawFd;
+use std::io::{self, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
-use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitCode, Stdio};
-use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 use uuid::Uuid;
@@ -201,18 +198,15 @@ fn install() -> io::Result<()> {
         .check(&app.bundle, &candidate)
         .inspect_err(|_| stage.clean())?;
 
-    let previous = app.check(StartupCheck::Current);
-    let needs_access = requires_access(previous);
-
     let _ = writeln!(io::stdout(), "Installing {}", app.bundle.display());
     app.stop()?;
     if let Err(error) = exchange(&candidate, &app.bundle) {
-        app.launch(needs_access)?;
+        app.launch()?;
         stage.clean();
         return Err(error);
     }
 
-    if let Err(error) = app.launch(needs_access) {
+    if let Err(error) = app.launch() {
         let _ = writeln!(
             io::stdout(),
             "New build failed ({error}). Restoring {}",
@@ -220,7 +214,7 @@ fn install() -> io::Result<()> {
         );
         app.stop()?;
         exchange(&candidate, &app.bundle)?;
-        app.launch(needs_access)?;
+        app.launch()?;
 
         // Leave both copies available if any recovery step above failed.
         stage.clean();
@@ -390,74 +384,37 @@ fn exchange(first: &Path, second: &Path) -> io::Result<()> {
     Ok(())
 }
 
-#[derive(Clone)]
 struct InstalledApp {
     bundle: PathBuf,
-    socket: PathBuf,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Running {
-    app: i32,
-    helper: i32,
-    has_access: bool,
-}
-
-enum StartupCheck {
-    Current,
-    Restart,
 }
 
 impl InstalledApp {
     fn new(home: &Path) -> Self {
         Self {
             bundle: home.join("Applications/Agent.app"),
-            socket: home.join("Library/Application Support/Agent/agent.sock"),
         }
     }
 
-    fn launch(&self, needs_access: bool) -> io::Result<()> {
-        let running = self.check(StartupCheck::Restart)?;
-        if needs_access && !running.has_access {
-            return Err(io::Error::other("Desktop access denied"));
-        }
-
-        let access = if running.has_access {
-            "granted"
-        } else {
-            "denied"
-        };
-        let _ = writeln!(
-            io::stdout(),
-            "Verified app PID {} and helper PID {} (desktop access {access})",
-            running.app,
-            running.helper
-        );
-        Ok(())
-    }
-
-    fn check(&self, check: StartupCheck) -> io::Result<Running> {
+    /// Opens Agent and waits until it has run for ten seconds.
+    fn launch(&self) -> io::Result<i32> {
         let deadline = Instant::now() + Duration::from_secs(30);
-        let restarting = matches!(check, StartupCheck::Restart);
-        if restarting || self.process_list()?.is_empty() {
-            self.open(deadline)?;
-        }
+        self.open(deadline)?;
 
         let mut previous = None;
         let mut since = Instant::now();
-        let mut last_error = io::Error::other("Agent did not stay ready");
-
+        let mut last_error = io::Error::other("Agent did not stay open");
         while Instant::now() < deadline {
-            let delay = match self.probe_before(deadline, previous) {
-                Ok(running) => {
-                    if previous != Some(running) {
+            let delay = match self.probe(previous) {
+                Ok(pid) => {
+                    if previous != Some(pid) {
                         since = Instant::now();
-                        previous = Some(running);
+                        previous = Some(pid);
                     }
-                    if !restarting || since.elapsed() >= Duration::from_secs(10) {
-                        return Ok(running);
+                    if since.elapsed() >= Duration::from_secs(10) {
+                        let _ = writeln!(io::stdout(), "Verified app PID {pid} and its helper");
+                        return Ok(pid);
                     }
-                    Duration::from_secs(2)
+                    Duration::from_secs(1)
                 }
                 Err(error) => {
                     previous = None;
@@ -465,14 +422,13 @@ impl InstalledApp {
                     Duration::from_millis(250)
                 }
             };
-
             let remaining = deadline.saturating_duration_since(Instant::now());
             thread::sleep(remaining.min(delay));
         }
         if previous.is_some() {
             let seconds = since.elapsed().as_secs();
             return Err(io::Error::other(format!(
-                "Agent stayed ready for only {seconds}s"
+                "Agent stayed open for only {seconds}s"
             )));
         }
         Err(io::Error::other(format!(
@@ -500,80 +456,46 @@ impl InstalledApp {
         Err(io::Error::other("Timed out opening Agent.app"))
     }
 
-    fn probe_before(&self, deadline: Instant, previous: Option<Running>) -> io::Result<Running> {
-        let (send, receive) = mpsc::channel();
-        let app = self.clone();
-        thread::Builder::new().spawn(move || {
-            let _ = send.send(app.probe(previous));
-        })?;
-
-        // The first signed reply starts the clock. A slow follow-up resets it.
-        let mut remaining = deadline.saturating_duration_since(Instant::now());
-        if previous.is_some() {
-            remaining = remaining.min(Duration::from_secs(3));
+    /// Finds the running app. Checks its code and its helper once for each new process.
+    fn probe(&self, previous: Option<i32>) -> io::Result<i32> {
+        let executable = self.bundle.join("Contents/MacOS/AgentApp");
+        let (pid, _) = self
+            .process_list()?
+            .into_iter()
+            .find(|(_, path)| *path == executable)
+            .ok_or_else(|| io::Error::other("Agent is not running"))?;
+        require_unsuspended(pid)?;
+        if previous != Some(pid) {
+            verify_running_code(pid, &executable)?;
+            self.check_helper()?;
         }
-        receive
-            .recv_timeout(remaining)
-            .map_err(|_| io::ErrorKind::TimedOut)?
+        Ok(pid)
     }
 
-    fn probe(&self, previous: Option<Running>) -> io::Result<Running> {
-        let mut stream = UnixStream::connect(&self.socket)?;
-        stream.set_read_timeout(Some(Duration::from_secs(2)))?;
-        stream.set_write_timeout(Some(Duration::from_secs(2)))?;
-
-        let mut helper = 0i32;
-        let mut size = size_of_val(&helper) as libc::socklen_t;
-        // macOS supplies the PID of the process serving this socket.
-        let status = unsafe {
-            libc::getsockopt(
-                stream.as_raw_fd(),
-                libc::SOL_LOCAL,
-                libc::LOCAL_PEERPID,
-                (&raw mut helper).cast(),
-                &mut size,
-            )
-        };
-        if status != 0 {
-            return Err(io::Error::last_os_error());
-        }
-
-        let parent = process_info(helper)?.pbi_ppid as i32;
-        process_info(parent)?;
-
-        let binaries = self.bundle.join("Contents/MacOS");
-        let verified_pair = previous.is_some_and(|p| p.app == parent && p.helper == helper);
-        for (pid, name) in [(parent, "AgentApp"), (helper, "desktop_service")] {
-            let executable = binaries.join(name);
-            if !uses_path(pid, &executable) {
-                return Err(io::Error::other(format!("Unexpected process for {name}")));
+    /// Agent starts its helper for the first screen action. Check that it can start at all.
+    /// Only a helper started by Agent can see this Mac's desktop permissions.
+    fn check_helper(&self) -> io::Result<()> {
+        let mut helper = Command::new(self.bundle.join("Contents/MacOS/desktop_service"))
+            .arg(env::temp_dir())
+            .arg("--permissions")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .spawn()?;
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while helper.try_wait()?.is_none() {
+            if Instant::now() >= deadline {
+                let _ = helper.kill();
+                let _ = helper.wait();
+                return Err(io::Error::other("The desktop helper did not answer"));
             }
-            if !verified_pair {
-                verify_running_code(pid, &executable)?;
-            }
+            thread::sleep(Duration::from_millis(50));
         }
-
-        // Exercise an existing read-only request. A Mac may already lack desktop permissions.
-        stream.write_all(b"{\"id\":\"deploy\",\"operation\":\"windows\"}\n")?;
-        let mut line = String::new();
-        BufReader::new(stream.take(8 * 1024 * 1024)).read_line(&mut line)?;
-        let response: serde_json::Value = serde_json::from_str(&line)?;
-        let has_access = response["ok"] == true
-            && response["result"]["operation"] == "windows"
-            && response["result"]["window_list"].is_array();
-        let denied = response["ok"] == false
-            && response["error"].as_str().is_some_and(|s| {
-                s.starts_with("Accessibility is unavailable.")
-                    || s.starts_with("Screen Recording is unavailable.")
-            });
-        if response["id"] != "deploy" || (!has_access && !denied) {
-            return Err(io::Error::other("Unexpected desktop service response"));
+        let output = helper.wait_with_output()?;
+        let answer: serde_json::Value = serde_json::from_slice(&output.stdout)?;
+        if !output.status.success() || !answer["accessibility"].is_boolean() {
+            return Err(io::Error::other("Unexpected desktop helper answer"));
         }
-        Ok(Running {
-            app: parent,
-            helper,
-            has_access,
-        })
+        Ok(())
     }
 
     fn stop(&self) -> io::Result<()> {
@@ -608,19 +530,7 @@ impl InstalledApp {
     }
 }
 
-fn requires_access(previous: io::Result<Running>) -> bool {
-    // Only an explicit denial from the previous helper permits a denial after restart.
-    match previous {
-        Ok(running) => running.has_access,
-        Err(error) => {
-            eprintln!("Could not check the previous helper ({error}). Requiring desktop access.");
-            true
-        }
-    }
-}
-
-// A suspended app can still have a responsive, separately running helper.
-fn process_info(pid: i32) -> io::Result<libc::proc_bsdinfo> {
+fn require_unsuspended(pid: i32) -> io::Result<()> {
     let mut info = std::mem::MaybeUninit::<libc::proc_bsdinfo>::uninit();
     let size = size_of::<libc::proc_bsdinfo>() as i32;
     let count = unsafe {
@@ -640,7 +550,7 @@ fn process_info(pid: i32) -> io::Result<libc::proc_bsdinfo> {
     if matches!(info.pbi_status, libc::SSTOP | libc::SZOMB) {
         return Err(io::Error::other(format!("PID {pid} is stopped")));
     }
-    Ok(info)
+    Ok(())
 }
 
 fn terminate(pid: i32, executable: &Path) -> io::Result<()> {

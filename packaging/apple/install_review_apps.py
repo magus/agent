@@ -40,7 +40,6 @@ def main():
 def install_mac(app):
     expected = signature(app)
     executable = app / "Contents/MacOS/AgentApp"
-    helper = executable.with_name("desktop_service")
     pid = process_for(executable)
 
     if pid and not uses_file(pid, executable):
@@ -49,8 +48,7 @@ def install_mac(app):
 
     if not process_for(executable):
         subprocess.run(["open", "-g", app], check=True)
-    for path in (executable, helper):
-        wait_until(lambda: uses_file(process_for(path), path), f"running {path.name} from {app}")
+    wait_until(lambda: uses_file(process_for(executable), executable), f"running {app}")
 
     print(f"MacBook verified: {app} ({expected})", flush=True)
 

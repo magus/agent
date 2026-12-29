@@ -31,7 +31,7 @@ session began, whether SSH worked before it, and what happens on an ordinary col
 | ----------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `agent service`   | A per-user launch agent with `RunAtLoad`           | Chat history, account access, model requests, and routing tools to authorized devices. |
 | Agent.app         | Opening the installed Mac app                      | The Mac UI and the paired device connection that accepts tool requests.                |
-| `desktop_service` | Agent.app starts and supervises its bundled helper | Screenshots, clicks, and typing in the user's graphical session.                       |
+| `desktop_service` | Agent.app starts it for the first screen action    | Screenshots, clicks, and typing in the user's graphical session.                       |
 
 See the [central service installer](../../../src/agent/service/install.rs),
 [desktop helper](../../../src/desktop_service/README.md), and

@@ -28,7 +28,7 @@ Keep these identifiers and the signing identity stable across builds. Install an
 copy at a stable location before granting permissions. Building does not update an installed copy.
 
 Launch through `open` so macOS attributes permission use to Agent.app.
-See [service commands](../../src/desktop_service/README.md) for runtime requests.
+See [desktop service](../../src/desktop_service/README.md) for the helper and its requests.
 
 ## Deploy to another Mac
 
@@ -48,11 +48,13 @@ The [installer](deploy.rs) checks the new app and the copy at `~/Applications/Ag
 Both must be development builds signed by team `78Z6KJV687`. Keep the
 [workspace service](../../docs/central-service.md#startup) outside the app.
 
-The installer checks desktop access, opening Agent in the background if needed.
 Restarting Agent can interrupt tools and transfers. Within 30 seconds the new app must
-stay running and its helper must answer for 10 seconds. The installer accepts a denial
-only if the old helper also reported one. If startup fails, it restores the old app.
-Later crashes need a new deployment. See the [VM tests](../../docs/tests/tests.md#remote-app-updates).
+stay running for 10 seconds, and its helper must start. If startup fails, the installer restores
+the old app. Later crashes need a new deployment.
+
+The installer cannot check Accessibility and Screen Recording, since macOS shows them only to Agent.
+Builds with the same signing identity keep them. After a deployment, take a screenshot through Agent
+or open **Agent → Settings…**. See the [VM tests](../../docs/tests/tests.md#remote-app-updates).
 
 ### Check a disconnected deployment
 

@@ -51,14 +51,6 @@ fn debug_dock() {
 }
 
 #[test]
-fn desktop_restart_delay() {
-    check(&[
-        "src/clients/apple/macos/DesktopRestartDelay.swift",
-        "tests/apple/unit/desktop_restart_delay.swift",
-    ]);
-}
-
-#[test]
 fn welcome_motion() {
     check(&[
         "src/clients/apple/shared/screens/welcome/animation/WelcomeOrbit.swift",

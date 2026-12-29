@@ -1,8 +1,8 @@
 # Desktop service
 
-The native app's `src/clients/apple/macos/DesktopService.swift` starts and supervises the helper in `swift/`.
-The Swift helper has no package dependencies. It runs locally on the mini and
-accepts screenshots, mouse coordinates, keys, and bulk text. It contains no app-specific controller
+Agent's Rust device code starts the helper in `swift/` through
+[desktop_helper.rs](../agent/devices/tool_store/desktop_helper.rs). The Swift helper has no package
+dependencies. It accepts screenshots, mouse coordinates, keys, and bulk text. It contains no app-specific controller
 branches or accessibility-tree queries. It is not a model or messaging loop.
 
 For the signed native app containing this helper, see
@@ -16,23 +16,22 @@ use the add button to choose Agent.app. Follow any macOS instructions to quit an
 ## Install and run
 
 Build and launch Agent.app using the [native build instructions](../../packaging/apple/README.md).
-The app starts this helper in the logged-in graphical session.
+The app starts this helper in the logged-in graphical session, for the first screen action.
 Grant Accessibility and Screen & System Audio Recording to Agent. Turn on **Open at login**
 in **Agent → Settings…** to start the app automatically when you log in. After a reboot, you still
 need to log in to start the graphical session.
 
-The runtime directory is `~/Library/Application Support/Agent/`, with mode 0700;
-`agent.sock` is mode 0600. The Swift helper has no TCP listener. Agent's Rust device service can expose
-these tools to explicitly paired devices over TLS. Other processes of the same user can send local
-requests. The socket is not a sandbox against that user's apps.
+The runtime directory is `~/Library/Application Support/Agent/`, with mode 0700. It holds screenshots.
 
-The native app restarts a failed helper, starting after two seconds and backing off to a minute
-while it keeps failing at once. Quit Agent to stop its helper. The helper exits when its app exits,
-even after a crash or forced quit, and the next launch stops any leftover helper from the same
-bundle whose app is gone. The central
-Rust service runs independently and continues when the desktop app quits.
+Agent sends requests over a private connection made when it starts the helper. The connection has no
+path or port, so other programs cannot open it. macOS gives Agent's permissions only to a helper that
+Agent started. A copy started by another program has none.
 
-Closing Settings leaves the desktop helper running. **Quit Agent** stops the app and its helper.
+The helper stays separate from Agent because it uses undocumented macOS functions that an update could
+break. If it crashes, that one action is lost and never repeated. Agent keeps running, along with its
+connection to the workspace service and any shell commands. The next screen action starts a new helper.
+The helper exits when Agent does, even after a crash or forced quit. The central Rust service runs
+independently and continues when the desktop app quits.
 
 Actions run whether the Mac is locked or unlocked. Each result reports `locked` from the session lock
 flag and `IOConsoleLocked`. The service never unlocks the Mac. While unlocked, input moves the user's
@@ -40,13 +39,8 @@ pointer and focus. An earlier version accepted actions only while locked; that r
 
 ## Requests
 
-Write a JSON request to a private file, then send it:
-
-```sh
-app_path="$HOME/Applications/Agent.app"
-runtime_dir="$HOME/Library/Application Support/Agent"
-"$app_path/Contents/MacOS/desktop_service" "$runtime_dir" --send request.json
-```
+Each request is one line of JSON, sent through the
+[computer tool](../../docs/plans/workspace-clients/README.md#use-a-workspaces-devices).
 
 Each response includes a fresh image path and timing. `ok: true` means dispatch and capture succeeded.
 It does not prove the intended UI effect. Inspect the image. An error may occur after input already
@@ -128,10 +122,9 @@ moving without resizing, the router stops duplicate app-directed motion and lets
 drag. Content drags retain their app-directed events. No window-position setter is used. Observe the
 final position because window snapping can affect it.
 
-`--stdio` accepts JSON lines. `--job FILE` runs a local `actions` array with an optional
-`start_delay_seconds` of 0 through 3600. These modes need the same GUI permission context as the
-service. Static jobs cannot adapt to new windows; use current coordinates and expected-window guards.
-A separate local controller can use `--send` without a GUI connection or an active SSH connection.
+Agent runs the helper with `--stdio`, which reads one request per line. `--job FILE` runs a local `actions` array with an optional
+`start_delay_seconds` of 0 through 3600. Both need Agent's permissions.
+Static jobs cannot adapt to new windows; use current coordinates and expected-window guards.
 
 ## Limits
 

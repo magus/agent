@@ -1,4 +1,5 @@
 mod desktop_action;
+mod desktop_helper;
 mod output_tail;
 mod shell_command;
 mod tool;

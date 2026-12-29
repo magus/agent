@@ -20,7 +20,7 @@ Screens 01–09 are built. These steps come next, in order.
 | Step                              | Status | Done when                                                                                                                 |
 | --------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------- |
 | 1. Prove the connection           | DONE   | Claude Code runs a command on the MacBook through the mini, and the service never connects to the MacBook.                |
-| 1b. Secure screen control         | TODO   | Screen control still works through the mini, and no other program on the Mac can send it requests.                        |
+| 1b. Secure screen control         | DONE   | Screen control still works through the mini, and no other program on the Mac can send it requests.                        |
 | 2. Move to a public server        | TODO   | Everything works with Tailscale off on every device.                                                                      |
 | 3. Add sign-in, screens 10 and 11 | TODO   | A fresh Mac, iPhone and Claude setup works from start to finish, and a second Claude is turned away from the same client. |
 
@@ -29,19 +29,16 @@ WebSocket to it. Give Claude Code and Codex an MCP address and a temporary test 
 Mac. Serve that address from the mini with Tailscale HTTPS, which is already on. Remove the test
 token in step 3.
 
-**1b. Secure screen control.** The desktop helper takes requests on a socket file, `agent.sock`. Any
-program running as the same Mac user can connect and use Agent’s Accessibility and Screen Recording
-permissions. Have the Rust device code in Agent.app start the helper and send requests over its
-standard input and output instead, which no other program can open. Keep one helper running, since it
-remembers the selected window between actions. Restart it after a crash and never repeat the action.
+**1b. Secure screen control.** The desktop helper took requests on a socket file, `agent.sock`. Any
+program running as the same Mac user could connect and use Agent’s Accessibility and Screen Recording
+permissions. Now the Rust device code in Agent.app starts the helper for the first screen action and
+talks to it over a private connection, which no other program can open. One helper keeps running, since
+it remembers the selected window between actions. After a crash, the next action starts a new one. The
+lost action is never repeated.
 
 Everything else stays in Agent.app: the connection, shell and copy. The helper stays separate because
 it uses undocumented macOS functions that an update could break. A crash there should lose one screen
 action, not the connection and running commands.
-
-Remove the socket, the `--serve` and `--send` modes, and the Swift code that starts the helper and
-stops leftover ones. `packaging/macos/deploy.rs` checks a new install through the socket, so give it
-another way to check.
 
 **2. Move to a public server.** Run the service on a small Linux server with its own web address and
 certificate. App screens switch to HTTPS, and each device proves the key it already has. Move the

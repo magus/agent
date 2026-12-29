@@ -9,22 +9,12 @@ struct service_main {
         umask(0o077)
         let argument_list = Array(CommandLine.arguments.dropFirst())
         guard argument_list.count >= 2 else {
-            fputs("Usage: desktop_service OUTPUT_DIR --serve | --send REQUEST.json | --stdio | --job JOB.json | --permissions\n", stderr)
+            fputs("Usage: desktop_service OUTPUT_DIR --stdio | --job JOB.json | --permissions\n", stderr)
             exit(2)
         }
         let output_dir = URL(fileURLWithPath: argument_list[0], isDirectory: true)
 
         do {
-            let socket_path = output_dir.appendingPathComponent("agent.sock").path
-            if argument_list[1] == "--send" {
-                guard argument_list.count == 3 else { throw control_error("Missing request file") }
-                let request = try Data(contentsOf: URL(fileURLWithPath: argument_list[2]))
-                let response = try local_socket.send(socket_path, request: request)
-                FileHandle.standardOutput.write(response + Data([10]))
-                let result = try JSONSerialization.jsonObject(with: response) as? [String: Any]
-                if result?["ok"] as? Bool != true { exit(1) }
-                return
-            }
             _ = NSApplication.shared
             if argument_list[1] == "--permissions" {
                 emit(["accessibility": AXIsProcessTrusted(),
@@ -51,13 +41,8 @@ struct service_main {
                 try open_settings("Privacy_Accessibility")
             case "--open-screen-recording":
                 try open_settings("Privacy_ScreenCapture")
-            case "--serve":
-                exit_with_parent()
-                try local_socket.serve(socket_path) { request in
-                    let result = handle(request, controller: controller, output_dir: output_dir)
-                    return try! JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
-                }
             case "--stdio":
+                // Agent holds the other end. Reading ends when Agent does.
                 while let line = readLine() {
                     guard let data = line.data(using: .utf8) else { continue }
                     let response = handle(data, controller: controller, output_dir: output_dir)
@@ -86,21 +71,6 @@ struct service_main {
             emit(["ok": false, "error": String(describing: error)])
             exit(1)
         }
-    }
-
-    // Agent.app supervises this helper. If the app is killed or crashes, stop serving so a stale
-    // helper never keeps the socket from the next app launch. The next helper removes the
-    // leftover socket file because nothing answers on it.
-    private static var parent_watch: DispatchSourceProcess?
-
-    private static func exit_with_parent() {
-        let parent = getppid()
-        let source = DispatchSource.makeProcessSource(identifier: parent, eventMask: .exit,
-                                                      queue: .global())
-        source.setEventHandler { exit(0) }
-        source.resume()
-        parent_watch = source
-        if getppid() != parent || parent == 1 { exit(0) }
     }
 
     private static func open_settings(_ pane: String) throws {

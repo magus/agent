@@ -45,23 +45,6 @@ fn an_explicit_build_uses_its_own_lock() -> io::Result<()> {
 }
 
 #[test]
-fn a_timeout_cannot_relax_the_permission_check() {
-    assert!(requires_access(Err(io::ErrorKind::TimedOut.into())));
-
-    let previous = Running {
-        app: 12,
-        helper: 13,
-        has_access: true,
-    };
-    assert!(requires_access(Ok(previous)));
-    let denied = Running {
-        has_access: false,
-        ..previous
-    };
-    assert!(!requires_access(Ok(denied)));
-}
-
-#[test]
 fn workspace_service_must_run_from_a_separate_copy() {
     let app = Path::new("/Users/test/Applications/Agent.app");
     assert!(!separate_service(app, &app.join("Contents/MacOS/agent")).unwrap());
@@ -105,11 +88,11 @@ fn install_and_restore() -> io::Result<()> {
     fs::rename(installed, home.join("distribution.app"))?;
 
     copy_app(&previous, installed)?;
-    let first = app.check(StartupCheck::Current)?;
+    let first = app.launch()?;
 
     // A different signed version must fail the running-code check.
     let next_executable = candidate.join("Contents/MacOS/AgentApp");
-    let mismatch = verify_running_code(first.app, &next_executable).unwrap_err();
+    let mismatch = verify_running_code(first, &next_executable).unwrap_err();
     assert!(
         mismatch
             .to_string()
@@ -117,17 +100,8 @@ fn install_and_restore() -> io::Result<()> {
         "{mismatch}"
     );
 
-    // Hold the helper's only request slot past the old six-second permission deadline.
-    let busy = UnixStream::connect(&app.socket)?;
-    let unblock = thread::spawn(move || {
-        thread::sleep(Duration::from_secs(7));
-        drop(busy);
-    });
-    let baseline = app.check(StartupCheck::Current);
-    unblock.join().unwrap();
-    assert_eq!(baseline?, first);
-
-    let marker = app.socket.with_file_name("deploy-test.txt");
+    let marker = home.join("Library/Application Support/Agent/deploy-test.txt");
+    fs::create_dir_all(marker.parent().unwrap())?;
     fs::write(&marker, "saved data")?;
 
     // Close the connection before the expected archive arrives.
@@ -168,39 +142,37 @@ fn install_and_restore() -> io::Result<()> {
     assert_eq!(app.probe(None)?, first);
     assert_eq!(fs::read(installed.join(plist))?, previous_info);
 
-    // The VM has never granted desktop access. Closing Agent must not change that baseline.
-    assert!(!first.has_access);
+    // An update also works while Agent is closed.
     app.stop()?;
     deploy(&update)?;
     assert_eq!(fs::read(installed.join(plist))?, candidate_info);
     let mut current = app.probe(None)?;
-    assert_ne!(current.app, first.app);
+    assert_ne!(current, first);
 
     use StartupFailure::*;
-    for failure in [AppExits, AppSuspended, HelperStallsAndSenderDisconnects] {
+    for failure in [Exits, Suspended, ExitsAfterSenderDisconnects] {
         let (mut session, log) = start(&initial)?;
         let next = wait_for_restart(&app, current, &mut session)?;
         assert_eq!(fs::read(installed.join(plist))?, previous_info);
 
         match failure {
-            AppExits => {
-                // Answer the first few checks before quitting.
+            Exits => {
+                // Pass the first few checks before quitting.
                 thread::sleep(Duration::from_secs(3));
-                assert_eq!(unsafe { libc::kill(next.app, libc::SIGTERM) }, 0);
+                assert_eq!(unsafe { libc::kill(next, libc::SIGTERM) }, 0);
             }
-            AppSuspended => {
-                // The helper can still answer while Agent itself is stopped.
-                assert_eq!(unsafe { libc::kill(next.app, libc::SIGSTOP) }, 0);
+            Suspended => {
+                assert_eq!(unsafe { libc::kill(next, libc::SIGSTOP) }, 0);
             }
-            HelperStallsAndSenderDisconnects => {
-                assert_eq!(unsafe { libc::kill(next.helper, libc::SIGSTOP) }, 0);
+            ExitsAfterSenderDisconnects => {
+                assert_eq!(unsafe { libc::kill(next, libc::SIGKILL) }, 0);
                 session.kill()?;
             }
         }
         assert!(!session.wait()?.success());
 
         let mut result = fs::read_to_string(&log)?;
-        if matches!(failure, HelperStallsAndSenderDisconnects) {
+        if matches!(failure, ExitsAfterSenderDisconnects) {
             let deadline = Instant::now() + Duration::from_secs(70);
             while !result.contains("Restored the previous build") && Instant::now() < deadline {
                 thread::sleep(Duration::from_millis(250));
@@ -211,9 +183,8 @@ fn install_and_restore() -> io::Result<()> {
         assert!(result.contains("Restored the previous build"), "{result}");
 
         let restored = app.probe(None)?;
-        assert_ne!(restored.app, next.app);
-        assert_ne!(restored.app, current.app);
-        assert_eq!(restored.has_access, first.has_access);
+        assert_ne!(restored, next);
+        assert_ne!(restored, current);
         assert_eq!(fs::read(installed.join(plist))?, candidate_info);
         current = restored;
     }
@@ -223,16 +194,16 @@ fn install_and_restore() -> io::Result<()> {
     assert_eq!(fs::read(installed.join(plist))?, previous_info);
     deploy(&update)?;
     assert_eq!(fs::read(installed.join(plist))?, candidate_info);
-    assert_eq!(app.probe(None)?.has_access, first.has_access);
+    app.probe(None)?;
     assert_eq!(fs::read_to_string(marker)?, "saved data");
     assert_clean(&home)?;
     Ok(())
 }
 
 enum StartupFailure {
-    AppExits,
-    AppSuspended,
-    HelperStallsAndSenderDisconnects,
+    Exits,
+    Suspended,
+    ExitsAfterSenderDisconnects,
 }
 
 fn copy_app(source: &Path, destination: &Path) -> io::Result<()> {
@@ -280,15 +251,11 @@ fn start(archive: &[u8]) -> io::Result<(Child, PathBuf)> {
     Ok((send(shell, id, archive)?, log))
 }
 
-fn wait_for_restart(
-    app: &InstalledApp,
-    previous: Running,
-    session: &mut Child,
-) -> io::Result<Running> {
+fn wait_for_restart(app: &InstalledApp, previous: i32, session: &mut Child) -> io::Result<i32> {
     // Transfer and signature verification happen before the launch deadline starts.
     while session.try_wait()?.is_none() {
         if let Ok(next) = app.probe(Some(previous))
-            && next.app != previous.app
+            && next != previous
         {
             return Ok(next);
         }
