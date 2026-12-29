@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
 
 pub(super) struct WorkspaceService {
@@ -489,6 +489,10 @@ impl WorkspaceService {
         drop(registry);
         let tools = self.tools_for(id);
         Some(NamedTools { name, tools })
+    }
+
+    pub(super) fn tool_call_folders(&self) -> io::Result<Vec<PathBuf>> {
+        self.files.tool_call_folders()
     }
 
     fn tools_for(&self, id: &str) -> Arc<WorkspaceTools> {

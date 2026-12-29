@@ -98,6 +98,9 @@ impl WorkspaceTools {
         let saved = saved.ok_or_else(|| {
             io::Error::other("You have no call with this handle. Nothing was started for it.")
         })?;
+        if saved.is_expired() {
+            return Ok(saved.reply.into());
+        }
         let Some(device) = saved.request["device"].as_str() else {
             return self.wait_for_copy(caller, id, &saved.request, wait);
         };

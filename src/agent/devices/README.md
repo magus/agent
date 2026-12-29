@@ -103,4 +103,7 @@ Use `cancel` instead of `status` to request cancellation.
 - Requests and results are private files under `~/Library/Application Support/Agent/tool_calls/`
   on the Mac that runs the tools. The [workspace service](../../../docs/central-service.md#files) keeps
   its own copy of each workspace call. iPhones keep none. They can contain command output and
-  screenshots. Automatic retention cleanup is not implemented.
+  screenshots.
+- A day after a call ends, its request, output and screenshot are deleted in both places. A small
+  record keeps how it ended, so repeating the call says the result was deleted and runs nothing. The
+  check runs at startup and every hour. A call without a saved result is kept, since it may still run.

@@ -11,7 +11,8 @@ use std::time::Duration;
 /// Agent holds the only connection to it, so no other program can use Agent's permissions.
 pub(super) struct DesktopHelper {
     pub executable: PathBuf,
-    pub runtime_dir: PathBuf,
+    /// Where it saves screenshots.
+    pub output_dir: PathBuf,
     running: Mutex<Option<RunningHelper>>,
 }
 
@@ -25,10 +26,10 @@ pub(super) enum HelperError {
 
 impl DesktopHelper {
     #[cfg(not(target_os = "ios"))]
-    pub fn new(executable: PathBuf, runtime_dir: PathBuf) -> Self {
+    pub fn new(executable: PathBuf, output_dir: PathBuf) -> Self {
         Self {
             executable,
-            runtime_dir,
+            output_dir,
             running: Mutex::default(),
         }
     }
@@ -60,7 +61,7 @@ impl DesktopHelper {
         connection.set_write_timeout(Some(Duration::from_secs(10)))?;
         let output = input.try_clone()?;
         let process = Command::new(&self.executable)
-            .arg(&self.runtime_dir)
+            .arg(&self.output_dir)
             .arg("--stdio")
             .stdin(OwnedFd::from(input))
             .stdout(OwnedFd::from(output))

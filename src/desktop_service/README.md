@@ -21,7 +21,8 @@ Grant Accessibility and Screen & System Audio Recording to Agent. Turn on **Open
 in **Agent → Settings…** to start the app automatically when you log in. After a reboot, you still
 need to log in to start the graphical session.
 
-The runtime directory is `~/Library/Application Support/Agent/`, with mode 0700. It holds screenshots.
+Screenshots go to `~/Library/Application Support/Agent/tool_calls/`, with mode 0700. Agent deletes them
+a day after their call ends.
 
 Agent sends requests over a private connection made when it starts the helper. The connection has no
 path or port, so other programs cannot open it. macOS gives Agent's permissions only to a helper that

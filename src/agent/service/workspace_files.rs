@@ -31,25 +31,39 @@ impl WorkspaceFiles {
 
     pub fn load(&self) -> io::Result<WorkspaceRegistry> {
         let mut registry = WorkspaceRegistry::default();
-        let entries = match fs::read_dir(&self.directory) {
-            Ok(entries) => entries,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(registry),
-            Err(error) => return Err(error),
-        };
-        for entry in entries {
-            // Finder can add its own files here.
-            let Ok(id) = entry?.file_name().into_string() else {
-                continue;
-            };
-            if uuid::Uuid::parse_str(&id).is_err() || !self.exists(&id)? {
-                continue;
-            }
+        for id in self.id_list()? {
             let workspace = self.read(&id).map_err(|error| {
                 io::Error::other(format!("Could not read workspace {id}: {error}"))
             })?;
             registry.workspace_by_id.insert(id, workspace);
         }
         Ok(registry)
+    }
+
+    fn id_list(&self) -> io::Result<Vec<String>> {
+        let entries = match fs::read_dir(&self.directory) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(error),
+        };
+        let mut id_list = Vec::new();
+        for entry in entries {
+            // Finder can add its own files here.
+            let Ok(id) = entry?.file_name().into_string() else {
+                continue;
+            };
+            if uuid::Uuid::parse_str(&id).is_ok() && self.exists(&id)? {
+                id_list.push(id);
+            }
+        }
+        Ok(id_list)
+    }
+
+    /// Where each workspace saves its tool calls.
+    pub fn tool_call_folders(&self) -> io::Result<Vec<PathBuf>> {
+        let id_list = self.id_list()?;
+        let folder = |id: &String| self.folder(id).join("tool_calls");
+        Ok(id_list.iter().map(folder).collect())
     }
 
     fn read(&self, id: &str) -> io::Result<Workspace> {

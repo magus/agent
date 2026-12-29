@@ -22,8 +22,15 @@ pub(crate) struct CallStore {
 
 #[derive(Deserialize, Serialize)]
 pub(crate) struct SavedCall {
+    /// Null once the result is deleted.
     pub request: Value,
     pub reply: ToolReply,
+}
+
+impl SavedCall {
+    pub fn is_expired(&self) -> bool {
+        self.request.is_null()
+    }
 }
 
 pub(crate) struct RunningCall {
@@ -61,7 +68,7 @@ impl CallStore {
     ) -> io::Result<()> {
         let mut running_by_id = self.running_by_id.lock().unwrap();
         if let Some(saved) = self.saved(id)? {
-            return same_request(&saved.request, &request);
+            return same_request(&saved, &request);
         }
         if running_by_id.len() >= RUNNING_LIMIT {
             return Err(io::Error::other(
@@ -94,7 +101,7 @@ impl CallStore {
     pub fn record(&self, id: &str, request: &Value) -> io::Result<Option<ToolReply>> {
         let _changes = self.running_by_id.lock().unwrap();
         if let Some(saved) = self.saved(id)? {
-            same_request(&saved.request, request)?;
+            same_request(&saved, request)?;
             return Ok(Some(saved.reply));
         }
         self.save(id, request, &ToolReply::running())?;
@@ -201,8 +208,9 @@ impl RunningCall {
     }
 }
 
-fn same_request(saved: &Value, request: &Value) -> io::Result<()> {
-    if saved == request {
+fn same_request(saved: &SavedCall, request: &Value) -> io::Result<()> {
+    // An expired call no longer says what it ran. Its reply says to use a new handle.
+    if saved.is_expired() || saved.request == *request {
         return Ok(());
     }
     Err(io::Error::other(

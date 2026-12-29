@@ -1,5 +1,5 @@
 use super::{TestWorkspace, ToolCaller, ToolOutcome};
-use crate::devices::tool_call::{ToolStatus, call_id};
+use crate::devices::tool_call::{ToolStatus, call_id, delete_old_results};
 use crate::protocol::ToolName;
 use serde_json::{Value, json};
 use std::fs;
@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::channel;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 use uuid::Uuid;
 
 struct Shell<'a> {
@@ -372,4 +372,63 @@ fn a_copy_works_once_its_mac_is_back_and_its_result_needs_access() {
     assert_eq!(check().reply.output["size"], 3);
     workspace.allowed.store(false, Ordering::SeqCst);
     assert_eq!(check().reply.output, Value::Null);
+}
+
+#[test]
+fn a_call_with_a_deleted_result_says_so_and_runs_nothing() {
+    let workspace = TestWorkspace::new();
+    let shell = Shell::new(&workspace, "printf x >> runs; printf private");
+    assert_eq!(shell.run(20_000).reply.output["stdout"], "private");
+
+    // Nobody asked for this result, so only the Mac knows the command ended.
+    let unread = Shell::new(&workspace, "printf y >> runs; printf private");
+    assert_eq!(unread.run(0).reply.status, ToolStatus::Running);
+    let mac_calls = workspace.mac.mac.directory().join("tool_calls");
+    let finished_on_mac = || {
+        let files = fs::read_dir(&mac_calls).unwrap();
+        let texts = files.map(|file| fs::read_to_string(file.unwrap().path()).unwrap_or_default());
+        texts.filter(|text| text.contains("\"completed\"")).count()
+    };
+    while finished_on_mac() < 2 {
+        thread::sleep(Duration::from_millis(20));
+    }
+
+    let source = workspace.directory.0.join("source");
+    let destination = workspace.directory.0.join("destination");
+    fs::write(&source, "abc").unwrap();
+    let handle = Uuid::new_v4().to_string();
+    let copy = || {
+        let arguments = json!({
+            "handle": handle, "source": {"device": "Studio Mac", "path": source},
+            "destination": {"device": "Studio Mac", "path": destination},
+            "overwrite": false, "wait_ms": 20_000
+        });
+        workspace.call(ToolName::Copy, arguments)
+    };
+    assert_eq!(copy().reply.status, ToolStatus::Completed);
+    fs::remove_file(&destination).unwrap();
+
+    for folder in [mac_calls.clone(), workspace.directory.0.join("tool_calls")] {
+        for file in fs::read_dir(&folder).unwrap() {
+            let path = file.unwrap().path();
+            let file = fs::File::options().append(true).open(path).unwrap();
+            let day_ago = SystemTime::now() - Duration::from_secs(25 * 60 * 60);
+            file.set_modified(day_ago).unwrap();
+        }
+        delete_old_results(&folder).unwrap();
+    }
+
+    for outcome in [
+        shell.run(20_000),
+        shell.check(0),
+        shell.cancel(),
+        unread.check(20_000),
+        copy(),
+    ] {
+        assert_eq!(outcome.reply.status, ToolStatus::Completed);
+        assert_eq!(outcome.reply.output, Value::Null);
+        assert!(error(&outcome).contains("result was deleted"));
+    }
+    assert_eq!(workspace.runs(), "xy");
+    assert!(!destination.exists());
 }

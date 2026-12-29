@@ -51,6 +51,7 @@ fn run(runtime_dir: &Path, name: &str) -> io::Result<Infallible> {
     let identity = app_identity()?;
     let id = certificate_fingerprint(&identity.certificate);
     let tools = ToolStore::new(runtime_dir.into(), id);
+    tools.keep_deleting_old_results()?;
     let mut delay = Duration::from_secs(1);
     loop {
         let connected = has_tool_access(name).and_then(|allowed| {

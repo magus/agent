@@ -74,11 +74,12 @@ fn a_command_keeps_the_end_of_each_stream_and_stops_at_its_time_limit() {
 
 /// Stands in for the helper in Agent.app. A click ends it, and any other input gets an error.
 const FAKE_HELPER: &str = r#"#!/bin/sh
+folder=$(dirname "$0")
 if [ "$2" = --permissions ]; then
-    cat "$1/permissions.json"
+    cat "$folder/permissions.json"
     exit
 fi
-echo started >> "$1/starts.txt"
+echo started >> "$folder/starts.txt"
 while read -r action; do
     case $action in
         *click*) exit 1 ;;
@@ -86,7 +87,7 @@ while read -r action; do
         *) echo '{"ok":false,"error":"No screenshot"}' ;;
     esac
 done
-echo ended >> "$1/starts.txt"
+echo ended >> "$folder/starts.txt"
 "#;
 
 fn fake_helper(directory: &Path) -> PathBuf {

@@ -3,6 +3,8 @@ use super::desktop_helper::DesktopHelper;
 use super::shell_command::run_shell;
 use super::tool::Tool;
 use crate::devices::computer_permissions;
+#[cfg(not(target_os = "ios"))]
+use crate::devices::tool_call::keep_deleting_old_results;
 use crate::devices::tool_call::{CallStore, RunningCall, ToolReply};
 use std::io;
 use std::path::PathBuf;
@@ -32,12 +34,20 @@ impl ToolStore {
         device_id: String,
         helper: PathBuf,
     ) -> Arc<Self> {
+        // A call and its screenshot are deleted together.
+        let folder = runtime_dir.join("tool_calls");
         Arc::new(Self {
             device_id,
-            calls: CallStore::new(runtime_dir.join("tool_calls")),
-            desktop_helper: DesktopHelper::new(helper, runtime_dir),
+            calls: CallStore::new(folder.clone()),
+            desktop_helper: DesktopHelper::new(helper, folder),
             computer_permissions: Mutex::default(),
         })
+    }
+
+    #[cfg(not(target_os = "ios"))]
+    pub fn keep_deleting_old_results(&self) -> io::Result<()> {
+        let folder = self.desktop_helper.output_dir.clone();
+        keep_deleting_old_results(move || Ok(vec![folder.clone()]))
     }
 
     /// Ok when computer use can run; otherwise a reason that says how to fix it.
@@ -50,7 +60,7 @@ impl ToolStore {
         }
 
         let helper = &self.desktop_helper;
-        let status = computer_permissions::check(&helper.executable, &helper.runtime_dir);
+        let status = computer_permissions::check(&helper.executable, &helper.output_dir);
         *cached = Some((Instant::now(), status.clone()));
         status
     }

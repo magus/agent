@@ -31,7 +31,7 @@ pub(crate) use local_client::{run_client_at, start_admin};
 #[cfg(any(not(target_os = "ios"), target_abi = "sim"))]
 pub(crate) use local_service_file::local_service_file;
 #[cfg(not(target_os = "ios"))]
-pub(crate) use tool_call::{ToolReply, ToolStatus};
+pub(crate) use tool_call::{ToolReply, ToolStatus, keep_deleting_old_results};
 pub(crate) use tool_connection::ToolConnection;
 #[cfg(not(target_os = "ios"))]
 pub(crate) use workspace_link::keep_connected;

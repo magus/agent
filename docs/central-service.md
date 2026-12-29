@@ -151,7 +151,7 @@ The service keeps its files apart from the Mac app, which uses
 ├── test_client.json          the temporary MCP test token, until client sign-in is built
 └── workspaces/<workspace_id>/
     ├── workspace.json
-    └── tool_calls/           each tool call with its result and screenshot
+    └── tool_calls/           each tool call, with its result and screenshot for a day
 
 ~/Library/Logs/AgentService/service.log
 ```

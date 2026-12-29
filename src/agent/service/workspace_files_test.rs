@@ -35,6 +35,10 @@ fn a_workspace_and_its_tools_are_restored_from_one_file() {
     assert_eq!(list(&directory.0.join("workspaces")), [id.as_str()]);
     let folder = directory.0.join("workspaces").join(&id);
     assert_eq!(list(&folder), ["workspace.json"]);
+    assert_eq!(
+        service.tool_call_folders().unwrap(),
+        [folder.join("tool_calls")]
+    );
     let saved: Value =
         serde_json::from_slice(&fs::read(folder.join("workspace.json")).unwrap()).unwrap();
     assert_eq!(saved["secret_key_hash"], key_hash);

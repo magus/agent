@@ -14,12 +14,12 @@ pub(super) fn send_action(
 ) -> ToolReply {
     // The running helper can keep an old permission result after revocation.
     // Ask a fresh process before sending any action.
-    if let Err(reason) = computer_permissions::check(&helper.executable, &helper.runtime_dir) {
+    if let Err(reason) = computer_permissions::check(&helper.executable, &helper.output_dir) {
         return ToolReply::failed(reason);
     }
     let error = match helper.send(action, || call.cancelled()) {
         Ok(answer) if answer["ok"] == true => {
-            return match desktop_output(&helper.runtime_dir, device_id, &answer["result"]) {
+            return match desktop_output(&helper.output_dir, device_id, &answer["result"]) {
                 Ok(output) => ToolReply::completed(output),
                 Err(error) => ToolReply {
                     error: Some(format!("The screenshot is unavailable: {error}")),
@@ -52,12 +52,12 @@ pub(super) fn send_action(
     ))
 }
 
-fn desktop_output(runtime_dir: &Path, device_id: &str, result: &Value) -> io::Result<Value> {
+fn desktop_output(output_dir: &Path, device_id: &str, result: &Value) -> io::Result<Value> {
     let mut output = json!({"capture": result["capture"], "locked": result["locked"]});
     if let Some(path) = result["capture"]["path"].as_str() {
         let path = PathBuf::from(path).canonicalize()?;
-        if !path.starts_with(runtime_dir.canonicalize()?) {
-            return Err(io::Error::other("it is outside the runtime directory"));
+        if !path.starts_with(output_dir.canonicalize()?) {
+            return Err(io::Error::other("it is outside the screenshot folder"));
         }
         let capture = output["capture"].as_object_mut().unwrap();
         capture.remove("path");

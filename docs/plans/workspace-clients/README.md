@@ -21,7 +21,7 @@ Screens 01–09 are built. These steps come next, in order.
 | --------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------- |
 | 1. Prove the connection           | DONE   | Claude Code runs a command on the MacBook through the mini, and the service never connects to the MacBook.                |
 | 1b. Secure screen control         | DONE   | Screen control still works through the mini, and no other program on the Mac can send it requests.                        |
-| 1c. Delete old results            | TODO   | A day after a call, its screenshot and output are gone from both places. Repeating the call runs nothing.                 |
+| 1c. Delete old results            | DONE   | A day after a call, its screenshot and output are gone from both places. Repeating the call runs nothing.                 |
 | 2. Move to a public server        | TODO   | Everything works with Tailscale off on every device.                                                                      |
 | 3. Add sign-in, screens 10 and 11 | TODO   | A fresh Mac, iPhone and Claude setup works from start to finish, and a second Claude is turned away from the same client. |
 
@@ -42,9 +42,9 @@ it uses undocumented macOS functions that an update could break. A crash there s
 action, not the connection and running commands.
 
 **1c. Delete old results.** The Mac and the service both save each call, so an app that lost the answer
-can ask again. Nothing deletes them yet. Do this before step 2, which would keep pictures of people’s
-desktops on a public server. A day after a call ends, delete its screenshot and output in both places.
-Keep a small record of the call, so repeating it never runs it again.
+can ask again. A day after a call ends, its request, output and screenshot are deleted in both places,
+so a public server does not collect pictures of people’s desktops. A small record keeps how the call
+ended, so repeating it never runs it again.
 
 **2. Move to a public server.** Run the service on a small Linux server with its own web address and
 certificate. App screens switch to HTTPS, and each device proves the key it already has. Move the
@@ -387,7 +387,7 @@ form, allow an empty selection in both places. Keep the Tool access check for ev
 **Step 1c**
 
 7. Give a saved screenshot and a saved command an end time over a day ago. Both results disappear from
-   the Mac and the service. Repeating each call runs nothing and says the result has expired.
+   the Mac and the service. Repeating each call runs nothing and says the result was deleted.
 
 **Step 2**
 

@@ -1,7 +1,7 @@
 use super::chatgpt::saved_logins;
 use super::service_paths::{service_directory, service_socket};
 use super::workspace_service::WorkspaceService;
-use crate::devices::{DeviceService, local_service_file, start_admin};
+use crate::devices::{DeviceService, keep_deleting_old_results, local_service_file, start_admin};
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 use std::sync::Arc;
@@ -12,6 +12,8 @@ pub fn run() -> io::Result<()> {
     let directory = service_directory()?;
     let device_service = DeviceService::load_central()?;
     let service = Arc::new(WorkspaceService::load(&directory, device_service.clone())?);
+    let files = service.clone();
+    keep_deleting_old_results(move || files.tool_call_folders())?;
     let handler = service.clone();
     *device_service.service_handler.lock().unwrap() = Some(Arc::new(move |sender, request| {
         handler.handle(sender, request)
