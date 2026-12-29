@@ -21,6 +21,7 @@ Screens 01–09 are built. These steps come next, in order.
 | --------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------- |
 | 1. Prove the connection           | DONE   | Claude Code runs a command on the MacBook through the mini, and the service never connects to the MacBook.                |
 | 1b. Secure screen control         | DONE   | Screen control still works through the mini, and no other program on the Mac can send it requests.                        |
+| 1c. Delete old results            | TODO   | A day after a call, its screenshot and output are gone from both places. Repeating the call runs nothing.                 |
 | 2. Move to a public server        | TODO   | Everything works with Tailscale off on every device.                                                                      |
 | 3. Add sign-in, screens 10 and 11 | TODO   | A fresh Mac, iPhone and Claude setup works from start to finish, and a second Claude is turned away from the same client. |
 
@@ -39,6 +40,11 @@ lost action is never repeated.
 Everything else stays in Agent.app: the connection, shell and copy. The helper stays separate because
 it uses undocumented macOS functions that an update could break. A crash there should lose one screen
 action, not the connection and running commands.
+
+**1c. Delete old results.** The Mac and the service both save each call, so an app that lost the answer
+can ask again. Nothing deletes them yet. Do this before step 2, which would keep pictures of people’s
+desktops on a public server. A day after a call ends, delete its screenshot and output in both places.
+Keep a small record of the call, so repeating it never runs it again.
 
 **2. Move to a public server.** Run the service on a small Linux server with its own web address and
 certificate. App screens switch to HTTPS, and each device proves the key it already has. Move the
@@ -378,26 +384,31 @@ form, allow an empty selection in both places. Keep the Tool access check for ev
 5. Stop the helper during a command. The command finishes, and the next screenshot works.
 6. Quit Agent, then force it to quit. No helper is left running, and `agent.sock` is gone.
 
+**Step 1c**
+
+7. Give a saved screenshot and a saved command an end time over a day ago. Both results disappear from
+   the Mac and the service. Repeating each call runs nothing and says the result has expired.
+
 **Step 2**
 
-7. Turn Tailscale off on every device. Create a workspace, join it from the iPhone, and repeat step 1.
-8. Hold thousands of idle connections on the server. Record memory and processor use, then restart
+8. Turn Tailscale off on every device. Create a workspace, join it from the iPhone, and repeat step 1.
+9. Hold thousands of idle connections on the server. Record memory and processor use, then restart
    the service and check that every Mac reconnects.
-9. Check that the limits on new workspaces and connections stop one source without affecting others.
+10. Check that the limits on new workspaces and connections stop one source without affecting others.
 
 **Step 3**
 
-10. Test in disposable workspaces. Verify the first flow on Mac and iPhone without a model account.
-11. Check the empty client list, create the first client, and verify the populated list. Sign in from
+11. Test in disposable workspaces. Verify the first flow on Mac and iPhone without a model account.
+12. Check the empty client list, create the first client, and verify the populated list. Sign in from
     a computer without Agent.app. Test denial, expiry, a cancelled attempt, a second app during and
     after pairing, and deletion during pairing.
-12. Try an excluded device with each tool and as each copy endpoint. Check the separate device
+13. Try an excluded device with each tool and as each copy endpoint. Check the separate device
     selection for built-in conversations.
-13. Use two clients from one app. Check independent names, device selections, and approvals. Run
+14. Use two clients from one app. Check independent names, device selections, and approvals. Run
     state on one and verify that only its last seen time changes.
-14. Restart the service and the app. Delete one client and retry on its open connection. The other
+15. Restart the service and the app. Delete one client and retry on its open connection. The other
     still works. Recreate the deleted name and verify that the old address fails. Rename a shared
     device and verify that every client sees the change.
-15. Reuse an old refresh token and verify that the client returns to Unpaired. Renew from two
+16. Reuse an old refresh token and verify that the client returns to Unpaired. Renew from two
     sessions at once and verify that both keep working.
-16. Check pages, command output, failure messages, and logs for credential exposure.
+17. Check pages, command output, failure messages, and logs for credential exposure.
