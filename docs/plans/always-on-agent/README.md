@@ -73,7 +73,8 @@ Show the recipient and exact text of each send in your private activity history.
 
 ## Build order
 
-1. Connect the mini to one direct Messages thread. Read incoming messages with their sender and
+1. Build the [Messages tool](../messages-tool/README.md), then connect the mini to one direct
+   Messages thread. Read incoming messages with their sender and
    thread, reply in the same thread, and recognize the mini's own outgoing messages.
 2. Give the service one agent, its editable name, a saved inbox, and the two notes. Connect the
    app and the Messages thread to the same loop. Run the first test above on both devices.

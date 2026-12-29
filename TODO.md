@@ -42,6 +42,10 @@
 
 ## features
 
+- [Messages tool](docs/plans/messages-tool/README.md). Next up. Let Agent read, send and wait for
+  iMessage and SMS texts on a Mac without computer use, using imsg. Use the Messages window only for
+  extras such as reactions and edits. Start by running imsg through the existing `shell` tool.
+
 - [Invitation pearl](docs/plans/invitation-pearl/README.md). Add the animation in one commit
   once Devices, Join workspace, Workspaces, and Workspace support the full invite flow.
 
