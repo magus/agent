@@ -2,8 +2,8 @@
 
 ## Status
 
-Next feature to build. The approach is agreed: a fast tool for everyday texts, and the Messages window for
-extras, with every macOS protection left on. Nothing is installed or changed yet.
+Follows the [workspace inbox](../inbox/README.md). The approach is agreed: a fast tool for everyday texts,
+and the Messages window for extras, with every macOS protection left on. Nothing is installed or changed yet.
 
 ## What it is for
 
@@ -97,7 +97,7 @@ likely to refuse the send until both are added. Confirm this in step 1.
 | 1. Try it with `shell` | Agent reads a thread and texts Noah by running imsg through its existing `shell` tool.    |
 | 2. Add the tool        | Agent and Claude Code can list threads, read one, and send a text with **messages**.      |
 | 3. Wait for a reply    | “Tell me when Sam replies” answers within a few seconds of the text arriving.             |
-| 4. Wake Agent          | A new text starts a turn with no conversation open. Continue in the always-on agent plan. |
+| 4. Wake Agent          | A new text appears in the workspace inbox. Continue in the always-on agent plan.          |
 | 5. Extras              | Agent does each extra through the Messages window when asked.                             |
 
 **1. Try it with `shell`.** Install imsg on the MacBook. Noah grants Agent the permissions. Send test
@@ -113,9 +113,10 @@ Agent can read messages, as with computer use.
 **3. Wait for a reply.** `wait` is a call that keeps running, so `check` can follow it and it survives a
 dropped connection. `after` is the last message already seen, so nothing is missed between calls.
 
-**4. Wake Agent.** Today a Mac only answers the service’s requests. Let it also report a new message.
-Save the last message reported, so a reconnect sends what was missed exactly once. Start with threads
-Noah chooses.
+**4. Wake Agent.** Set up [iMessage forwarding](../inbox/README.md#imessage-forwarding), a script on the mini
+that posts each new text to an inbox URL. It is separate from Agent.app and needs its own Full Disk Access.
+Save the last message sent, so a restart sends what was missed exactly once. Start with threads Noah
+chooses.
 
 **5. Extras.** Reacting, replying and editing start from the menu that Control-clicking a message opens. The
 [screen helper](../../../src/desktop_service/README.md#limits) accepts a Control-click, but the `computer`

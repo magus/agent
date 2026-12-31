@@ -41,8 +41,9 @@ participants and where to reply. All entry points reach the same agent.
 
 ## How a turn works
 
-1. Save the incoming event before acknowledging it. Record its source ID, sender, thread, and
-   time. App messages, incoming iMessages, and due reminders can each wake the agent.
+1. Save the incoming event in the [workspace inbox](../inbox/README.md) before acknowledging it.
+   Record its source ID, sender, thread, and time. App messages, incoming iMessages, and due
+   reminders can each wake the agent.
 2. Run one turn at a time. If another event arrives, keep it in the inbox. Between events the
    service can sleep until a message arrives or a reminder comes due.
 3. Give the model the event, its conversation context, and the agent's short notes. Let it look
@@ -60,25 +61,27 @@ Start with two plain-text notes, readable and editable by you and Agent from eit
 - **Unfinished work** holds the outcome you asked for, who or what Agent is waiting on, and a
   reference to the relevant message or reminder. Clear an item when the job is done.
 
-Store actual reminder times in the service so they fire even if nobody opens a chat. Keep the
-source messages so you can inspect or correct a note. A one-off question can finish in one turn
-without creating an entry in either note.
+Reminders are [scheduled inbox items](../inbox/README.md#schedules), so they fire even if nobody
+opens a chat. Keep the source messages so you can inspect or correct a note. A one-off question can
+finish in one turn without creating an entry in either note.
 
 ## Who is speaking
 
 An instruction from you can authorize a job. A message from someone else can supply information
-for that job. Keep the sender's address with the event so the service can recognize your
-configured address. Preserve device grants and keep private notes out of third-party replies.
-Show the recipient and exact text of each send in your private activity history.
+for that job. Each inbox item keeps [its source](../inbox/README.md#sources), including the
+sender's address for a text, so Agent can recognize the address you designate. Preserve device
+grants and keep private notes out of third-party replies. Show the recipient
+and exact text of each send in your private activity history.
 
 ## Build order
 
-1. Build the [Messages tool](../messages-tool/README.md), then connect the mini to one direct
+1. Build the [workspace inbox](../inbox/README.md) and the
+   [Messages tool](../messages-tool/README.md), then connect the mini to one direct
    Messages thread. Read incoming messages with their sender and
    thread, reply in the same thread, and recognize the mini's own outgoing messages.
-2. Give the service one agent, its editable name, a saved inbox, and the two notes. Connect the
+2. Give the service one agent, its editable name, and the two notes. Connect the
    app and the Messages thread to the same loop. Run the first test above on both devices.
 3. Test recovery separately. Restart the service and ask for the same word again. Deliver the
    same incoming event twice and verify that it produces only one reply.
-4. Add durable reminders. From the iPhone, ask Agent to text you in five minutes. Close the client
+4. Test reminders. From the iPhone, ask Agent to text you in five minutes. Close the client
    and verify that one reminder arrives in the same Messages thread when it is due.

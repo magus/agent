@@ -42,7 +42,11 @@
 
 ## features
 
-- [Messages tool](docs/plans/messages-tool/README.md). Next up. Let Agent read, send and wait for
+- [Workspace inbox](docs/plans/inbox/README.md). Next up. Give each workspace an inbox that you,
+  Agent, and any program with an inbox URL can add items to. It will be the main way the always-on
+  agent receives work and wakes itself up. Start with the data model and service.
+
+- [Messages tool](docs/plans/messages-tool/README.md). Let Agent read, send and wait for
   iMessage and SMS texts on a Mac without computer use, using imsg. Use the Messages window only for
   extras such as reactions and edits. Start by running imsg through the existing `shell` tool.
 
